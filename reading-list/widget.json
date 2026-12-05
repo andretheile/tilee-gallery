@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "title": "Books I'm reading",
+  "description": "What you are reading now with the page you are on, and the pile of what comes next.",
+  "size": { "w": 4, "h": 4 },
+  "dataVersion": 1
+}

@@ -1,0 +1,8 @@
+{
+  "notes": [
+    { "id": "dentist", "text": "Dentist moved to Thursday, 4 pm. Who takes Ben?", "at": "2026-11-30" },
+    { "id": "milk", "text": "We're out of oat milk again", "at": "2026-11-29" },
+    { "id": "grandma", "text": "Grandma visits next weekend. Spare bed needs sheets.", "at": "2026-11-27" },
+    { "id": "parcel", "text": "Parcel for the neighbours is in the hall", "at": "2026-11-25" }
+  ]
+}

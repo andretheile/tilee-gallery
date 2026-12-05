@@ -1,0 +1,11 @@
+{
+  "items": [
+    { "id": "passport", "text": "Passport", "packed": true },
+    { "id": "charger", "text": "Phone charger", "packed": true },
+    { "id": "toothbrush", "text": "Toothbrush", "packed": false },
+    { "id": "jacket", "text": "Rain jacket", "packed": false },
+    { "id": "book", "text": "A book for the train", "packed": false },
+    { "id": "adapter", "text": "Plug adapter", "packed": true },
+    { "id": "sunglasses", "text": "Sunglasses", "packed": false }
+  ]
+}

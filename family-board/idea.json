@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["family", "notes", "pinboard", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Notes for the whole family",
+    "description": "A shared pinboard: notes anyone in the family can add, with the newest on top."
+  },
+  "de": {
+    "title": "Notizen für die ganze Familie",
+    "description": "Eine gemeinsame Pinnwand: Notizen, die alle in der Familie anpinnen können, die neueste oben."
+  }
+}

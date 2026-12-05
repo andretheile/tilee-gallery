@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "title": "Packing list",
+  "description": "A list you reuse for every trip: tick things off while packing, and untick everything at once for the next one.",
+  "size": { "w": 4, "h": 4 },
+  "dataVersion": 1
+}

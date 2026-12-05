@@ -1,0 +1,227 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+    padding: var(--board-gap, 16px);
+    background: var(--board-surface); color: var(--board-fg);
+    font: 13px/1.4 var(--board-font);
+  }
+  [hidden] { display: none !important; }
+  button, input { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 1px; }
+
+  .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .count { font-size: clamp(22px, 9vmin, 34px); font-weight: 650; line-height: 1.05; white-space: nowrap; }
+  .label { color: var(--board-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 4px; border-radius: 2px; background: var(--board-border); overflow: hidden; flex: none; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--board-accent); transition: width 0.2s; }
+
+  ul { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; }
+  li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+  li + li { border-top: 1px solid var(--board-border); }
+  .item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+  .item:disabled { cursor: default; }
+  .box { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border: 1.5px solid var(--board-muted); border-radius: 5px; color: var(--board-accent-fg); }
+  .box svg { width: 12px; height: 12px; visibility: hidden; }
+  .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li.packed .box { background: var(--board-accent); border-color: var(--board-accent); }
+  li.packed .box svg { visibility: visible; }
+  li.packed .text { color: var(--board-muted); text-decoration: line-through; }
+  .del { flex: none; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--board-muted); cursor: pointer; font-size: 16px; line-height: 1; }
+  .del:hover { color: var(--board-danger); }
+
+  form { display: flex; gap: 6px; }
+  form input { flex: 1; min-width: 0; padding: 5px 8px; outline: none; background: var(--board-bg); border: 1px solid var(--board-border); border-radius: calc(var(--board-radius, 14px) * 0.5); }
+  form input:focus { border-color: var(--board-accent); }
+  .pill { flex: none; padding: 5px 12px; border: 1px solid var(--board-border); border-radius: 999px; background: var(--board-surface); cursor: pointer; font-weight: 600; white-space: nowrap; }
+  .pill:hover { border-color: var(--board-accent); }
+  .reset { align-self: flex-start; }
+  .reset.armed { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+  .error { color: var(--board-danger); font-size: 12px; }
+
+  .empty { flex: 1; display: grid; place-content: center; gap: 4px; text-align: center; color: var(--board-muted); }
+  .empty strong { color: var(--board-fg); font-weight: 600; }
+
+  body.read-only form, body.read-only .reset, body.read-only .del { display: none; }
+  @media (max-height: 200px) { .reset { display: none; } }
+  @media (max-height: 150px) { ul, .empty span, form { display: none; } }
+  @media (max-height: 100px) { body { justify-content: center; gap: 4px; } .bar { display: none; } }
+</style>
+</head>
+<body>
+<header class="top"><span class="count" id="count">–</span><span class="label" id="label"></span></header>
+<div class="bar" aria-hidden="true"><i id="bar"></i></div>
+<ul id="list"></ul>
+<div class="empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+<form id="add" autocomplete="off">
+  <input id="new" maxlength="80" aria-label="">
+  <button class="pill" type="submit" id="add-button"></button>
+</form>
+<button class="pill reset" type="button" id="reset" hidden></button>
+
+<script>
+  // Data (dataVersion 1):
+  // { "items": [ { "id": string, "text": string, "packed": boolean } ] }
+  // The same list for every trip: ticked off while packing, unticked all at once for the next one.
+  const WORDS = {
+    en: {
+      packed: 'packed', of: '{packed} of {total}', allPacked: 'all packed',
+      emptyTitle: 'Nothing on the list yet', emptyText: 'Add what you always take along.',
+      newItem: 'Something to pack', add: 'Add', remove: 'Remove {item}',
+      reset: 'Unpack all for the next trip', confirmReset: 'Press again to untick everything',
+      couldNotSave: 'Could not save: {reason}',
+    },
+    de: {
+      packed: 'gepackt', of: '{packed} von {total}', allPacked: 'alles gepackt',
+      emptyTitle: 'Noch nichts auf der Liste', emptyText: 'Füg hinzu, was du immer mitnimmst.',
+      newItem: 'Etwas zum Einpacken', add: 'Hinzufügen', remove: '{item} entfernen',
+      reset: 'Alles auspacken für die nächste Reise', confirmReset: 'Noch einmal drücken, um alles abzuhaken',
+      couldNotSave: 'Konnte nicht speichern: {reason}',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const CHECK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $('new').placeholder = T.newItem;
+  $('new').setAttribute('aria-label', T.newItem);
+  $('add-button').textContent = T.add;
+  $('reset').textContent = T.reset;
+  $('empty-title').textContent = T.emptyTitle;
+  $('empty-text').textContent = T.emptyText;
+
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  // Never changes `data`. An item without an id gets one from its place.
+  function normalize(data) {
+    const items = (Array.isArray(asObject(data).items) ? data.items : [])
+      .filter((i) => i && typeof i.text === 'string' && i.text.trim())
+      .map((i, n) => ({ id: String(i.id ?? `item-${n}`), text: i.text, packed: i.packed === true }));
+    return { items };
+  }
+  const newId = () => `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  // Every change is a function of the list; board.update runs it again on newer data when someone
+  // else changed the list meanwhile, so that nobody's tick is lost.
+  const add = (item) => (s) => (s.items.some((i) => i.id === item.id) ? s : { items: [...s.items, item] });
+  const toggle = (id) => (s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, packed: !i.packed } : i)) });
+  const remove = (id) => (s) => ({ items: s.items.filter((i) => i.id !== id) });
+  const unpackAll = (s) => ({ items: s.items.map((i) => ({ ...i, packed: false })) });
+
+  // What the board last delivered, and this frame's own changes on their way, shown on top of it.
+  let stored = normalize(null);
+  let pending = [];
+  let view = stored;
+  let delivered = 0;
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, fn) => fn(s), stored); render(); };
+  function change(fn) {
+    if (board.readOnly) return;
+    pending.push(fn);
+    show();
+    const since = delivered;
+    const write = typeof board.update === 'function'
+      ? board.update((data) => ({ ...asObject(data), ...fn(normalize(data)) }))
+      : board.setData({ ...view });
+    write.then(
+      (value) => {
+        // Stored; unless the board delivered data meanwhile, what was written is the newest there is.
+        if (delivered === since && value !== undefined) stored = normalize(value);
+        pending = pending.filter((p) => p !== fn);
+        show();
+      },
+      (err) => {
+        pending = pending.filter((p) => p !== fn);
+        show();
+        failed(err);
+      },
+    );
+  }
+  function failed(err) {
+    $('error').textContent = fill(T.couldNotSave, { reason: err && err.message ? err.message : err });
+    $('error').hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { $('error').hidden = true; }, 5000);
+  }
+
+  function row(item) {
+    const li = document.createElement('li');
+    if (item.packed) li.className = 'packed';
+    const check = document.createElement('button');
+    check.type = 'button';
+    check.className = 'item';
+    check.setAttribute('role', 'checkbox');
+    check.setAttribute('aria-checked', String(item.packed));
+    check.disabled = board.readOnly;
+    check.innerHTML = `<span class="box">${CHECK}</span>`;
+    const text = document.createElement('span');
+    text.className = 'text';
+    text.textContent = item.text;
+    check.append(text);
+    check.addEventListener('click', () => change(toggle(item.id)));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'del';
+    del.textContent = '×';
+    del.setAttribute('aria-label', fill(T.remove, { item: item.text }));
+    del.addEventListener('click', () => change(remove(item.id)));
+    li.append(check, del);
+    return li;
+  }
+
+  let armed = false;
+  function render() {
+    document.body.classList.toggle('read-only', !!board.readOnly);
+    const items = view.items;
+    const packed = items.filter((i) => i.packed).length;
+    $('count').textContent = items.length ? fill(T.of, { packed, total: items.length }) : '–';
+    $('label').textContent = items.length && packed === items.length ? T.allPacked : items.length ? T.packed : '';
+    $('bar').style.width = items.length ? `${Math.round((packed / items.length) * 100)}%` : '0';
+    // Still to pack first, then what is in the bag; each in the order it was added.
+    const list = $('list');
+    list.replaceChildren(...[...items.filter((i) => !i.packed), ...items.filter((i) => i.packed)].map(row));
+    list.hidden = items.length === 0;
+    $('empty').hidden = items.length > 0;
+    $('reset').hidden = packed === 0;
+    if (packed === 0) disarm();
+  }
+  function disarm() {
+    armed = false;
+    $('reset').classList.remove('armed');
+    $('reset').textContent = T.reset;
+  }
+
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = $('new').value.trim();
+    if (!text) return;
+    change(add({ id: newId(), text, packed: false }));
+    $('new').value = '';
+  });
+  $('reset').addEventListener('click', () => {
+    if (!armed) {
+      armed = true;
+      $('reset').classList.add('armed');
+      $('reset').textContent = T.confirmReset;
+      return;
+    }
+    disarm();
+    change(unpackAll);
+  });
+  $('reset').addEventListener('blur', disarm);
+
+  board.onData((data) => {
+    delivered++;
+    stored = normalize(data);
+    show();
+  });
+</script>
+</body>
+</html>

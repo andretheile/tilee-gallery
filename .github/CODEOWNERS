@@ -1,0 +1,6 @@
+# Who owns what in the gallery's repository (docs/contract.md of the product, section 112, rule 10).
+# A ruleset on main requires their review (README.md, "Before the workflows go in"): a proposal can
+# never change the check that judges it, nor this file, without them.
+/.github/ @andretheile
+/README.md @andretheile
+/LICENSE @andretheile

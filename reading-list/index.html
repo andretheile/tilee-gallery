@@ -1,0 +1,282 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    position: relative; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+    padding: var(--board-gap, 16px);
+    background: var(--board-surface); color: var(--board-fg);
+    font: 13px/1.4 var(--board-font);
+  }
+  [hidden] { display: none !important; }
+  button, input { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 1px; }
+
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .now { display: flex; flex-direction: column; gap: 10px; }
+  .book { display: grid; gap: 4px; }
+  .title { font-weight: 650; font-size: clamp(14px, 5vmin, 17px); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .author { color: var(--board-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .progress { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .bar { flex: 1; min-width: 30px; height: 6px; border-radius: 3px; background: var(--board-border); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--board-accent); }
+  .page { display: flex; align-items: center; gap: 4px; color: var(--board-muted); white-space: nowrap; font-size: 12px; }
+  .page input { width: 4.5em; padding: 2px 4px; text-align: right; outline: none; background: var(--board-bg); border: 1px solid var(--board-border); border-radius: calc(var(--board-radius, 14px) * 0.4); }
+  .page input:focus { border-color: var(--board-accent); }
+
+  h2 { margin: 0; color: var(--board-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 8px; padding: 4px 0; min-width: 0; }
+  li + li { border-top: 1px solid var(--board-border); }
+  li .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li .what span { color: var(--board-muted); }
+  .small { flex: none; padding: 2px 10px; border: 1px solid var(--board-border); border-radius: 999px; background: var(--board-surface); cursor: pointer; font-size: 12px; }
+  .small:hover { border-color: var(--board-accent); }
+  .finished { color: var(--board-muted); font-size: 12px; }
+
+  .foot { display: flex; align-items: center; gap: 10px; }
+  .pill { padding: 5px 12px; border: 1px solid var(--board-border); border-radius: 999px; background: var(--board-surface); cursor: pointer; font-weight: 600; }
+  .pill:hover { border-color: var(--board-accent); }
+  .error { color: var(--board-danger); font-size: 12px; }
+  .empty { flex: 1; display: grid; place-content: center; gap: 4px; text-align: center; color: var(--board-muted); }
+  .empty strong { color: var(--board-fg); font-weight: 600; }
+
+  .sheet { position: absolute; inset: 0; z-index: 1; margin: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: var(--board-gap, 16px); background: var(--board-surface); }
+  .field { display: grid; gap: 3px; }
+  .field > span { color: var(--board-muted); font-size: 12px; }
+  .field input { width: 100%; min-width: 0; padding: 5px 8px; outline: none; background: var(--board-bg); border: 1px solid var(--board-border); border-radius: calc(var(--board-radius, 14px) * 0.5); }
+  .field input:focus { border-color: var(--board-accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .actions .primary { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+
+  body.read-only .foot, body.read-only .small, body.read-only .sheet { display: none !important; }
+  @media (max-height: 220px) { .next-part, .finished { display: none; } }
+  @media (max-height: 150px) { .foot, .progress, .author { display: none; } }
+</style>
+</head>
+<body>
+<div class="scroll" id="scroll">
+  <section class="now" id="now"></section>
+  <section class="next-part" id="next-part">
+    <h2 id="next-heading"></h2>
+    <ul id="next"></ul>
+  </section>
+  <p class="finished" id="finished"></p>
+</div>
+<div class="empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+<div class="foot"><button class="pill" type="button" id="open-add"></button></div>
+
+<form class="sheet" id="sheet" hidden autocomplete="off" novalidate>
+  <label class="field"><span id="l-title"></span><input id="f-title" maxlength="120" required></label>
+  <label class="field"><span id="l-author"></span><input id="f-author" maxlength="80"></label>
+  <label class="field"><span id="l-pages"></span><input id="f-pages" type="number" min="1" max="20000" inputmode="numeric"></label>
+  <div class="actions">
+    <button class="pill primary" type="submit" id="save"></button>
+    <button class="pill" type="button" id="cancel"></button>
+  </div>
+</form>
+
+<script>
+  // Data (dataVersion 1):
+  // { "books": [ { "id": string, "title": string, "author"?: string,
+  //                "pages"?: number,        the book's pages, when known
+  //                "page"?: number,         the page you are on (reading only)
+  //                "state": "reading" | "next" | "done" } ] }
+  // "reading" books are shown with their page, "next" is the pile in its order, "done" is counted.
+  const WORDS = {
+    en: {
+      next: 'Next up', start: 'Start', finish: 'Finished', pagePrefix: 'p.', ofPages: 'of {pages}',
+      onPage: 'Page you are on in {title}', startBook: 'Start reading {title}', finishBook: 'Mark {title} as finished',
+      finishedOne: 'One book finished', finishedMany: '{n} books finished',
+      emptyTitle: 'No books yet', emptyText: 'Add what you are reading, and the pile of what comes next.',
+      add: 'Add a book', title: 'Title', author: 'Author', pages: 'Pages', save: 'Add to the pile', cancel: 'Cancel',
+      couldNotSave: 'Could not save: {reason}',
+    },
+    de: {
+      next: 'Als Nächstes', start: 'Anfangen', finish: 'Fertig', pagePrefix: 'S.', ofPages: 'von {pages}',
+      onPage: 'Seite, auf der du in {title} bist', startBook: '{title} anfangen', finishBook: '{title} als gelesen markieren',
+      finishedOne: 'Ein Buch gelesen', finishedMany: '{n} Bücher gelesen',
+      emptyTitle: 'Noch keine Bücher', emptyText: 'Füg hinzu, was du gerade liest, und den Stapel für danach.',
+      add: 'Buch hinzufügen', title: 'Titel', author: 'Autorin oder Autor', pages: 'Seiten', save: 'Auf den Stapel', cancel: 'Abbrechen',
+      couldNotSave: 'Konnte nicht speichern: {reason}',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  for (const [id, key] of [['next-heading', 'next'], ['empty-title', 'emptyTitle'], ['empty-text', 'emptyText'], ['open-add', 'add'], ['l-title', 'title'], ['l-author', 'author'], ['l-pages', 'pages'], ['save', 'save'], ['cancel', 'cancel']]) $(id).textContent = T[key];
+
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const whole = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : undefined);
+  // Never changes `data`. A book without an id gets one from its place.
+  function normalize(data) {
+    const books = (Array.isArray(asObject(data).books) ? data.books : [])
+      .filter((b) => b && typeof b.title === 'string' && b.title.trim())
+      .map((b, n) => ({
+        id: String(b.id ?? `book-${n}`),
+        title: b.title,
+        author: typeof b.author === 'string' ? b.author : '',
+        pages: whole(b.pages, 20000),
+        page: whole(b.page, 20000),
+        state: ['reading', 'next', 'done'].includes(b.state) ? b.state : 'next',
+      }));
+    return { books };
+  }
+  const newId = () => `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const edit = (id, fields) => (s) => ({ books: s.books.map((b) => (b.id === id ? { ...b, ...fields } : b)) });
+  const add = (book) => (s) => (s.books.some((b) => b.id === book.id) ? s : { books: [...s.books, book] });
+
+  let stored = normalize(null);
+  let pending = [];
+  let view = stored;
+  let delivered = 0;
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, fn) => fn(s), stored); render(); };
+  function change(fn) {
+    if (board.readOnly) return;
+    pending.push(fn);
+    show();
+    const since = delivered;
+    const write = typeof board.update === 'function'
+      ? board.update((data) => ({ ...asObject(data), ...fn(normalize(data)) }))
+      : board.setData({ ...view });
+    write.then(
+      (value) => {
+        if (delivered === since && value !== undefined) stored = normalize(value);
+        pending = pending.filter((p) => p !== fn);
+        show();
+      },
+      (err) => {
+        pending = pending.filter((p) => p !== fn);
+        show();
+        $('error').textContent = fill(T.couldNotSave, { reason: err && err.message ? err.message : err });
+        $('error').hidden = false;
+        clearTimeout(errorTimer);
+        errorTimer = setTimeout(() => { $('error').hidden = true; }, 5000);
+      },
+    );
+  }
+
+  function reading(book) {
+    const el = document.createElement('article');
+    el.className = 'book';
+    const title = document.createElement('div');
+    title.className = 'title';
+    title.textContent = book.title;
+    el.append(title);
+    if (book.author) {
+      const author = document.createElement('div');
+      author.className = 'author';
+      author.textContent = book.author;
+      el.append(author);
+    }
+    const progress = document.createElement('div');
+    progress.className = 'progress';
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.setAttribute('aria-hidden', 'true');
+    const fillBar = document.createElement('i');
+    fillBar.style.width = book.pages ? `${Math.min(100, Math.round(((book.page ?? 0) / book.pages) * 100))}%` : '0';
+    bar.append(fillBar);
+    const page = document.createElement('label');
+    page.className = 'page';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    if (book.pages) input.max = String(book.pages);
+    input.value = String(book.page ?? 0);
+    input.disabled = board.readOnly;
+    input.setAttribute('aria-label', fill(T.onPage, { title: book.title }));
+    input.addEventListener('change', () => {
+      const value = Math.max(0, Math.min(book.pages ?? 20000, Math.round(Number(input.value) || 0)));
+      if (value !== (book.page ?? 0)) change(edit(book.id, { page: value }));
+    });
+    const of = document.createElement('span');
+    of.textContent = book.pages ? fill(T.ofPages, { pages: book.pages }) : '';
+    page.append(document.createTextNode(T.pagePrefix), input, of);
+    const finish = document.createElement('button');
+    finish.type = 'button';
+    finish.className = 'small';
+    finish.textContent = T.finish;
+    finish.setAttribute('aria-label', fill(T.finishBook, { title: book.title }));
+    finish.addEventListener('click', () => change(edit(book.id, { state: 'done', page: book.pages ?? book.page })));
+    progress.append(bar, page, finish);
+    el.append(progress);
+    return el;
+  }
+
+  function upNext(book) {
+    const li = document.createElement('li');
+    const what = document.createElement('span');
+    what.className = 'what';
+    what.textContent = book.title;
+    if (book.author) {
+      const author = document.createElement('span');
+      author.textContent = ` · ${book.author}`;
+      what.append(author);
+    }
+    const start = document.createElement('button');
+    start.type = 'button';
+    start.className = 'small';
+    start.textContent = T.start;
+    start.setAttribute('aria-label', fill(T.startBook, { title: book.title }));
+    start.addEventListener('click', () => change(edit(book.id, { state: 'reading', page: 0 })));
+    li.append(what, start);
+    return li;
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', !!board.readOnly);
+    const books = view.books;
+    const now = books.filter((b) => b.state === 'reading');
+    const next = books.filter((b) => b.state === 'next');
+    const done = books.filter((b) => b.state === 'done').length;
+    $('now').replaceChildren(...now.map(reading));
+    $('now').hidden = now.length === 0;
+    $('next').replaceChildren(...next.map(upNext));
+    $('next-part').hidden = next.length === 0;
+    $('finished').textContent = done === 0 ? '' : done === 1 ? T.finishedOne : fill(T.finishedMany, { n: done });
+    $('finished').hidden = done === 0;
+    $('scroll').hidden = now.length + next.length === 0 && done === 0;
+    $('empty').hidden = books.length > 0;
+  }
+
+  $('open-add').addEventListener('click', () => {
+    $('sheet').hidden = false;
+    $('f-title').value = '';
+    $('f-author').value = '';
+    $('f-pages').value = '';
+    $('f-title').focus();
+  });
+  const close = () => {
+    $('sheet').hidden = true;
+    $('open-add').focus();
+  };
+  $('cancel').addEventListener('click', close);
+  $('sheet').addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+  $('sheet').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const title = $('f-title').value.trim();
+    if (!title) {
+      $('f-title').focus();
+      return;
+    }
+    const pages = Math.round(Number($('f-pages').value));
+    change(add({ id: newId(), title, author: $('f-author').value.trim(), ...(pages >= 1 && pages <= 20000 ? { pages } : {}), state: 'next' }));
+    close();
+  });
+
+  board.onData((data) => {
+    delivered++;
+    stored = normalize(data);
+    show();
+  });
+</script>
+</body>
+</html>

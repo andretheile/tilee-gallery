@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["books", "reading", "list"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Books I'm reading",
+    "description": "What you are reading now with the page you are on, and the pile of what comes next."
+  },
+  "de": {
+    "title": "Was ich gerade lese",
+    "description": "Die Bücher, die du gerade liest, mit der Seite, auf der du bist, und der Stapel für danach."
+  }
+}

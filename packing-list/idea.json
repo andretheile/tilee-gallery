@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["packing", "travel", "checklist", "trip"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Packing list",
+    "description": "A list you reuse for every trip, ticked off while packing and reset for the next one."
+  },
+  "de": {
+    "title": "Packliste",
+    "description": "Eine Liste für jede Reise: beim Packen abhaken und für die nächste Reise mit einem Mal zurücksetzen."
+  }
+}

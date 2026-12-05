@@ -1,0 +1,215 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+    padding: var(--board-gap, 16px);
+    background: var(--board-surface); color: var(--board-fg);
+    font: 13px/1.4 var(--board-font);
+  }
+  [hidden] { display: none !important; }
+  button, textarea { font: inherit; color: inherit; }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 1px; }
+
+  form { display: flex; gap: 6px; align-items: flex-end; }
+  textarea {
+    flex: 1; min-width: 0; height: 34px; min-height: 34px; max-height: 90px; resize: vertical; padding: 6px 8px; outline: none;
+    background: var(--board-bg); border: 1px solid var(--board-border); border-radius: calc(var(--board-radius, 14px) * 0.5);
+  }
+  textarea:focus { border-color: var(--board-accent); }
+  .pill { flex: none; padding: 6px 12px; border: 1px solid var(--board-accent); border-radius: 999px; background: var(--board-accent); color: var(--board-accent-fg); cursor: pointer; font-weight: 600; white-space: nowrap; }
+
+  .notes { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; align-content: start; margin: 0; padding: 0; list-style: none; }
+  .note {
+    position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 10px;
+    background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+    border: 1px solid color-mix(in srgb, var(--board-accent) 25%, var(--board-surface));
+    border-radius: calc(var(--board-radius, 14px) * 0.6);
+  }
+  .note:first-child { background: color-mix(in srgb, var(--board-accent) 20%, var(--board-surface)); }
+  .text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 18px; }
+  .when { color: var(--board-muted); font-size: 11px; }
+  .del { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: var(--board-muted); cursor: pointer; font-size: 15px; line-height: 1; }
+  .del:hover { color: var(--board-danger); }
+  .del.armed { background: var(--board-danger); color: var(--board-surface); }
+  .error { color: var(--board-danger); font-size: 12px; }
+  .empty { flex: 1; display: grid; place-content: center; gap: 4px; text-align: center; color: var(--board-muted); }
+  .empty strong { color: var(--board-fg); font-weight: 600; }
+  .latest { display: none; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  body.read-only form, body.read-only .del { display: none; }
+  @media (max-height: 180px) { form, .notes, .empty span { display: none; } body:not(.is-empty) .latest { display: block; } }
+  @media (max-height: 100px) { body { justify-content: center; } }
+</style>
+</head>
+<body>
+<form id="add" autocomplete="off">
+  <textarea id="new" maxlength="280" rows="1"></textarea>
+  <button class="pill" type="submit" id="pin"></button>
+</form>
+<p class="latest" id="latest"></p>
+<ul class="notes" id="notes"></ul>
+<div class="empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+
+<script>
+  // Data (dataVersion 1):
+  // { "notes": [ { "id": string, "text": string, "at": "YYYY-MM-DD" } ] }   newest first
+  // Everyone the tile is shared with to edit can add a note and take one down.
+  const WORDS = {
+    en: {
+      placeholder: 'A note for everyone', pin: 'Pin it', remove: 'Take down the note “{text}”', confirm: 'Press again to take it down',
+      emptyTitle: 'The board is empty', emptyText: 'Pin a note: a message, a reminder, a list for the weekend.',
+      today: 'today', yesterday: 'yesterday', couldNotSave: 'Could not save: {reason}', locale: 'en-GB',
+    },
+    de: {
+      placeholder: 'Eine Notiz für alle', pin: 'Anpinnen', remove: 'Notiz „{text}“ abnehmen', confirm: 'Noch einmal drücken zum Abnehmen',
+      emptyTitle: 'Die Pinnwand ist leer', emptyText: 'Pinn eine Notiz an: eine Nachricht, eine Erinnerung, eine Liste fürs Wochenende.',
+      today: 'heute', yesterday: 'gestern', couldNotSave: 'Konnte nicht speichern: {reason}', locale: 'de-DE',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  $('new').placeholder = T.placeholder;
+  $('new').setAttribute('aria-label', T.placeholder);
+  $('pin').textContent = T.pin;
+  $('empty-title').textContent = T.emptyTitle;
+  $('empty-text').textContent = T.emptyText;
+
+  const MAX_NOTES = 60;
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  // Never changes `data`. A note without an id gets one from its place.
+  function normalize(data) {
+    const notes = (Array.isArray(asObject(data).notes) ? data.notes : [])
+      .filter((n) => n && typeof n.text === 'string' && n.text.trim())
+      .map((n, i) => ({ id: String(n.id ?? `note-${i}`), text: n.text, at: typeof n.at === 'string' && DATE.test(n.at) ? n.at : null }));
+    return { notes };
+  }
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const newId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const pin = (note) => (s) => (s.notes.some((n) => n.id === note.id) ? s : { notes: [note, ...s.notes].slice(0, MAX_NOTES) });
+  const takeDown = (id) => (s) => ({ notes: s.notes.filter((n) => n.id !== id) });
+
+  // A day as people say it: today, yesterday, or the date in the page's language.
+  function day(at) {
+    if (!at) return '';
+    const now = today();
+    const yesterday = new Date(`${now}T12:00:00Z`);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    if (at === now) return T.today;
+    if (at === yesterday.toISOString().slice(0, 10)) return T.yesterday;
+    return new Date(`${at}T12:00:00Z`).toLocaleDateString(T.locale, { day: 'numeric', month: 'short', year: at.slice(0, 4) === now.slice(0, 4) ? undefined : 'numeric', timeZone: 'UTC' });
+  }
+
+  let stored = normalize(null);
+  let pending = [];
+  let view = stored;
+  let delivered = 0;
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, fn) => fn(s), stored); render(); };
+  function change(fn) {
+    if (board.readOnly) return;
+    pending.push(fn);
+    show();
+    const since = delivered;
+    const write = typeof board.update === 'function'
+      ? board.update((data) => ({ ...asObject(data), ...fn(normalize(data)) }))
+      : board.setData({ ...view });
+    write.then(
+      (value) => {
+        if (delivered === since && value !== undefined) stored = normalize(value);
+        pending = pending.filter((p) => p !== fn);
+        show();
+      },
+      (err) => {
+        pending = pending.filter((p) => p !== fn);
+        show();
+        $('error').textContent = fill(T.couldNotSave, { reason: err && err.message ? err.message : err });
+        $('error').hidden = false;
+        clearTimeout(errorTimer);
+        errorTimer = setTimeout(() => { $('error').hidden = true; }, 5000);
+      },
+    );
+  }
+
+  let armed = null;
+  function card(note) {
+    const li = document.createElement('li');
+    li.className = 'note';
+    const text = document.createElement('p');
+    text.className = 'text';
+    text.textContent = note.text;
+    const when = document.createElement('span');
+    when.className = 'when';
+    when.textContent = day(note.at);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = armed === note.id ? 'del armed' : 'del';
+    del.textContent = '×';
+    del.setAttribute('aria-label', armed === note.id ? T.confirm : fill(T.remove, { text: note.text.slice(0, 40) }));
+    // Two presses: a note someone else pinned is not gone by a slip.
+    del.addEventListener('click', () => {
+      if (armed !== note.id) {
+        armed = note.id;
+        render();
+        const again = [...document.querySelectorAll('.del')].find((b) => b.classList.contains('armed'));
+        if (again) again.focus();
+        return;
+      }
+      armed = null;
+      change(takeDown(note.id));
+    });
+    del.addEventListener('blur', () => {
+      if (armed !== note.id) return;
+      setTimeout(() => {
+        if (armed === note.id) {
+          armed = null;
+          render();
+        }
+      }, 0);
+    });
+    li.append(text, when, del);
+    return li;
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', !!board.readOnly);
+    const notes = view.notes;
+    document.body.classList.toggle('is-empty', notes.length === 0);
+    $('notes').replaceChildren(...notes.map(card));
+    $('notes').hidden = notes.length === 0;
+    $('empty').hidden = notes.length > 0;
+    $('latest').textContent = notes[0] ? notes[0].text : '';
+  }
+
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = $('new').value.trim();
+    if (!text) return;
+    change(pin({ id: newId(), text, at: today() }));
+    $('new').value = '';
+  });
+  // Enter pins, Shift+Enter starts a new line.
+  $('new').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      $('add').requestSubmit();
+    }
+  });
+
+  board.onData((data) => {
+    delivered++;
+    stored = normalize(data);
+    show();
+  });
+</script>
+</body>
+</html>
