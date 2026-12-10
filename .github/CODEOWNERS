@@ -2,5 +2,6 @@
 # A ruleset on main requires their review (README.md, "Before the workflows go in"): a proposal can
 # never change the check that judges it, nor this file, without them. Everything is theirs, a file
 # added at the top too; only the ideas in tiles/ have no owner, and a maintainer's approval takes them.
+# projects/ stays theirs: a project is packages that run in everyone's workspace who takes its tiles.
 * @andretheile
 /tiles/
