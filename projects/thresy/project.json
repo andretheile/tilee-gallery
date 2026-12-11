@@ -9,6 +9,7 @@
     "mobile.integration.garmin.com"
   ],
   "purpose": {
-    "en": "Synchronisiert Garmin-Aktivitäten und Gesundheitsdaten (Schlaf, HRV, Schritte) mit Thresy in die Datenbank"
+    "en": "Syncs your Garmin activities and health data (sleep, HRV, steps) into the database, with Thresy.",
+    "de": "Synchronisiert Garmin-Aktivitäten und Gesundheitsdaten (Schlaf, HRV, Schritte) mit Thresy in die Datenbank"
   }
 }
