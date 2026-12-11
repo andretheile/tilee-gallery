@@ -1,0 +1,149 @@
+{
+  "updatedAt": "2026-12-09T07:30:00Z",
+  "summary": {
+    "year": 2026,
+    "yearKm": 1642.5,
+    "yearRuns": 154,
+    "prevYear": 2025,
+    "prevYtdKm": 1485.0,
+    "weekKm": 38.4,
+    "weekRuns": 3,
+    "last7Km": 52.1,
+    "last7Runs": 4
+  },
+  "night": {
+    "date": "2026-12-09",
+    "sleepH": 7.75,
+    "sleepS": 27900,
+    "sleepScore": 85,
+    "deepS": 5580,
+    "remS": 6420,
+    "lightS": 15060,
+    "awakeS": 840,
+    "hrvNight": 69,
+    "hrvWeekly": 66,
+    "hrvStatus": "BALANCED",
+    "hrvLow": 58,
+    "hrvHigh": 75,
+    "restingHr": 47,
+    "steps": 11240,
+    "stressAvg": 23,
+    "bodyBatteryCharged": 74
+  },
+  "runs": [
+    {
+      "id": 900001,
+      "date": "2026-12-08",
+      "type": "running",
+      "km": 14.2,
+      "movingS": 4215,
+      "paceS": 297,
+      "pace": "4:57",
+      "avgHr": 149,
+      "maxHr": 166,
+      "elevM": 118,
+      "cadence": 176,
+      "vo2max": 54.0,
+      "load": 148
+    },
+    {
+      "id": 900002,
+      "date": "2026-12-06",
+      "type": "trail_running",
+      "km": 18.6,
+      "movingS": 6120,
+      "paceS": 329,
+      "pace": "5:29",
+      "avgHr": 144,
+      "maxHr": 164,
+      "elevM": 340,
+      "cadence": 170,
+      "vo2max": 54.0,
+      "load": 182
+    },
+    {
+      "id": 900003,
+      "date": "2026-12-04",
+      "type": "track_running",
+      "km": 10.5,
+      "movingS": 2840,
+      "paceS": 270,
+      "pace": "4:30",
+      "avgHr": 161,
+      "maxHr": 181,
+      "elevM": 12,
+      "cadence": 182,
+      "vo2max": 55.0,
+      "load": 156
+    },
+    {
+      "id": 900004,
+      "date": "2026-12-02",
+      "type": "running",
+      "km": 8.8,
+      "movingS": 2765,
+      "paceS": 314,
+      "pace": "5:14",
+      "avgHr": 139,
+      "maxHr": 151,
+      "elevM": 64,
+      "cadence": 174,
+      "vo2max": 54.0,
+      "load": 88
+    }
+  ],
+  "weeks": [
+    { "weekStart": "2026-09-21", "km": 36.2, "runs": 4, "elevM": 260 },
+    { "weekStart": "2026-09-28", "km": 41.5, "runs": 4, "elevM": 310 },
+    { "weekStart": "2026-10-05", "km": 46.8, "runs": 5, "elevM": 420 },
+    { "weekStart": "2026-10-12", "km": 32.0, "runs": 3, "elevM": 195 },
+    { "weekStart": "2026-10-19", "km": 48.4, "runs": 5, "elevM": 380 },
+    { "weekStart": "2026-10-26", "km": 52.1, "runs": 5, "elevM": 450 },
+    { "weekStart": "2026-11-02", "km": 44.0, "runs": 4, "elevM": 310 },
+    { "weekStart": "2026-11-09", "km": 35.6, "runs": 4, "elevM": 240 },
+    { "weekStart": "2026-11-16", "km": 49.2, "runs": 5, "elevM": 410 },
+    { "weekStart": "2026-11-23", "km": 54.5, "runs": 5, "elevM": 490 },
+    { "weekStart": "2026-11-30", "km": 47.8, "runs": 4, "elevM": 365 },
+    { "weekStart": "2026-12-07", "km": 38.4, "runs": 3, "elevM": 290 }
+  ],
+  "wellness28": [
+    { "date": "2026-11-18", "sleepH": 7.3, "sleepScore": 80, "hrv": 64, "hrvLow": 58, "hrvHigh": 75, "rhr": 48, "steps": 9800 },
+    { "date": "2026-11-20", "sleepH": 6.8, "sleepScore": 74, "hrv": 61, "hrvLow": 58, "hrvHigh": 75, "rhr": 49, "steps": 12400 },
+    { "date": "2026-11-22", "sleepH": 7.9, "sleepScore": 86, "hrv": 67, "hrvLow": 58, "hrvHigh": 75, "rhr": 47, "steps": 14100 },
+    { "date": "2026-11-24", "sleepH": 7.5, "sleepScore": 82, "hrv": 66, "hrvLow": 58, "hrvHigh": 75, "rhr": 47, "steps": 10200 },
+    { "date": "2026-11-26", "sleepH": 7.1, "sleepScore": 78, "hrv": 63, "hrvLow": 58, "hrvHigh": 75, "rhr": 48, "steps": 11500 },
+    { "date": "2026-11-28", "sleepH": 8.1, "sleepScore": 88, "hrv": 71, "hrvLow": 58, "hrvHigh": 75, "rhr": 46, "steps": 15200 },
+    { "date": "2026-11-30", "sleepH": 7.4, "sleepScore": 81, "hrv": 68, "hrvLow": 58, "hrvHigh": 75, "rhr": 47, "steps": 10900 },
+    { "date": "2026-12-02", "sleepH": 6.7, "sleepScore": 73, "hrv": 62, "hrvLow": 58, "hrvHigh": 75, "rhr": 49, "steps": 9600 },
+    { "date": "2026-12-04", "sleepH": 7.6, "sleepScore": 83, "hrv": 67, "hrvLow": 58, "hrvHigh": 75, "rhr": 47, "steps": 13200 },
+    { "date": "2026-12-06", "sleepH": 8.0, "sleepScore": 87, "hrv": 70, "hrvLow": 58, "hrvHigh": 75, "rhr": 46, "steps": 16800 },
+    { "date": "2026-12-08", "sleepH": 7.4, "sleepScore": 82, "hrv": 68, "hrvLow": 58, "hrvHigh": 75, "rhr": 47, "steps": 12100 },
+    { "date": "2026-12-09", "sleepH": 7.75, "sleepScore": 85, "hrv": 69, "hrvLow": 58, "hrvHigh": 75, "rhr": 47, "steps": 11240 }
+  ],
+  "shoes": [
+    { "label": "ASICS Novablast 5", "status": "active", "firstUse": "2026-04-12", "km": 412.5, "maxKm": 700, "runs": 38 },
+    { "label": "Saucony Endorphin Speed 4", "status": "active", "firstUse": "2026-02-03", "km": 588.0, "maxKm": 700, "runs": 51 },
+    { "label": "Hoka Speedgoat 6", "status": "active", "firstUse": "2026-06-18", "km": 195.4, "maxKm": 650, "runs": 14 },
+    { "label": "Nike Pegasus 40", "status": "retired", "firstUse": "2025-03-10", "km": 742.0, "maxKm": 700, "runs": 69 }
+  ],
+  "years": [
+    {
+      "year": 2026,
+      "totalKm": 1642.5,
+      "ytdKm": 1642.5,
+      "runs": 154,
+      "avgKm": 10.7,
+      "longestKm": 30.2,
+      "months": [128, 134, 152, 148, 165, 142, 138, 154, 146, 158, 144, 33.5]
+    },
+    {
+      "year": 2025,
+      "totalKm": 1590.0,
+      "ytdKm": 1485.0,
+      "runs": 149,
+      "avgKm": 10.7,
+      "longestKm": 28.4,
+      "months": [112, 118, 136, 140, 148, 132, 129, 144, 138, 152, 136, 105]
+    }
+  ]
+}

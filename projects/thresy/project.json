@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "package": "thresy",
+  "hosts": [
+    "sso.garmin.com",
+    "diauth.garmin.com",
+    "connectapi.garmin.com",
+    "connect.garmin.com",
+    "mobile.integration.garmin.com"
+  ],
+  "purpose": {
+    "en": "Syncs your Garmin activities and health data (sleep, HRV, steps) into the database, with Thresy.",
+    "de": "Synchronisiert Garmin-Aktivitäten und Gesundheitsdaten (Schlaf, HRV, Schritte) mit Thresy in die Datenbank"
+  }
+}

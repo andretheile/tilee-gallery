@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "title": "Garmin Lauf-Coach",
+  "description": "Garmin-Sync und Lauf-Cockpit über Thresy: Übersicht, letzte Nacht, letzte Läufe, Trends (Umfang, HRV, Schlaf), Laufschuhe und Jahresvergleich.",
+  "size": {
+    "w": 6,
+    "h": 5
+  },
+  "dataVersion": 1,
+  "project": "thresy",
+  "refresh": {
+    "command": "./refresh.py",
+    "every": "30m",
+    "secrets": ["THRESY_GARMIN_SESSION"],
+    "database": true,
+    "files": true
+  },
+  "connect": {
+    "command": "./connect.py",
+    "title": "Mit Garmin anmelden",
+    "secrets": ["COACH_GARMIN_EMAIL", "COACH_GARMIN_PASSWORD", "THRESY_GARMIN_SESSION"],
+    "database": true
+  },
+  "jobs": {
+    "import": {
+      "command": "./job.py import",
+      "title": "Verlauf importieren",
+      "secrets": ["THRESY_GARMIN_SESSION"],
+      "limit": "6h",
+      "database": true,
+      "ask": {
+        "label": "Wie weit zurück importieren?",
+        "type": "choice",
+        "default": "730",
+        "choices": [
+          { "value": "90", "label": "Letzte 3 Monate" },
+          { "value": "365", "label": "Letztes Jahr" },
+          { "value": "730", "label": "Letzte 2 Jahre" },
+          { "value": "1825", "label": "Letzte 5 Jahre" }
+        ]
+      }
+    }
+  },
+  "setup": [
+    { "id": "email", "title": "Garmin-E-Mail-Adresse eingeben", "does": "secret:COACH_GARMIN_EMAIL" },
+    { "id": "password", "title": "Garmin-Passwort eingeben", "does": "secret:COACH_GARMIN_PASSWORD" },
+    { "id": "signin", "title": "Mit Garmin anmelden", "does": "connect" },
+    { "id": "import", "title": "Verlauf importieren", "does": "job:import" }
+  ]
+}
