@@ -25,13 +25,13 @@ jobs:
       PRODUCT_REF: 1b63b3aab965c435c3687fc7c1fd11500115a1ef # v0.1.0
     steps:
       - name: The gallery
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: gallery
           persist-credentials: false
 
       - name: The product, at its named version
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.PRODUCT_REPOSITORY }}
           ref: ${{ env.PRODUCT_REF }}
