@@ -46,7 +46,7 @@
       "steps": [
         { "id": "ds1", "title": "Build levain", "min": 240, "note": "Let double in volume at room temperature", "parallel": false },
         { "id": "ds2", "title": "Autolyse flour & water", "min": 40, "note": "Mix roughly and rest covered", "parallel": false },
-        { "id": "ds3", "title": "Mix levain & salt", "min": 30, "note": "Incorporate thoroughly", "parallel": false },
+        { "id": "ds3", "title": "Mix levain & salt", "min": 30, "note": "Incorporate thoroughly", "parallel": false, "knead": { "machine": "3 min low + 4–5 min medium until dough clears the bowl", "hand": "5–7 min Rubaud / pincer method, finish strength with coil folds" } },
         { "id": "ds4", "title": "Coil fold 1", "min": 45, "note": "Gentle fold on all four sides", "parallel": false },
         { "id": "ds5", "title": "Coil fold 2 & bulk rise", "min": 180, "note": "Ferment until airy and domed", "parallel": false },
         { "id": "ds6", "title": "Shape & cold retard", "min": 720, "note": "Proof overnight in banneton at 5 °C", "parallel": false },
@@ -70,7 +70,7 @@
       ],
       "steps": [
         { "id": "dt1", "title": "Ferment rye levain & soak seeds", "min": 720, "note": "Leave covered overnight", "parallel": false },
-        { "id": "dt2", "title": "Combine dough & fill pan", "min": 20, "note": "Smooth surface with a wet spatula", "parallel": false },
+        { "id": "dt2", "title": "Combine dough & fill pan", "min": 20, "note": "Smooth surface with a wet spatula", "parallel": false, "knead": { "machine": "4–5 min on lowest speed (just combine – do not over-knead)", "hand": "5–7 min stir firmly with a wooden spoon or dough scraper" } },
         { "id": "dt3", "title": "Proof in tin", "min": 110, "note": "Wait until small cracks appear on top", "parallel": false },
         { "id": "dt4", "title": "Preheat oven", "min": 30, "note": "245 °C with steam dish during final 30 min of proofing", "parallel": true },
         { "id": "dt5", "title": "Bake with steam", "min": 15, "note": "Initial oven spring", "parallel": false },
@@ -96,7 +96,7 @@
       "steps": [
         { "id": "db1", "title": "Build levain", "min": 240, "note": "Let double in volume", "parallel": false, "at": "2026-12-09T14:00:00Z", "endAt": "2026-12-09T18:00:00Z", "done": true },
         { "id": "db2", "title": "Autolyse flour & water", "min": 40, "note": "Mix roughly and rest covered", "parallel": false, "at": "2026-12-09T18:00:00Z", "endAt": "2026-12-09T18:40:00Z", "done": true },
-        { "id": "db3", "title": "Mix levain & salt", "min": 30, "note": "Incorporate thoroughly", "parallel": false, "at": "2026-12-09T18:40:00Z", "endAt": "2026-12-09T19:10:00Z", "done": true },
+        { "id": "db3", "title": "Mix levain & salt", "min": 30, "note": "Incorporate thoroughly", "parallel": false, "knead": { "machine": "3 min low + 4–5 min medium until dough clears the bowl", "hand": "5–7 min Rubaud / pincer method, finish strength with coil folds" }, "at": "2026-12-09T18:40:00Z", "endAt": "2026-12-09T19:10:00Z", "done": true },
         { "id": "db4", "title": "Coil fold 1 & bulk rise", "min": 180, "note": "Ferment until airy and domed", "parallel": false, "at": "2026-12-09T19:10:00Z", "endAt": "2026-12-09T22:10:00Z", "done": true },
         { "id": "db5", "title": "Shape & cold retard", "min": 720, "note": "Proof overnight at 5 °C", "parallel": false, "at": "2026-12-09T22:10:00Z", "endAt": "2026-12-10T10:10:00Z", "done": false },
         { "id": "db6", "title": "Preheat oven & pot", "min": 45, "note": "Heat to 245 °C during the last 45 min of cold proof", "parallel": true, "at": "2026-12-10T09:25:00Z", "endAt": "2026-12-10T10:10:00Z", "done": false },

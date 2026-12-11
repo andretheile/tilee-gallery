@@ -229,6 +229,34 @@
   }
   .hero.due .step-detail { border-left-color: var(--board-danger); }
   .hero.due .step-detail-lbl { color: var(--board-danger); }
+  .knead-opts {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 7px;
+  }
+  .knead-opt {
+    text-align: left; padding: 7px 9px; cursor: pointer;
+    background: var(--board-bg); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.45);
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .knead-opt:hover { border-color: var(--board-accent); }
+  .knead-opt.on {
+    border-color: var(--board-accent);
+    background: color-mix(in srgb, var(--board-accent) 10%, var(--board-surface));
+  }
+  .knead-opt-hd { font-size: 11px; font-weight: 700; color: var(--board-accent); text-transform: uppercase; letter-spacing: 0.03em; }
+  .knead-opt-tx { font-size: 12px; color: var(--board-fg); line-height: 1.35; }
+  .knead-line {
+    display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px;
+    font-size: 11.5px; color: var(--board-muted); line-height: 1.35;
+  }
+  .knead-line span strong { color: var(--board-fg); font-weight: 600; }
+  .step-knead-row {
+    grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px;
+    padding-top: 4px; border-top: 1px dashed var(--board-border);
+  }
+  @media (max-width: 520px) {
+    .knead-opts, .step-knead-row { grid-template-columns: 1fr; }
+  }
 
   /* Recipes */
   .ing-list {
@@ -535,6 +563,14 @@
       parNow: (a, b, title) => `∥ Parallel now (${a}–${b}): ${title}`,
       parUpcoming: (a, dur, title) => `∥ Parallel from ${a} (${dur} before end): ${title}`,
       parDoneBtn: '✓ Done',
+      kneadMachine: 'Stand mixer', kneadHand: 'By hand',
+      kneadMachinePh: 'Stand mixer (e.g. 3 min low + 5 min medium)',
+      kneadHandPh: 'By hand (e.g. 8–10 min knead / slap & fold)',
+      kneadDefRyeFull: { machine: '3–4 min on lowest speed (just combine – do not over-knead)', hand: '4–5 min stir thoroughly with a sturdy spoon or dough scraper' },
+      kneadDefRyeMix: { machine: '4–6 min on low speed until evenly combined', hand: '6–8 min mix firmly by hand or spoon (dough stays sticky)' },
+      kneadDefFocaccia: { machine: '3 min low + 5–7 min medium (add oil slowly)', hand: '6–8 min Rubaud / slap & fold (add oil in 2–3 additions)' },
+      kneadDefStrong: { machine: '4 min low + 6–8 min medium (windowpane test)', hand: '10–12 min knead / slap & fold until smooth & elastic' },
+      kneadDefWheat: { machine: '3 min low + 4–5 min medium until dough clears the bowl', hand: '5–7 min Rubaud / pincer method, finish strength with folds' },
       defaultSteps: [
         { title: 'Refresh starter', min: 240, note: '', parallel: false },
         { title: 'Mix dough & bulk ferment', min: 180, note: '', parallel: false },
@@ -678,6 +714,14 @@
       parNow: (a, b, title) => `∥ Jetzt parallel (${a}–${b}): ${title}`,
       parUpcoming: (a, dur, title) => `∥ Parallel ab ${a} (${dur} vor Ende): ${title}`,
       parDoneBtn: '✓ Erledigt',
+      kneadMachine: 'Küchenmaschine', kneadHand: 'Von Hand',
+      kneadMachinePh: 'Küchenmaschine (z. B. 3 min langsam + 5 min mittel)',
+      kneadHandPh: 'Von Hand (z. B. 8–10 min kneten / Slap & Fold)',
+      kneadDefRyeFull: { machine: '3–4 min langsam (Stufe 1, nur verrühren – nicht auskneten)', hand: '4–5 min kräftig mit Holzlöffel/Teigkarte homogen rühren' },
+      kneadDefRyeMix: { machine: '4–6 min langsam (Stufe 1), nur gleichmäßig binden', hand: '6–8 min kräftig mit Holzlöffel oder Hand verkneten' },
+      kneadDefFocaccia: { machine: '3 min langsam + 5–7 min mittel (Öl schluckweise zugeben)', hand: '6–8 min Rubaud-Methode / Slap & Fold (Öl in 2–3 Portionen)' },
+      kneadDefStrong: { machine: '4 min langsam + 6–8 min mittel (glatt & Fenstertest)', hand: '10–12 min kräftig kneten / Slap & Fold bis glatt & elastisch' },
+      kneadDefWheat: { machine: '3 min langsam + 4–5 min mittel (bis sich der Teig löst)', hand: '5–7 min gut einarbeiten (Rubaud/Pincer), Rest über Dehnen & Falten' },
       defaultSteps: [
         { title: 'Sauerteig auffrischen', min: 240, note: '', parallel: false },
         { title: 'Teig mischen & Stockgare', min: 180, note: '', parallel: false },
@@ -796,11 +840,42 @@
   let openHist = new Set();
   let openIng = new Set();
   let pantryMode = 'flours';
+  let mixPref = 'machine';
   let soundOn = false;
   let audioCtx = null;
   let chimedSteps = new Set();
   let errTimer = 0;
   let localLangOverride = null;
+
+  function normKnead(k) {
+    if (!k || typeof k !== 'object') return null;
+    const machine = String(k.machine ?? '').trim();
+    const hand = String(k.hand ?? '').trim();
+    return (machine || hand) ? { machine, hand } : null;
+  }
+
+  const MIX_STEP_RE = /hauptteig|knet|einarbeit|rühren|mischen|mix\s+(dough|levain)|combine\s+dough|knead/i;
+  const MIX_EXCL_RE = /autolyse|brühstück|quellstück|auffrisch|ansetzen|vorheiz|backen|formen|gare|dehnen|falten|fold|preheat|bake|shape|proof|retard|build\s+levain|ferment/i;
+  function isMixingStep(st) {
+    if (!st) return false;
+    if (st.knead && (st.knead.machine || st.knead.hand)) return true;
+    const title = String(st.title || '');
+    if (MIX_EXCL_RE.test(title) && !/hauptteig|knet|einarbeit|mix\s+(dough|levain)|combine\s+dough|knead/i.test(title)) return false;
+    return MIX_STEP_RE.test(title);
+  }
+
+  function resolveKneadInfo(st, ctxName) {
+    if (!st) return null;
+    if (st.knead && (st.knead.machine || st.knead.hand)) return st.knead;
+    if (!isMixingStep(st)) return null;
+    const t = T();
+    const blob = `${ctxName || ''} ${st.title || ''} ${st.note || ''}`.toLowerCase();
+    if (/100\s*%.*(roggen|rye)|roggenvollkorn|whole\s+rye|nicht kneten|rühren/.test(blob)) return t.kneadDefRyeFull;
+    if (/roggen|rye|paderborner|saaten|körner|tin\s+loaf|seeded|nicht auskneten/.test(blob)) return t.kneadDefRyeMix;
+    if (/focaccia/.test(blob)) return t.kneadDefFocaccia;
+    if (/pizza|brötchen|semmel|baguette|roll|bun/.test(blob)) return t.kneadDefStrong;
+    return t.kneadDefWheat;
+  }
 
   function normalize(raw) {
     const d = raw && typeof raw === 'object' ? raw : {};
@@ -829,6 +904,7 @@
         min: Math.max(0, Number(st.min) || 0),
         note: String(st.note ?? ''),
         parallel: st.parallel === true,
+        ...(normKnead(st.knead) ? { knead: normKnead(st.knead) } : {}),
       })) : [],
     })) : [];
     const bakes = Array.isArray(d.bakes) ? d.bakes.filter((b) => b && typeof b.recipeName === 'string').map((b) => ({
@@ -846,6 +922,7 @@
         min: Math.max(0, Number(st.min) || 0),
         note: String(st.note ?? ''),
         parallel: st.parallel === true,
+        ...(normKnead(st.knead) ? { knead: normKnead(st.knead) } : {}),
         at: String(st.at ?? ''),
         endAt: String(st.endAt ?? ''),
         done: st.done === true,
@@ -1063,6 +1140,7 @@
         min: Math.max(0, Number(st.min) || 0),
         note: st.note || '',
         parallel: off.parallel,
+        ...(normKnead(st.knead) ? { knead: normKnead(st.knead) } : {}),
         at,
         endAt: end,
         done: false,
@@ -1668,9 +1746,25 @@
             : t.remTime(fmtCountdown(endMs - now, true)));
         cd.dataset.bakeCd = b.id;
         hero.append(hTop, cd);
-        if (cur.note) {
+        const curKnead = resolveKneadInfo(cur, b.recipeName);
+        if (cur.note || curKnead) {
           const det = el('div', 'step-detail');
-          det.append(el('span', 'step-detail-lbl', t.stepGuideLbl), document.createTextNode(cur.note));
+          det.append(el('span', 'step-detail-lbl', t.stepGuideLbl));
+          if (cur.note) det.append(document.createTextNode(cur.note));
+          if (curKnead) {
+            const opts = el('div', 'knead-opts');
+            const mkOpt = (mode, label, text) => {
+              if (!text) return;
+              const btn = el('button', 'knead-opt' + (mixPref === mode ? ' on' : ''));
+              btn.type = 'button';
+              btn.append(el('span', 'knead-opt-hd', label), el('span', 'knead-opt-tx', text));
+              btn.addEventListener('click', () => { mixPref = mode; render(); });
+              opts.append(btn);
+            };
+            mkOpt('machine', t.kneadMachine, curKnead.machine);
+            mkOpt('hand', t.kneadHand, curKnead.hand);
+            det.append(opts);
+          }
           hero.append(det);
         }
         const nextStep = b.steps[curIdx + 1];
@@ -1794,6 +1888,21 @@
         }
         body.append(titleEl);
         if (st.note) body.append(el('div', 'tstep-meta', st.note));
+        const stKnead = resolveKneadInfo(st, b.recipeName);
+        if (stKnead) {
+          const kl = el('div', 'knead-line');
+          if (stKnead.machine) {
+            const s1 = el('span');
+            s1.append(el('strong', '', `${t.kneadMachine}: `), document.createTextNode(stKnead.machine));
+            kl.append(s1);
+          }
+          if (stKnead.hand) {
+            const s2 = el('span');
+            s2.append(el('strong', '', `${t.kneadHand}: `), document.createTextNode(stKnead.hand));
+            kl.append(s2);
+          }
+          body.append(kl);
+        }
 
         row.append(chk, tTime, body);
         if (!st.done) {
@@ -1856,15 +1965,20 @@
     function syncDraftFromDom() {
       const rows = [...stepsList.querySelectorAll('.step-row')];
       draftSteps = rows.map((r, idx) => {
-        const ins = r.querySelectorAll('input');
-        const h = Math.max(0, Number(ins[1].value) || 0);
-        const m = Math.max(0, Number(ins[2].value) || 0);
+        const ins = r.querySelectorAll('input[data-field]');
+        const byF = Object.fromEntries([...ins].map((x) => [x.dataset.field, x]));
+        const h = Math.max(0, Number(byF.h?.value) || 0);
+        const m = Math.max(0, Number(byF.m?.value) || 0);
+        const km = byF.km ? byF.km.value.trim() : (draftSteps[idx]?.knead?.machine || '');
+        const kh = byF.kh ? byF.kh.value.trim() : (draftSteps[idx]?.knead?.hand || '');
+        const knead = (km || kh) ? { machine: km, hand: kh } : null;
         return {
           id: draftSteps[idx]?.id || newId(),
-          title: ins[0].value,
+          title: byF.title?.value || '',
           min: h * 60 + m,
-          parallel: idx > 0 && ins[3].checked,
-          note: ins[4].value,
+          parallel: idx > 0 && Boolean(byF.par?.checked),
+          note: byF.note?.value || '',
+          ...(knead ? { knead } : {}),
         };
       });
     }
@@ -1873,15 +1987,15 @@
       stepsList.replaceChildren();
       draftSteps.forEach((st, idx) => {
         const row = el('div', 'step-row');
-        const tIn = el('input'); tIn.placeholder = t.phStep; tIn.required = true; tIn.value = st.title;
-        const hIn = el('input'); hIn.type = 'number'; hIn.min = '0'; hIn.max = '96'; hIn.placeholder = t.phHrs; hIn.title = t.phHrs; hIn.value = String(Math.floor(st.min / 60));
-        const mIn = el('input'); mIn.type = 'number'; mIn.min = '0'; mIn.max = '59'; mIn.placeholder = t.phMin; mIn.title = t.phMin; mIn.value = String(st.min % 60);
+        const tIn = el('input'); tIn.dataset.field = 'title'; tIn.placeholder = t.phStep; tIn.required = true; tIn.value = st.title;
+        const hIn = el('input'); hIn.dataset.field = 'h'; hIn.type = 'number'; hIn.min = '0'; hIn.max = '96'; hIn.placeholder = t.phHrs; hIn.title = t.phHrs; hIn.value = String(Math.floor(st.min / 60));
+        const mIn = el('input'); mIn.dataset.field = 'm'; mIn.type = 'number'; mIn.min = '0'; mIn.max = '59'; mIn.placeholder = t.phMin; mIn.title = t.phMin; mIn.value = String(st.min % 60);
         const parLbl = el('label', 'par-chk' + (idx > 0 && st.parallel ? ' on' : ''));
         parLbl.title = idx === 0 ? t.parFirstTip : t.parTip;
-        const parIn = el('input'); parIn.type = 'checkbox'; parIn.checked = idx > 0 && st.parallel === true; parIn.disabled = idx === 0;
+        const parIn = el('input'); parIn.dataset.field = 'par'; parIn.type = 'checkbox'; parIn.checked = idx > 0 && st.parallel === true; parIn.disabled = idx === 0;
         parIn.addEventListener('change', () => parLbl.classList.toggle('on', parIn.checked));
         parLbl.append(parIn, document.createTextNode('∥'));
-        const nIn = el('input'); nIn.placeholder = t.phNote; nIn.value = st.note || '';
+        const nIn = el('input'); nIn.dataset.field = 'note'; nIn.placeholder = t.phNote; nIn.value = st.note || '';
 
         const acts = el('div', 'step-row-acts');
         const up = el('button', 'mini-btn', '↑'); up.type = 'button'; up.disabled = idx === 0;
@@ -1907,6 +2021,14 @@
         });
         acts.append(up, dn, rm);
         row.append(tIn, hIn, mIn, parLbl, nIn, acts);
+
+        if (isMixingStep(st)) {
+          const kRow = el('div', 'step-knead-row');
+          const kmIn = el('input'); kmIn.dataset.field = 'km'; kmIn.placeholder = t.kneadMachinePh; kmIn.value = st.knead?.machine || '';
+          const khIn = el('input'); khIn.dataset.field = 'kh'; khIn.placeholder = t.kneadHandPh; khIn.value = st.knead?.hand || '';
+          kRow.append(kmIn, khIn);
+          row.append(kRow);
+        }
         stepsList.append(row);
       });
     }
@@ -1939,6 +2061,7 @@
         min: Math.max(0, Number(st.min) || 0),
         note: st.note.trim(),
         parallel: idx > 0 && st.parallel === true,
+        ...(normKnead(st.knead) ? { knead: normKnead(st.knead) } : {}),
       })).filter((st) => st.title);
       if (!name || !cleanSteps.length) return;
       const id = existing ? existing.id : newId();
@@ -2017,6 +2140,21 @@
             li.append(pp);
           }
           if (st.note) li.append(document.createTextNode(` (${st.note})`));
+          const rk = resolveKneadInfo(st, r.name);
+          if (rk) {
+            const kl = el('div', 'knead-line');
+            if (rk.machine) {
+              const s1 = el('span');
+              s1.append(el('strong', '', `${t.kneadMachine}: `), document.createTextNode(rk.machine));
+              kl.append(s1);
+            }
+            if (rk.hand) {
+              const s2 = el('span');
+              s2.append(el('strong', '', `${t.kneadHand}: `), document.createTextNode(rk.hand));
+              kl.append(s2);
+            }
+            li.append(kl);
+          }
           ol.append(li);
         }
         card.append(ol);
