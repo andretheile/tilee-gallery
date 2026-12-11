@@ -1,0 +1,117 @@
+{
+  "boards": [
+    {
+      "id": "b_demo_week",
+      "name": "Woche 1",
+      "items": [
+        {
+          "id": "g_demo_week",
+          "type": "grid",
+          "x": 40,
+          "y": 40,
+          "w": 1120,
+          "h": 540,
+          "title": "Wochenübersicht",
+          "cols": ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+          "rows": ["Vormittag", "Nachmittag", "Abend"]
+        },
+        {
+          "id": "g_demo_ideas",
+          "type": "grid",
+          "x": 1200,
+          "y": 40,
+          "w": 260,
+          "h": 540,
+          "title": "Notiz-Ablage",
+          "cols": ["Sammlung"],
+          "rows": [""]
+        },
+        {
+          "id": "s_demo_1",
+          "type": "sticky",
+          "x": 140,
+          "y": 120,
+          "w": 130,
+          "h": 110,
+          "text": "Wocheneinkauf & Markt",
+          "tone": "warn",
+          "z": 1
+        },
+        {
+          "id": "s_demo_2",
+          "type": "sticky",
+          "x": 290,
+          "y": 290,
+          "w": 130,
+          "h": 110,
+          "text": "Sport / 45 Min. laufen",
+          "tone": "ok",
+          "z": 2
+        },
+        {
+          "id": "s_demo_3",
+          "type": "sticky",
+          "x": 580,
+          "y": 440,
+          "w": 130,
+          "h": 110,
+          "text": "Gemeinsam kochen",
+          "tone": "accent",
+          "z": 3
+        },
+        {
+          "id": "s_demo_4",
+          "type": "sticky",
+          "x": 730,
+          "y": 120,
+          "w": 130,
+          "h": 110,
+          "text": "Paket abholen (wichtig)",
+          "tone": "danger",
+          "z": 4
+        },
+        {
+          "id": "s_demo_5",
+          "type": "sticky",
+          "x": 1220,
+          "y": 130,
+          "w": 220,
+          "h": 110,
+          "text": "Wochenend-Ausflug planen",
+          "tone": "neutral",
+          "z": 5
+        },
+        {
+          "id": "l_demo_1",
+          "type": "line",
+          "x1": 1220,
+          "y1": 185,
+          "x2": 1030,
+          "y2": 220,
+          "arrow": true,
+          "dashed": true,
+          "tone": "accent",
+          "width": 3,
+          "z": 6
+        }
+      ]
+    },
+    {
+      "id": "b_demo_next",
+      "name": "Woche 2",
+      "items": [
+        {
+          "id": "g_demo_next",
+          "type": "grid",
+          "x": 40,
+          "y": 40,
+          "w": 1120,
+          "h": 540,
+          "title": "Folgewoche",
+          "cols": ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+          "rows": ["Vormittag", "Nachmittag", "Abend"]
+        }
+      ]
+    }
+  ]
+}
