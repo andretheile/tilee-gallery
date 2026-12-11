@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "size": {
+    "w": 6,
+    "h": 5
+  },
+  "tags": [],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Garmin Coach",
+    "description": "Sync your Garmin data and display it in dashboards. If you have ai, you can chat with your data"
+  },
+  "de": {
+    "title": "Garmin Lauf-Coach",
+    "description": "Garmin-Sync und Lauf-Cockpit über Thresy: Übersicht, letzte Nacht, letzte Läufe, Trends (Umfang, HRV, Schlaf), Laufschuhe und Jahresvergleich."
+  }
+}

@@ -1,0 +1,1220 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    padding: clamp(10px, var(--board-gap, 14px), 16px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--board-surface);
+    color: var(--board-fg);
+    font: 13.5px/1.35 var(--board-font);
+  }
+  button { font: inherit; color: inherit; }
+
+  /* Top navigation bar */
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+  }
+  .tabs {
+    display: inline-flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+    background: color-mix(in srgb, var(--board-fg) 5%, var(--board-surface));
+    border: 1px solid var(--board-border);
+    flex-wrap: wrap;
+  }
+  .tab {
+    border: 0;
+    background: none;
+    color: var(--board-muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: calc(var(--board-radius, 12px) * 0.45);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab:hover { color: var(--board-fg); }
+  .tab.active {
+    background: var(--board-accent);
+    color: var(--board-accent-fg);
+  }
+  .sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--board-muted);
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--board-fg) 4%, var(--board-surface));
+    border: 1px solid var(--board-border);
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--board-muted);
+    flex: 0 0 auto;
+  }
+  .dot.ok { background: var(--board-success); }
+  .dot.warn { background: var(--board-warning); }
+
+  .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .pane {
+    display: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+  .pane.active { display: flex; }
+
+  /* Overview (coach-sync look) */
+  .overview-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .overview-wrap > * { flex: 0 0 auto; }
+  .hero-num-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hero-val {
+    font-size: clamp(26px, 9vmin, 40px);
+    font-weight: 750;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .delta {
+    font-size: 11.5px;
+    font-weight: 650;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--board-fg) 7%, var(--board-surface));
+    color: var(--board-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .delta.up {
+    background: color-mix(in srgb, var(--board-success) 15%, var(--board-surface));
+    color: var(--board-success);
+  }
+  .delta.down {
+    background: color-mix(in srgb, var(--board-danger) 14%, var(--board-surface));
+    color: var(--board-danger);
+  }
+  .hero-sub {
+    font-size: 12.5px;
+    color: var(--board-muted);
+    margin-top: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hero-sub strong { color: var(--board-fg); font-weight: 650; }
+
+  .tiles-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tile {
+    padding: 9px 11px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+    background: color-mix(in srgb, var(--board-fg) 3.5%, var(--board-surface));
+    border: 1px solid var(--board-border);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .t-lbl { font-size: 11px; color: var(--board-muted); }
+  .t-val {
+    font-size: clamp(16px, 5vmin, 22px);
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .t-sub {
+    font-size: 11.5px;
+    color: var(--board-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .t-sub.ok { color: var(--board-success); }
+  .t-sub.warn { color: var(--board-warning); }
+  .t-sub.hi { color: var(--board-accent); }
+
+  .footer-strip {
+    padding: 9px 11px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+    background: color-mix(in srgb, var(--board-accent) 9%, var(--board-surface));
+    border: 1px solid color-mix(in srgb, var(--board-accent) 26%, var(--board-border));
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .footer-strip.muted {
+    background: color-mix(in srgb, var(--board-fg) 3.5%, var(--board-surface));
+    border-color: var(--board-border);
+  }
+  .f-main { font-size: 12.5px; font-weight: 600; }
+  .f-main .k { color: var(--board-accent); font-weight: 700; margin-right: 6px; }
+  .f-meta { font-size: 11.5px; color: var(--board-muted); font-variant-numeric: tabular-nums; }
+
+  /* Night (coach-night look) */
+  .night-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .night-wrap > * { flex: 0 0 auto; }
+  .night-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .score-pill {
+    font-size: 12.5px;
+    font-weight: 650;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+    color: var(--board-accent);
+  }
+  .stages-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .stage-bar {
+    height: 11px;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    background: color-mix(in srgb, var(--board-fg) 8%, var(--board-surface));
+    gap: 1px;
+  }
+  .seg-deep { background: var(--board-accent); }
+  .seg-rem { background: color-mix(in srgb, var(--board-accent) 55%, var(--board-surface)); }
+  .seg-light { background: color-mix(in srgb, var(--board-fg) 22%, var(--board-surface)); }
+  .seg-awake { background: var(--board-warning); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 11.5px;
+    color: var(--board-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .kpis-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  /* Scrollable lists (Runs, Shoes, Years) */
+  .subbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+  }
+  .summary-text {
+    font-size: 12px;
+    color: var(--board-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .summary-text strong { color: var(--board-fg); font-weight: 650; }
+  .list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-right: 3px;
+  }
+  .list > * { flex: 0 0 auto; }
+  .card {
+    padding: 9px 11px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+    background: color-mix(in srgb, var(--board-fg) 3.5%, var(--board-surface));
+    border: 1px solid var(--board-border);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .card.retired { opacity: 0.7; }
+  .card-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .card-title { font-weight: 650; font-size: 13.5px; }
+  .card-val { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    font-size: 11.5px;
+    color: var(--board-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .meta-row strong { color: var(--board-fg); font-weight: 600; }
+
+  /* Progress bar for shoes */
+  .prog-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--board-fg) 8%, var(--board-surface));
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--board-accent);
+  }
+  .prog-fill.warn { background: var(--board-warning); }
+  .prog-fill.over { background: var(--board-danger); }
+
+  /* Charts */
+  .chart-box {
+    flex: 1 1 auto;
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 6px 4px 2px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+    background: color-mix(in srgb, var(--board-fg) 2.5%, var(--board-surface));
+    border: 1px solid var(--board-border);
+  }
+  svg.chart {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+  .chart-note {
+    font-size: 11px;
+    color: var(--board-muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+  }
+  .years-chart-wrap {
+    flex: 0 0 155px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 6px 2px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+    background: color-mix(in srgb, var(--board-fg) 2.5%, var(--board-surface));
+    border: 1px solid var(--board-border);
+  }
+
+  /* Empty state */
+  .empty {
+    margin: auto 0;
+    padding: 18px;
+    text-align: center;
+    border-radius: calc(var(--board-radius, 12px) * 0.7);
+    background: color-mix(in srgb, var(--board-fg) 3%, var(--board-surface));
+    border: 1px dashed var(--board-border);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--board-muted);
+  }
+  .empty strong { color: var(--board-fg); font-size: 14.5px; }
+
+  @media (max-width: 460px) {
+    .tiles-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpis-2 { grid-template-columns: 1fr; }
+  }
+  @media (max-height: 220px) {
+    .footer-strip { display: none; }
+    .years-chart-wrap { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="tabs" id="mainTabs" role="tablist">
+    <button type="button" class="tab active" data-tab="overview">Übersicht</button>
+    <button type="button" class="tab" data-tab="night">Nacht</button>
+    <button type="button" class="tab" data-tab="runs">Läufe</button>
+    <button type="button" class="tab" data-tab="trends">Trends</button>
+    <button type="button" class="tab" data-tab="shoes">Schuhe</button>
+    <button type="button" class="tab" data-tab="years">Jahre</button>
+  </div>
+  <div class="sync-pill" id="syncPill">
+    <span class="dot" id="syncDot"></span>
+    <span id="syncText">Warte auf Sync</span>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="empty" id="emptyState">
+    <strong>Noch keine Garmin-Daten synchronisiert</strong>
+    <div>Nach Anmeldung und erstem Sync erscheinen hier Jahresumfang, Schlaf &amp; HRV, Läufe, Trends und Schuhe.</div>
+  </div>
+
+  <!-- 1. Übersicht -->
+  <div class="pane" id="pane-overview">
+    <div class="overview-wrap" id="overviewWrap"></div>
+  </div>
+
+  <!-- 2. Letzte Nacht -->
+  <div class="pane" id="pane-night">
+    <div class="night-wrap" id="nightWrap"></div>
+  </div>
+
+  <!-- 3. Letzte Läufe -->
+  <div class="pane" id="pane-runs">
+    <div class="subbar">
+      <div class="summary-text" id="runsSummary"></div>
+    </div>
+    <div class="list" id="runsList"></div>
+  </div>
+
+  <!-- 4. Trends -->
+  <div class="pane" id="pane-trends">
+    <div class="subbar">
+      <div class="tabs" id="trendTabs">
+        <button type="button" class="tab active" data-trend="weeks">Wochenumfang</button>
+        <button type="button" class="tab" data-trend="hrv">HRV &amp; Ruhepuls</button>
+        <button type="button" class="tab" data-trend="sleep">Schlaf</button>
+      </div>
+      <div class="summary-text" id="trendSummary"></div>
+    </div>
+    <div class="chart-box" id="trendChart"></div>
+    <div class="chart-note" id="trendNote"></div>
+  </div>
+
+  <!-- 5. Laufschuhe -->
+  <div class="pane" id="pane-shoes">
+    <div class="subbar">
+      <div class="tabs" id="shoeTabs">
+        <button type="button" class="tab active" data-shoe="active" id="shoeTabActive">Aktiv</button>
+        <button type="button" class="tab" data-shoe="retired" id="shoeTabRetired">Ausgemustert</button>
+      </div>
+      <div class="summary-text" id="shoesSummary"></div>
+    </div>
+    <div class="list" id="shoesList"></div>
+  </div>
+
+  <!-- 6. Jahresvergleich -->
+  <div class="pane" id="pane-years">
+    <div class="years-chart-wrap" id="yearsChart"></div>
+    <div class="list" id="yearsList"></div>
+  </div>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "updatedAt": string (ISO),
+  //   "setup"?: { [stepId: string]: true },
+  //   "summary": { year, yearKm, yearRuns, prevYear, prevYtdKm, weekKm, weekRuns, last7Km, last7Runs },
+  //   "night": { date, sleepH, sleepS, sleepScore, deepS, remS, lightS, awakeS, hrvNight, hrvWeekly, hrvStatus, hrvLow, hrvHigh, restingHr, steps, stressAvg, bodyBatteryCharged } | null,
+  //   "runs": [{ id, date, type, km, movingS, paceS, pace, avgHr, maxHr, elevM, cadence, vo2max, load }],
+  //   "weeks": [{ weekStart, km, runs, elevM }],
+  //   "wellness28": [{ date, sleepH, sleepScore, hrv, hrvLow, hrvHigh, rhr, steps }],
+  //   "shoes": [{ label, status, firstUse, km, maxKm, runs }],
+  //   "years": [{ year, totalKm, ytdKm, runs, avgKm, longestKm, months: number[12] }]
+  // }
+
+  const $ = (id) => document.getElementById(id);
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const RUN_TYPES = {
+    running: 'Lauf',
+    street_running: 'Straßenlauf',
+    trail_running: 'Trailrun',
+    treadmill_running: 'Laufband',
+    track_running: 'Bahntraining',
+    ultra_run: 'Ultralauf',
+    indoor_running: 'Indoor-Lauf',
+  };
+
+  const HRV_STATUS = {
+    BALANCED: { label: 'Ausgeglichen', cls: 'ok' },
+    UNBALANCED: { label: 'Unausgeglichen', cls: 'warn' },
+    LOW: { label: 'Niedrig', cls: 'warn' },
+    POOR: { label: 'Schwach', cls: 'warn' },
+    HIGH: { label: 'Erhöht', cls: 'hi' },
+  };
+
+  const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+  let currentData = null;
+  let activeTab = 'overview';
+  let activeTrend = 'weeks';
+  let activeShoeFilter = 'active';
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function svgEl(tag, attrs, text) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    }
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function fmtNum(n, digits = 1) {
+    if (n == null || !Number.isFinite(Number(n))) return '–';
+    return Number(n).toLocaleString('de-DE', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+  }
+
+  function fmtDur(sec) {
+    if (sec == null || !Number.isFinite(Number(sec)) || sec <= 0) return '–';
+    const s = Math.round(Number(sec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
+  function fmtSleepHM(sec, hoursFallback) {
+    const totalSec = sec != null ? Number(sec) : (hoursFallback != null ? Number(hoursFallback) * 3600 : null);
+    if (totalSec == null || !Number.isFinite(totalSec) || totalSec <= 0) return '–';
+    const mins = Math.round(totalSec / 60);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `${h}h ${String(m).padStart(2, '0')}m`;
+  }
+
+  function fmtPace(run) {
+    if (run.pace) return run.pace;
+    if (run.paceS && Number.isFinite(run.paceS)) {
+      const s = Math.round(run.paceS);
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+    return '–';
+  }
+
+  function fmtDateShort(isoDate) {
+    if (!isoDate) return '';
+    const today = new Date().toLocaleDateString('en-CA');
+    if (isoDate === today) return 'Heute';
+    const parts = isoDate.split('-');
+    if (parts.length !== 3) return isoDate;
+    return `${parts[2]}.${parts[1]}.`;
+  }
+
+  function fmtMonthYear(isoDate) {
+    if (!isoDate) return '';
+    const parts = isoDate.split('-');
+    if (parts.length !== 3) return isoDate;
+    return `${parts[1]}/${parts[0]}`;
+  }
+
+  function fmtAge(iso) {
+    if (!iso) return 'Noch kein Sync';
+    const ms = Date.now() - new Date(iso).getTime();
+    if (!Number.isFinite(ms)) return 'Synchronisiert';
+    const min = Math.max(0, Math.round(ms / 60000));
+    if (min < 2) return 'Gerade eben';
+    if (min < 60) return `vor ${min} min`;
+    const h = Math.round(min / 60);
+    if (h < 24) return `vor ${h} h`;
+    return `vor ${Math.round(h / 24)} T.`;
+  }
+
+  function runTypeLabel(type) {
+    const key = String(type || 'running').toLowerCase();
+    return RUN_TYPES[key] || 'Lauf';
+  }
+
+  function hrvInfo(status) {
+    if (!status) return { label: '', cls: '' };
+    const hit = HRV_STATUS[String(status).toUpperCase()];
+    return hit || { label: String(status), cls: '' };
+  }
+
+  function hasPayload(d) {
+    if (!d || typeof d !== 'object') return false;
+    return Boolean(
+      d.summary ||
+      d.night ||
+      (Array.isArray(d.runs) && d.runs.length) ||
+      (Array.isArray(d.shoes) && d.shoes.length)
+    );
+  }
+
+  // ---- 1. Overview ----
+  function renderOverview(d) {
+    const wrap = $('overviewWrap');
+    wrap.textContent = '';
+
+    const s = d.summary || {};
+    const heroBox = el('div');
+    const numRow = el('div', 'hero-num-row');
+    numRow.appendChild(el('div', 'hero-val', `${fmtNum(s.yearKm ?? 0, 0)} km`));
+
+    if (s.prevYtdKm != null && s.prevYtdKm > 0) {
+      const diff = (s.yearKm ?? 0) - s.prevYtdKm;
+      const sign = diff >= 0 ? '+' : '';
+      const delta = el('span', `delta ${diff >= 0 ? 'up' : 'down'}`, `${sign}${fmtNum(diff, 0)} km vs. ${s.prevYear}`);
+      numRow.appendChild(delta);
+    }
+    heroBox.appendChild(numRow);
+
+    const sub = el('div', 'hero-sub');
+    const yrRuns = s.yearRuns ?? 0;
+    sub.append(
+      document.createTextNode(`${s.year || new Date().getFullYear()}: `),
+      el('strong', '', `${yrRuns} ${yrRuns === 1 ? 'Lauf' : 'Läufe'}`),
+      document.createTextNode(' · Diese Woche: '),
+      el('strong', '', `${fmtNum(s.weekKm ?? 0, 1)} km`),
+      document.createTextNode(` (${s.weekRuns ?? 0}) · 7 T.: ${fmtNum(s.last7Km ?? 0, 1)} km`)
+    );
+    heroBox.appendChild(sub);
+    wrap.appendChild(heroBox);
+
+    // 3 cockpit tiles: Sleep | HRV | Last Run
+    const tiles = el('div', 'tiles-3');
+
+    const n = d.night;
+    const tSleep = el('div', 'tile');
+    tSleep.appendChild(el('div', 't-lbl', 'Letzte Nacht'));
+    tSleep.appendChild(el('div', 't-val', n ? fmtSleepHM(n.sleepS, n.sleepH) : '–'));
+    const sleepSub = n
+      ? [n.sleepScore != null ? `Score ${n.sleepScore}` : null, fmtDateShort(n.date)].filter(Boolean).join(' · ')
+      : 'Keine Schlafdaten';
+    tSleep.appendChild(el('div', `t-sub ${n && n.sleepScore >= 80 ? 'ok' : ''}`, sleepSub));
+    tiles.appendChild(tSleep);
+
+    const tHrv = el('div', 'tile');
+    tHrv.appendChild(el('div', 't-lbl', 'HRV & Ruhepuls'));
+    tHrv.appendChild(el('div', 't-val', n && n.hrvNight != null ? `${n.hrvNight} ms` : (n && n.restingHr != null ? `${n.restingHr} bpm` : '–')));
+    const hInf = hrvInfo(n?.hrvStatus);
+    const hrvParts = [hInf.label || null, n && n.restingHr != null ? `RHF ${n.restingHr}` : null].filter(Boolean);
+    tHrv.appendChild(el('div', `t-sub ${hInf.cls}`, hrvParts.join(' · ') || 'Keine HRV-Daten'));
+    tiles.appendChild(tHrv);
+
+    const lastRun = Array.isArray(d.runs) && d.runs[0] ? d.runs[0] : null;
+    const tRun = el('div', 'tile');
+    tRun.appendChild(el('div', 't-lbl', 'Letzter Lauf'));
+    tRun.appendChild(el('div', 't-val', lastRun ? `${fmtNum(lastRun.km, 1)} km` : '–'));
+    const runSub = lastRun
+      ? [`${fmtPace(lastRun)}/km`, lastRun.avgHr ? `${lastRun.avgHr} bpm` : null, fmtDateShort(lastRun.date)].filter(Boolean).join(' · ')
+      : 'Noch kein Lauf';
+    tRun.appendChild(el('div', 't-sub hi', runSub));
+    tiles.appendChild(tRun);
+
+    wrap.appendChild(tiles);
+
+    // Footer: primary active shoe or steps
+    const activeShoe = (d.shoes || []).find((sh) => sh.status === 'active');
+    const footer = el('div', activeShoe ? 'footer-strip' : 'footer-strip muted');
+    if (activeShoe) {
+      const fMain = el('div', 'f-main');
+      fMain.append(el('span', 'k', 'Aktivster Schuh'), document.createTextNode(activeShoe.label));
+      const fMeta = el(
+        'div',
+        'f-meta',
+        activeShoe.maxKm
+          ? `${fmtNum(activeShoe.km, 0)} / ${fmtNum(activeShoe.maxKm, 0)} km`
+          : `${fmtNum(activeShoe.km, 0)} km · ${activeShoe.runs} Läufe`
+      );
+      footer.append(fMain, fMeta);
+    } else {
+      const fMain = el('div', 'f-main');
+      fMain.append(
+        el('span', 'k', 'Status'),
+        document.createTextNode(n && n.steps != null ? `${n.steps.toLocaleString('de-DE')} Schritte (${fmtDateShort(n.date)})` : 'Garmin-Sync aktiv')
+      );
+      footer.appendChild(fMain);
+    }
+    wrap.appendChild(footer);
+  }
+
+  // ---- 2. Night ----
+  function renderNight(d) {
+    const wrap = $('nightWrap');
+    wrap.textContent = '';
+    const n = d.night;
+    if (!n) {
+      const empty = el('div', 'empty');
+      empty.append(el('strong', '', 'Keine Wellness-Daten vorhanden'), el('div', '', 'Schlaf, HRV und Ruhepuls erscheinen nach dem nächsten Sync.'));
+      wrap.appendChild(empty);
+      return;
+    }
+
+    const head = el('div', 'night-head');
+    const left = el('div', 'hero-num-row');
+    left.appendChild(el('div', 'hero-val', fmtSleepHM(n.sleepS, n.sleepH)));
+    if (n.sleepScore != null) left.appendChild(el('span', 'score-pill', `Score ${n.sleepScore}`));
+    head.append(left, el('div', 'summary-text', n.date || ''));
+    wrap.appendChild(head);
+
+    const totalStages = (n.deepS || 0) + (n.remS || 0) + (n.lightS || 0) + (n.awakeS || 0);
+    if (totalStages > 0) {
+      const sw = el('div', 'stages-wrap');
+      const bar = el('div', 'stage-bar');
+      const segs = [
+        ['seg-deep', 'Tief', n.deepS || 0],
+        ['seg-rem', 'REM', n.remS || 0],
+        ['seg-light', 'Leicht', n.lightS || 0],
+        ['seg-awake', 'Wach', n.awakeS || 0],
+      ];
+      for (const [cls, , sec] of segs) {
+        if (sec <= 0) continue;
+        const sDiv = el('div', cls);
+        sDiv.style.flex = `${sec} 1 0`;
+        bar.appendChild(sDiv);
+      }
+      sw.appendChild(bar);
+
+      const leg = el('div', 'legend');
+      for (const [cls, lbl, sec] of segs) {
+        if (sec <= 0) continue;
+        const item = el('span', 'leg-item');
+        item.append(el('span', `sw ${cls}`), document.createTextNode(`${lbl} ${fmtSleepHM(sec)}`));
+        leg.appendChild(item);
+      }
+      sw.appendChild(leg);
+      wrap.appendChild(sw);
+    }
+
+    const kpis = el('div', 'kpis-2');
+    const addKpi = (lbl, val, sub, cls = '') => {
+      const box = el('div', 'tile');
+      box.append(el('div', 't-lbl', lbl), el('div', 't-val', val), el('div', `t-sub ${cls}`, sub));
+      kpis.appendChild(box);
+    };
+
+    const hInf = hrvInfo(n.hrvStatus);
+    const band = (n.hrvLow != null && n.hrvHigh != null) ? `Band ${n.hrvLow}–${n.hrvHigh} ms` : '';
+    addKpi(
+      'HRV (Nacht)',
+      n.hrvNight != null ? `${n.hrvNight} ms` : '–',
+      [hInf.label || null, n.hrvWeekly != null ? `7T Ø ${n.hrvWeekly}` : null, band || null].filter(Boolean).join(' · ') || '–',
+      hInf.cls
+    );
+    addKpi(
+      'Ruhepuls',
+      n.restingHr != null ? `${n.restingHr} bpm` : '–',
+      n.stressAvg != null ? `Ø Stress ${n.stressAvg}` : 'Tageswert'
+    );
+    addKpi(
+      'Body Battery',
+      n.bodyBatteryCharged != null ? `+${n.bodyBatteryCharged}` : '–',
+      'Über Nacht geladen',
+      n.bodyBatteryCharged >= 60 ? 'ok' : ''
+    );
+    addKpi(
+      'Schritte',
+      n.steps != null ? n.steps.toLocaleString('de-DE') : '–',
+      fmtDateShort(n.date)
+    );
+    wrap.appendChild(kpis);
+  }
+
+  // ---- 3. Runs ----
+  function renderRuns(d) {
+    const runs = Array.isArray(d.runs) ? d.runs : [];
+    const totalKm = runs.reduce((acc, r) => acc + (Number(r.km) || 0), 0);
+    $('runsSummary').textContent = runs.length
+      ? `${runs.length} letzte Läufe · ${fmtNum(totalKm, 1)} km gesamt`
+      : 'Noch keine Läufe';
+
+    const list = $('runsList');
+    list.textContent = '';
+    if (!runs.length) {
+      const empty = el('div', 'empty');
+      empty.append(el('strong', '', 'Keine Läufe gefunden'), el('div', '', 'Sobald Läufe synchronisiert sind, erscheinen sie hier.'));
+      list.appendChild(empty);
+      return;
+    }
+
+    for (const r of runs) {
+      const card = el('div', 'card');
+      const top = el('div', 'card-row');
+      top.append(
+        el('div', 'card-title', `${fmtDateShort(r.date)} · ${runTypeLabel(r.type)}`),
+        el('div', 'card-val', `${fmtNum(r.km, 2)} km`)
+      );
+      card.appendChild(top);
+
+      const meta = el('div', 'meta-row');
+      const addMeta = (lbl, val) => {
+        if (!val || val === '–') return;
+        const sp = el('span');
+        sp.append(el('strong', '', val), document.createTextNode(` ${lbl}`));
+        meta.appendChild(sp);
+      };
+      addMeta('/km', fmtPace(r));
+      addMeta('Dauer', fmtDur(r.movingS));
+      if (r.avgHr) addMeta('bpm', String(r.avgHr));
+      if (r.elevM && r.elevM > 0) addMeta('hm', `+${r.elevM}`);
+      if (r.cadence) addMeta('spm', String(r.cadence));
+      if (r.load) addMeta('Load', String(r.load));
+      if (r.vo2max) addMeta('VO₂max', fmtNum(r.vo2max, 0));
+      card.appendChild(meta);
+      list.appendChild(card);
+    }
+  }
+
+  // ---- 4. Trends ----
+  function renderTrends(d) {
+    for (const btn of $('trendTabs').querySelectorAll('.tab')) {
+      btn.classList.toggle('active', btn.dataset.trend === activeTrend);
+    }
+    const box = $('trendChart');
+    const note = $('trendNote');
+    box.textContent = '';
+    note.textContent = '';
+
+    if (activeTrend === 'weeks') {
+      const weeks = Array.isArray(d.weeks) ? d.weeks : [];
+      const avg = weeks.length ? weeks.reduce((a, w) => a + (w.km || 0), 0) / weeks.length : 0;
+      const maxKm = Math.max(10, ...weeks.map((w) => w.km || 0));
+      $('trendSummary').textContent = `12 Wochen · Ø ${fmtNum(avg, 1)} km/Woche`;
+
+      if (!weeks.length) {
+        box.appendChild(el('div', 'empty', 'Keine Wochendaten vorhanden'));
+        return;
+      }
+
+      const W = 520, H = 180, padL = 12, padR = 12, padT = 22, padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const svg = svgEl('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}` });
+
+      // Avg reference line
+      if (avg > 0) {
+        const yAvg = padT + plotH * (1 - avg / maxKm);
+        svg.appendChild(svgEl('line', {
+          x1: padL, y1: yAvg, x2: W - padR, y2: yAvg,
+          stroke: 'var(--board-muted)', 'stroke-opacity': 0.45, 'stroke-width': 1, 'stroke-dasharray': '4 4',
+        }));
+      }
+
+      const slot = plotW / weeks.length;
+      const barW = Math.max(10, slot * 0.62);
+      weeks.forEach((w, idx) => {
+        const km = w.km || 0;
+        const h = Math.max(km > 0 ? 3 : 0, (km / maxKm) * plotH);
+        const x = padL + idx * slot + (slot - barW) / 2;
+        const y = padT + plotH - h;
+        const isLast = idx === weeks.length - 1;
+
+        svg.appendChild(svgEl('rect', {
+          x, y, width: barW, height: h, rx: 4,
+          fill: 'var(--board-accent)',
+          'fill-opacity': isLast ? 1 : 0.42,
+        }));
+
+        if (km > 0) {
+          svg.appendChild(svgEl('text', {
+            x: x + barW / 2, y: y - 5, 'text-anchor': 'middle',
+            fill: isLast ? 'var(--board-fg)' : 'var(--board-muted)',
+            'font-size': 10, 'font-weight': isLast ? 700 : 500, 'font-family': 'var(--board-font)',
+          }, fmtNum(km, 0)));
+        }
+
+        if (idx % 2 === 0 || isLast) {
+          const p = (w.weekStart || '').split('-');
+          const lbl = p.length === 3 ? `${p[2]}.${p[1]}.` : '';
+          svg.appendChild(svgEl('text', {
+            x: x + barW / 2, y: H - 7, 'text-anchor': 'middle',
+            fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)',
+          }, lbl));
+        }
+      });
+
+      box.appendChild(svg);
+      note.append(el('span', '', 'Gestrichelte Linie: 12-Wochen-Schnitt'), el('span', '', 'Aktuelle Woche hervorgehoben'));
+      return;
+    }
+
+    const w28 = Array.isArray(d.wellness28) ? d.wellness28 : [];
+    if (activeTrend === 'hrv') {
+      const pts = w28.filter((x) => x.hrv != null || x.rhr != null);
+      const hrvVals = pts.map((x) => x.hrv).filter((v) => v != null);
+      const rhrVals = pts.map((x) => x.rhr).filter((v) => v != null);
+      const avgHrv = hrvVals.length ? hrvVals.reduce((a, b) => a + b, 0) / hrvVals.length : null;
+      const avgRhr = rhrVals.length ? rhrVals.reduce((a, b) => a + b, 0) / rhrVals.length : null;
+      $('trendSummary').textContent = [
+        avgHrv != null ? `Ø HRV ${fmtNum(avgHrv, 0)} ms` : null,
+        avgRhr != null ? `Ø RHF ${fmtNum(avgRhr, 0)} bpm` : null,
+      ].filter(Boolean).join(' · ') || 'Keine Daten';
+
+      if (!pts.length) {
+        box.appendChild(el('div', 'empty', 'Keine HRV- oder Ruhepuls-Daten in den letzten 28 Tagen'));
+        return;
+      }
+
+      const allVals = [...hrvVals, ...rhrVals];
+      const latestBand = [...pts].reverse().find((p) => p.hrvLow != null && p.hrvHigh != null);
+      if (latestBand) allVals.push(latestBand.hrvLow, latestBand.hrvHigh);
+      const minV = Math.floor(Math.min(...allVals) - 4);
+      const maxV = Math.ceil(Math.max(...allVals) + 4);
+      const span = Math.max(10, maxV - minV);
+
+      const W = 520, H = 180, padL = 32, padR = 14, padT = 16, padB = 24;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const xOf = (i) => padL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2);
+      const yOf = (v) => padT + plotH * (1 - (v - minV) / span);
+      const svg = svgEl('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}` });
+
+      if (latestBand) {
+        const yTop = yOf(latestBand.hrvHigh);
+        const yBot = yOf(latestBand.hrvLow);
+        svg.appendChild(svgEl('rect', {
+          x: padL, y: yTop, width: plotW, height: Math.max(2, yBot - yTop),
+          fill: 'var(--board-success)', 'fill-opacity': 0.13,
+        }));
+      }
+
+      for (const tick of [minV, Math.round((minV + maxV) / 2), maxV]) {
+        const y = yOf(tick);
+        svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: 'var(--board-border)', 'stroke-width': 1 }));
+        svg.appendChild(svgEl('text', {
+          x: padL - 6, y: y + 3, 'text-anchor': 'end',
+          fill: 'var(--board-muted)', 'font-size': 9.5, 'font-family': 'var(--board-font)',
+        }, String(tick)));
+      }
+
+      const drawLine = (key, stroke, dashed = false) => {
+        const coords = [];
+        pts.forEach((p, i) => {
+          if (p[key] != null) coords.push([xOf(i), yOf(p[key])]);
+        });
+        if (!coords.length) return;
+        const dStr = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+        svg.appendChild(svgEl('path', {
+          d: dStr, fill: 'none', stroke, 'stroke-width': 2.2,
+          ...(dashed ? { 'stroke-dasharray': '5 3' } : {}),
+        }));
+        const [lx, ly] = coords[coords.length - 1];
+        svg.appendChild(svgEl('circle', { cx: lx, cy: ly, r: 3.5, fill: stroke }));
+      };
+
+      drawLine('hrv', 'var(--board-accent)', false);
+      drawLine('rhr', 'var(--board-warning)', true);
+
+      const firstD = fmtDateShort(pts[0].date);
+      const lastD = fmtDateShort(pts[pts.length - 1].date);
+      svg.appendChild(svgEl('text', { x: padL, y: H - 6, fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)' }, firstD));
+      svg.appendChild(svgEl('text', { x: W - padR, y: H - 6, 'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)' }, lastD));
+
+      box.appendChild(svg);
+      note.append(el('span', '', 'Durchgezogen: HRV (ms) · Gestrichelt: Ruhepuls (bpm)'), el('span', '', 'Grünes Band: HRV-Basisbereich'));
+      return;
+    }
+
+    // Sleep 28d
+    const sPts = w28.filter((x) => x.sleepH != null);
+    const avgSleep = sPts.length ? sPts.reduce((a, b) => a + b.sleepH, 0) / sPts.length : null;
+    $('trendSummary').textContent = avgSleep != null ? `28 Tage · Ø ${fmtNum(avgSleep, 1)} h/Nacht` : 'Keine Schlafdaten';
+
+    if (!sPts.length) {
+      box.appendChild(el('div', 'empty', 'Keine Schlafdaten in den letzten 28 Tagen'));
+      return;
+    }
+
+    const maxH = Math.max(9.5, ...sPts.map((x) => x.sleepH));
+    const W = 520, H = 180, padL = 26, padR = 12, padT = 16, padB = 24;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const svg = svgEl('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}` });
+
+    // 7h reference line
+    const y7 = padT + plotH * (1 - 7 / maxH);
+    svg.appendChild(svgEl('line', {
+      x1: padL, y1: y7, x2: W - padR, y2: y7,
+      stroke: 'var(--board-success)', 'stroke-opacity': 0.55, 'stroke-width': 1, 'stroke-dasharray': '4 4',
+    }));
+    svg.appendChild(svgEl('text', {
+      x: padL - 5, y: y7 + 3, 'text-anchor': 'end',
+      fill: 'var(--board-muted)', 'font-size': 9.5, 'font-family': 'var(--board-font)',
+    }, '7h'));
+
+    const slot = plotW / sPts.length;
+    const barW = Math.max(5, slot * 0.68);
+    sPts.forEach((p, idx) => {
+      const h = Math.max(2, (p.sleepH / maxH) * plotH);
+      const x = padL + idx * slot + (slot - barW) / 2;
+      const y = padT + plotH - h;
+      const ok = p.sleepH >= 7;
+      svg.appendChild(svgEl('rect', {
+        x, y, width: barW, height: h, rx: 3,
+        fill: ok ? 'var(--board-accent)' : 'var(--board-warning)',
+        'fill-opacity': idx === sPts.length - 1 ? 1 : 0.65,
+      }));
+    });
+
+    svg.appendChild(svgEl('text', { x: padL, y: H - 6, fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)' }, fmtDateShort(sPts[0].date)));
+    svg.appendChild(svgEl('text', { x: W - padR, y: H - 6, 'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)' }, fmtDateShort(sPts[sPts.length - 1].date)));
+    box.appendChild(svg);
+    note.append(el('span', '', 'Grüne Linie: 7 Stunden Ziel'), el('span', '', 'Gelb: unter 7 h'));
+  }
+
+  // ---- 5. Shoes ----
+  function renderShoes(d) {
+    const all = Array.isArray(d.shoes) ? d.shoes : [];
+    const active = all.filter((s) => s.status === 'active');
+    const retired = all.filter((s) => s.status !== 'active');
+
+    $('shoeTabActive').textContent = `Aktiv (${active.length})`;
+    $('shoeTabRetired').textContent = `Ausgemustert (${retired.length})`;
+    for (const btn of $('shoeTabs').querySelectorAll('.tab')) {
+      btn.classList.toggle('active', btn.dataset.shoe === activeShoeFilter);
+    }
+
+    const shownList = activeShoeFilter === 'active' ? active : retired;
+    const sumKm = shownList.reduce((a, s) => a + (s.km || 0), 0);
+    $('shoesSummary').textContent = `${fmtNum(sumKm, 0)} km gesamt`;
+
+    const list = $('shoesList');
+    list.textContent = '';
+    if (!shownList.length) {
+      const empty = el('div', 'empty');
+      empty.append(el('strong', '', activeShoeFilter === 'active' ? 'Keine aktiven Laufschuhe' : 'Keine ausgemusterten Schuhe'));
+      list.appendChild(empty);
+      return;
+    }
+
+    for (const s of shownList) {
+      const card = el('div', `card ${s.status !== 'active' ? 'retired' : ''}`);
+      const row = el('div', 'card-row');
+      row.append(el('div', 'card-title', s.label), el('div', 'card-val', `${fmtNum(s.km, 0)} km`));
+      card.appendChild(row);
+
+      if (s.maxKm && s.maxKm > 0) {
+        const pct = Math.round((s.km / s.maxKm) * 100);
+        const bar = el('div', 'prog-bar');
+        const fill = el('div', `prog-fill ${pct >= 100 ? 'over' : pct >= 80 ? 'warn' : ''}`);
+        fill.style.width = `${Math.min(100, pct)}%`;
+        bar.appendChild(fill);
+        card.appendChild(bar);
+      }
+
+      const meta = el('div', 'meta-row');
+      const bits = [
+        `${s.runs} ${s.runs === 1 ? 'Lauf' : 'Läufe'}`,
+        s.firstUse ? `seit ${fmtMonthYear(s.firstUse)}` : null,
+        s.maxKm ? `${Math.round((s.km / s.maxKm) * 100)} % von ${fmtNum(s.maxKm, 0)} km` : null,
+      ].filter(Boolean);
+      meta.textContent = bits.join(' · ');
+      card.appendChild(meta);
+      list.appendChild(card);
+    }
+  }
+
+  // ---- 6. Years ----
+  function renderYears(d) {
+    const years = Array.isArray(d.years) ? d.years : [];
+    const chartBox = $('yearsChart');
+    const list = $('yearsList');
+    chartBox.textContent = '';
+    list.textContent = '';
+
+    if (!years.length) {
+      chartBox.style.display = 'none';
+      const empty = el('div', 'empty');
+      empty.append(el('strong', '', 'Noch kein Jahresvergleich'), el('div', '', 'Sobald Läufe importiert sind, erscheinen hier die Jahreskurven.'));
+      list.appendChild(empty);
+      return;
+    }
+    chartBox.style.display = 'flex';
+
+    // Cumulative monthly curves
+    const curYear = new Date().getFullYear();
+    const curMonthIdx = new Date().getMonth(); // 0..11
+    const cumSeries = years.slice(0, 4).map((y) => {
+      let acc = 0;
+      const limit = y.year === curYear ? curMonthIdx : 11;
+      const pts = [];
+      for (let m = 0; m <= limit; m++) {
+        acc += (y.months && y.months[m]) ? Number(y.months[m]) : 0;
+        pts.push(acc);
+      }
+      return { year: y.year, pts, isCur: y.year === curYear };
+    });
+
+    const maxY = Math.max(100, ...cumSeries.flatMap((s) => s.pts));
+    const W = 520, H = 140, padL = 38, padR = 18, padT = 14, padB = 22;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const xOf = (m) => padL + (m / 11) * plotW;
+    const yOf = (v) => padT + plotH * (1 - v / maxY);
+    const svg = svgEl('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}` });
+
+    for (const frac of [0, 0.5, 1]) {
+      const val = Math.round(maxY * frac);
+      const y = yOf(val);
+      svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: 'var(--board-border)', 'stroke-width': 1 }));
+      svg.appendChild(svgEl('text', {
+        x: padL - 6, y: y + 3, 'text-anchor': 'end',
+        fill: 'var(--board-muted)', 'font-size': 9.5, 'font-family': 'var(--board-font)',
+      }, `${val}`));
+    }
+
+    for (let m = 0; m < 12; m += 2) {
+      svg.appendChild(svgEl('text', {
+        x: xOf(m), y: H - 5, 'text-anchor': 'middle',
+        fill: 'var(--board-muted)', 'font-size': 9.5, 'font-family': 'var(--board-font)',
+      }, MONTHS_SHORT[m]));
+    }
+
+    // Draw older years first, current year on top
+    const ordered = [...cumSeries].reverse();
+    ordered.forEach((s, idx) => {
+      if (!s.pts.length) return;
+      const dStr = s.pts.map((v, m) => `${m === 0 ? 'M' : 'L'}${xOf(m).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+      svg.appendChild(svgEl('path', {
+        d: dStr,
+        fill: 'none',
+        stroke: s.isCur ? 'var(--board-accent)' : 'var(--board-muted)',
+        'stroke-opacity': s.isCur ? 1 : (0.35 + idx * 0.18),
+        'stroke-width': s.isCur ? 2.6 : 1.5,
+        ...(s.isCur ? {} : { 'stroke-dasharray': '4 3' }),
+      }));
+      const lastM = s.pts.length - 1;
+      svg.appendChild(svgEl('circle', {
+        cx: xOf(lastM), cy: yOf(s.pts[lastM]), r: s.isCur ? 3.8 : 2.5,
+        fill: s.isCur ? 'var(--board-accent)' : 'var(--board-muted)',
+      }));
+    });
+    chartBox.appendChild(svg);
+
+    const curEntry = years.find((y) => y.year === curYear);
+    for (const y of years) {
+      const card = el('div', 'card');
+      const top = el('div', 'card-row');
+      const left = el('div', 'hero-num-row');
+      left.appendChild(el('span', 'card-title', String(y.year)));
+      if (y.year !== curYear && curEntry) {
+        const diff = curEntry.ytdKm - y.ytdKm;
+        const sign = diff >= 0 ? '+' : '';
+        left.appendChild(el('span', `delta ${diff >= 0 ? 'up' : 'down'}`, `${curYear} YTD: ${sign}${fmtNum(diff, 0)} km`));
+      }
+      top.append(left, el('div', 'card-val', `${fmtNum(y.totalKm, 0)} km`));
+      card.appendChild(top);
+
+      const meta = el('div', 'meta-row');
+      meta.textContent = `${y.runs} Läufe · Ø ${fmtNum(y.avgKm, 1)} km/Lauf · Längster: ${fmtNum(y.longestKm, 1)} km · Bis heute: ${fmtNum(y.ytdKm, 0)} km`;
+      card.appendChild(meta);
+      list.appendChild(card);
+    }
+  }
+
+  function render() {
+    for (const btn of $('mainTabs').querySelectorAll('.tab')) {
+      btn.classList.toggle('active', btn.dataset.tab === activeTab);
+    }
+
+    const ready = hasPayload(currentData);
+    $('emptyState').style.display = ready ? 'none' : 'flex';
+
+    const dot = $('syncDot');
+    const txt = $('syncText');
+    if (ready && currentData.updatedAt) {
+      const ageMin = (Date.now() - new Date(currentData.updatedAt).getTime()) / 60000;
+      dot.className = `dot ${ageMin <= 90 ? 'ok' : 'warn'}`;
+      txt.textContent = fmtAge(currentData.updatedAt);
+    } else {
+      dot.className = 'dot';
+      txt.textContent = 'Warte auf Sync';
+    }
+
+    for (const p of ['overview', 'night', 'runs', 'trends', 'shoes', 'years']) {
+      $('pane-' + p).classList.toggle('active', ready && activeTab === p);
+    }
+    if (!ready) return;
+
+    if (activeTab === 'overview') renderOverview(currentData);
+    else if (activeTab === 'night') renderNight(currentData);
+    else if (activeTab === 'runs') renderRuns(currentData);
+    else if (activeTab === 'trends') renderTrends(currentData);
+    else if (activeTab === 'shoes') renderShoes(currentData);
+    else if (activeTab === 'years') renderYears(currentData);
+  }
+
+  for (const btn of $('mainTabs').querySelectorAll('.tab')) {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.tab;
+      render();
+    });
+  }
+  for (const btn of $('trendTabs').querySelectorAll('.tab')) {
+    btn.addEventListener('click', () => {
+      activeTrend = btn.dataset.trend;
+      render();
+    });
+  }
+  for (const btn of $('shoeTabs').querySelectorAll('.tab')) {
+    btn.addEventListener('click', () => {
+      activeShoeFilter = btn.dataset.shoe;
+      render();
+    });
+  }
+
+  board.onData((data) => {
+    currentData = data;
+    render();
+  });
+</script>
+</body>
+</html>
