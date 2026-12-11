@@ -1,0 +1,91 @@
+# The check of a proposed change to the gallery: the product's own code, at a named version, judges
+# every idea and every project of packages as a hub would.
+#
+# It runs on `pull_request`, never `pull_request_target`: a proposal from a fork gets a token that can
+# only read, and no secret. Nothing of the proposal is installed or run; the check only reads and
+# parses its files. The product's dependencies come from its own lockfile, without their scripts.
+name: Check the ideas
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # The product, and the version of it whose check this gallery runs (raised with its releases).
+      PRODUCT_REPOSITORY: andretheile/tilee
+      PRODUCT_REF: 1b63b3aab965c435c3687fc7c1fd11500115a1ef # v0.1.0
+    steps:
+      - name: The proposed change
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: gallery
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: One idea folder changes, with at most its project, and nothing else
+        working-directory: gallery
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          # Without renames, so that a file moved out of .github/ is named at its old place too.
+          changed="$(git diff --no-renames --name-only "$BASE"...HEAD)"
+          outside="$(printf '%s\n' "$changed" | grep -Ev '^((tiles/[a-z0-9][a-z0-9-]{0,39}|projects/[a-z][a-z0-9_]{0,31})/[^/]+)?$' || true)"
+          if [ -n "$outside" ]; then
+            printf 'A proposal adds or changes one folder in tiles/, and at most the one folder in projects/ of the project it names. These are for a maintainer to change:\n%s\n' "$outside" >&2
+            exit 1
+          fi
+          tiles="$(printf '%s\n' "$changed" | sed -n 's#^tiles/\([^/]*\)/.*#\1#p' | sort -u)"
+          if [ "$(printf '%s\n' "$tiles" | grep -c .)" -gt 1 ]; then
+            printf 'A proposal changes one tile; this one changes several, each to be proposed alone:\n%s\n' "$tiles" >&2
+            exit 1
+          fi
+          projects="$(printf '%s\n' "$changed" | sed -n 's#^projects/\([^/]*\)/.*#\1#p' | sort -u)"
+          if [ "$(printf '%s\n' "$projects" | grep -c .)" -gt 1 ]; then
+            printf 'A proposal changes at most one project, the one its tile names; this one changes several:\n%s\n' "$projects" >&2
+            exit 1
+          fi
+          # A tile that names a project runs as that project's user wherever the project is: a notice for the maintainer.
+          if [ -n "$tiles" ] && [ -f "tiles/$tiles/widget.json" ]; then
+            named="$(grep -Eo '"project"[[:space:]]*:[[:space:]]*"[a-z][a-z0-9_]{0,31}"' "tiles/$tiles/widget.json" | head -n 1 | sed -E 's/.*"([a-z][a-z0-9_]*)"$/\1/' || true)"
+            if [ -n "$named" ]; then
+              printf '::notice::tiles/%s/ names the project %s: its scripts and jobs run as that project'"'"'s user, with its files and hosts, in every workspace that has it. Read them as code of that project, whoever proposes them.\n' "$tiles" "$named"
+            fi
+          fi
+          # The project a proposal changes is the one its tile names (the check below also fails a
+          # project no tile names, and a tile whose project is missing or fails).
+          if [ -n "$projects" ]; then
+            if [ -z "$tiles" ] || ! grep -Eq "\"project\"[[:space:]]*:[[:space:]]*\"$projects\"" "tiles/$tiles/widget.json" 2>/dev/null; then
+              printf 'A proposal changes projects/%s/ only together with the tile that names it.\n' "$projects" >&2
+              exit 1
+            fi
+          fi
+
+      - name: The product, at its named version
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ env.PRODUCT_REPOSITORY }}
+          ref: ${{ env.PRODUCT_REF }}
+          path: product
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.3
+
+      - name: The product's dependencies, by its lockfile
+        working-directory: product
+        run: |
+          npm install --global --no-fund --no-audit pnpm@10.33.4
+          pnpm install --frozen-lockfile --ignore-scripts --filter @tilee/hub...
+
+      - name: Check every idea
+        working-directory: product
+        run: node --disable-warning=ExperimentalWarning gallery/shared.mjs check --dir "$GITHUB_WORKSPACE/gallery"

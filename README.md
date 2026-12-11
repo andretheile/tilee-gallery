@@ -4,8 +4,6 @@ This repository (https://github.com/andretheile/tilee-gallery) is the gallery of
 
 Nothing gets in unseen: every idea comes as a proposed change, the product's own check runs on it, and a maintainer reads it before it is merged.
 
-**Where this stands today.** Tilee's own code is not public yet. Until it is, the automatic check and the publishing described below are not switched on, and their workflow files are not in this repository: a maintainer runs the check by hand on every proposal, and hubs get these ideas through the copy that every build carries. You cannot run the check yourself yet either; "What the check refuses" below says what it looks for.
-
 ## What is where
 
 ```
@@ -149,8 +147,8 @@ Every idea here is under the Apache License, Version 2.0 (`LICENSE`): anyone may
 - **Publishing.** `.github/workflows/publish.yml` runs on every push to `main`: it checks every idea and project with the product at its named version, writes `tiles/`, `projects/` and a fresh `index.json` into a folder of static files and publishes it. Its address is what a hub's `PRODUCT_GALLERY_URL` names.
 - **The product's copy.** Before a release, a maintainer of the product renews the copy it carries, in one step, from a clean checkout of this repository: `pnpm gallery:pull <checkout>` checks it, replaces `gallery/shared/tiles` and `gallery/shared/projects` and writes `index.json` and `source.json` (this repository's address and the commit). Then commit that in the product.
 - **Raising the product's version** in both workflows (`PRODUCT_REF`) is how a new check comes here; do it together with the product's release, so that the check and the hubs that fetch judge alike.
-- **Before the workflows go in.** On `pull_request`, GitHub runs the workflow files of the proposal itself, so a proposal could change the check that judges it. Set this up on GitHub first:
+- **Rules for `main`.** On `pull_request`, GitHub runs the workflow files of the proposal itself, so a proposal could change the check that judges it. Until rules enforce it, a maintainer looks at whether a proposal touches anything outside its one folder before merging, and `publish.yml` checks everything again with the workflow on `main` before anything is published. What enforces it on GitHub:
   - a ruleset for `main` that requires a pull request with one approval, the review of the code owners (`.github/CODEOWNERS`: everything but `tiles/`, `projects/` included and a new file at the top too), and the status check of `check.yml`;
   - the check as a required workflow taken from the default branch (a ruleset's "Require workflows to pass before merging", with `.github/workflows/check.yml` at `main`), so that the copy of the check that runs is the one already on `main`, whatever a proposal changes;
   - GitHub Pages with "GitHub Actions" as its source, for `publish.yml`.
-  The workflows are prepared and untested; `PRODUCT_REPOSITORY` and `PRODUCT_REF` are placeholders until the product's repository is public, and each action's pinned commit is to be checked against its tag.
+  A required approval also stops a hub's merge of a proposal it sent, unless its App is allowed to bypass the rule.

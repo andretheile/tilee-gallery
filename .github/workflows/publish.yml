@@ -1,0 +1,74 @@
+# Publishing the gallery: on every push
+# to main, the ideas are checked with the product's own code at a named version, written with a fresh
+# index.json into a folder of plain files, and published as static files over HTTPS. Its address is
+# what a hub's PRODUCT_GALLERY_URL names. It needs GitHub Pages switched on for this repository
+# (Settings, Pages, Source: GitHub Actions).
+name: Publish the gallery
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PRODUCT_REPOSITORY: andretheile/tilee
+      PRODUCT_REF: 1b63b3aab965c435c3687fc7c1fd11500115a1ef # v0.1.0
+    steps:
+      - name: The gallery
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: gallery
+          persist-credentials: false
+
+      - name: The product, at its named version
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ env.PRODUCT_REPOSITORY }}
+          ref: ${{ env.PRODUCT_REF }}
+          path: product
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.3
+
+      - name: The product's dependencies, by its lockfile
+        working-directory: product
+        run: |
+          npm install --global --no-fund --no-audit pnpm@10.33.4
+          pnpm install --frozen-lockfile --ignore-scripts --filter @tilee/hub...
+
+      - name: Check the ideas, and write them with index.json into the folder to publish
+        working-directory: product
+        run: |
+          node --disable-warning=ExperimentalWarning gallery/shared.mjs index "$GITHUB_WORKSPACE/gallery" --out "$RUNNER_TEMP/site"
+          node --disable-warning=ExperimentalWarning gallery/shared.mjs check --dir "$RUNNER_TEMP/site" --published
+          touch "$RUNNER_TEMP/site/.nojekyll"
+
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: ${{ runner.temp }}/site
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
