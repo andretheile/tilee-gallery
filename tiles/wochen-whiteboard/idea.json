@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "size": {
+    "w": 12,
+    "h": 7
+  },
+  "tags": [],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Wochen-Whiteboard",
+    "description": "Gemeinsames Miro-ähnliches Whiteboard für die Wochenplanung mit Sticky Notes, Wochen- und freien Rastern (Grids), Verbindungslinien/Pfeilen, Freihand-Stift, Textfeldern und mehreren Seiten. Nutzt board.update() für gleichzeitiges Bearbeiten."
+  }
+}
