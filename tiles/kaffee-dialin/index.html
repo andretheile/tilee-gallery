@@ -1,0 +1,3598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: clamp(10px, var(--board-gap, 14px), 16px);
+    background: var(--board-surface);
+    color: var(--board-fg);
+    font: 13px/1.4 var(--board-font);
+  }
+
+  button, input, select {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* Top bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    row-gap: 6px;
+    column-gap: 8px;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+  }
+  .bean-select {
+    flex: 1 1 150px;
+    min-width: 115px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: calc(var(--board-radius, 10px) * 0.6);
+    border: 1px solid var(--board-border);
+    background: var(--board-bg);
+    color: var(--board-fg);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: calc(var(--board-radius, 10px) * 0.6);
+    border: 1px solid var(--board-border);
+    background: var(--board-bg);
+    color: var(--board-fg);
+    cursor: pointer;
+    font-weight: 550;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--board-accent); }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn-primary {
+    background: var(--board-accent);
+    border-color: var(--board-accent);
+    color: var(--board-accent-fg);
+    font-weight: 650;
+  }
+  .btn-primary:hover:not(:disabled) { opacity: 0.92; }
+  .btn-sm {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+  .btn-danger {
+    color: var(--board-danger);
+    border-color: color-mix(in srgb, var(--board-danger) 40%, var(--board-border));
+  }
+
+  .tabs {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: calc(var(--board-radius, 10px) * 0.65);
+    background: var(--board-bg);
+    border: 1px solid var(--board-border);
+    flex: 0 0 auto;
+    gap: 2px;
+  }
+  .tab {
+    height: 26px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: calc(var(--board-radius, 10px) * 0.45);
+    background: none;
+    color: var(--board-muted);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  .tab.active {
+    background: var(--board-surface);
+    color: var(--board-fg);
+    box-shadow: var(--board-shadow);
+  }
+
+  /* Method strip */
+  .method-bar {
+    display: flex;
+    align-items: center;
+    row-gap: 6px;
+    column-gap: 8px;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+  }
+  .method-pills {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--board-border);
+    background: var(--board-bg);
+    color: var(--board-muted);
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pill:hover { border-color: var(--board-accent); color: var(--board-fg); }
+  .pill.active {
+    background: color-mix(in srgb, var(--board-accent) 16%, var(--board-surface));
+    border-color: var(--board-accent);
+    color: var(--board-fg);
+  }
+  .fav-pill {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    background: color-mix(in srgb, var(--board-success) 14%, var(--board-surface));
+    color: var(--board-fg);
+    border: 1px solid color-mix(in srgb, var(--board-success) 35%, var(--board-border));
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .error-banner {
+    display: none;
+    flex: 0 0 auto;
+    padding: 7px 10px;
+    border-radius: calc(var(--board-radius, 10px) * 0.55);
+    background: color-mix(in srgb, var(--board-danger) 14%, var(--board-surface));
+    border: 1px solid color-mix(in srgb, var(--board-danger) 40%, var(--board-border));
+    color: var(--board-danger);
+    font-size: 12px;
+  }
+  .error-banner.show { display: block; }
+
+  .main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .view {
+    display: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .view.active {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Dial-In split layout */
+  .dialin-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 12px;
+    border-radius: calc(var(--board-radius, 10px) * 0.75);
+    background: var(--board-bg);
+    border: 1px solid var(--board-border);
+  }
+  .panel > * { flex: 0 0 auto; }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--board-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  /* Recommendation card */
+  .rec-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .status-badge.ok {
+    background: color-mix(in srgb, var(--board-success) 18%, var(--board-surface));
+    color: var(--board-success);
+  }
+  .status-badge.warn {
+    background: color-mix(in srgb, var(--board-warning) 18%, var(--board-surface));
+    color: var(--board-warning);
+  }
+  .status-badge.danger {
+    background: color-mix(in srgb, var(--board-danger) 18%, var(--board-surface));
+    color: var(--board-danger);
+  }
+  .status-badge.info {
+    background: color-mix(in srgb, var(--board-accent) 16%, var(--board-surface));
+    color: var(--board-accent);
+  }
+
+  .bean-meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .rec-summary {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--board-fg);
+    line-height: 1.45;
+  }
+  .last-shot-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .metric-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: calc(var(--board-radius, 10px) * 0.45);
+    background: var(--board-surface);
+    border: 1px solid var(--board-border);
+    font-size: 11.5px;
+    color: var(--board-fg);
+  }
+  .metric-chip span { color: var(--board-muted); }
+
+  .action-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .action-list > * { flex: 0 0 auto; }
+  .action-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 9px 10px;
+    border-radius: calc(var(--board-radius, 10px) * 0.55);
+    background: var(--board-surface);
+    border: 1px solid var(--board-border);
+  }
+  .action-item > * { flex: 0 0 auto; }
+  .action-item.primary {
+    border-color: color-mix(in srgb, var(--board-accent) 55%, var(--board-border));
+    background: color-mix(in srgb, var(--board-accent) 8%, var(--board-surface));
+  }
+  .action-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .action-tag {
+    flex: 0 0 auto;
+    padding: 2px 7px;
+    border-radius: calc(var(--board-radius, 10px) * 0.35);
+    background: color-mix(in srgb, var(--board-accent) 16%, var(--board-surface));
+    color: var(--board-accent);
+    font-size: 11px;
+    font-weight: 650;
+  }
+  .action-head {
+    font-weight: 650;
+    font-size: 12.5px;
+    color: var(--board-fg);
+    line-height: 1.35;
+  }
+  .action-detail {
+    font-size: 12px;
+    color: var(--board-muted);
+    line-height: 1.4;
+  }
+
+  .age-hint {
+    font-size: 11.5px;
+    color: var(--board-muted);
+    padding: 7px 9px;
+    border-radius: calc(var(--board-radius, 10px) * 0.45);
+    background: var(--board-surface);
+    border: 1px dashed var(--board-border);
+    line-height: 1.4;
+  }
+
+  /* Form controls */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .field label {
+    font-size: 11.5px;
+    color: var(--board-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .field input, .field select {
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: calc(var(--board-radius, 10px) * 0.45);
+    border: 1px solid var(--board-border);
+    background: var(--board-surface);
+    color: var(--board-fg);
+    font-size: 12.5px;
+    line-height: 1.2;
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--board-accent);
+  }
+
+  .form-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ratio-badge {
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--board-accent);
+    background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--board-fg);
+    cursor: pointer;
+    user-select: none;
+  }
+  .check-label input { accent-color: var(--board-accent); margin: 0; width: 14px; height: 14px; }
+
+  .scale-block {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .scale-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--board-muted);
+  }
+  .scale-header strong {
+    color: var(--board-fg);
+    font-weight: 600;
+  }
+  .scale-group {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .scale-btn {
+    min-width: 0;
+    height: 28px;
+    padding: 0 5px;
+    border-radius: calc(var(--board-radius, 10px) * 0.45);
+    border: 1px solid var(--board-border);
+    background: var(--board-surface);
+    color: var(--board-muted);
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .scale-btn:hover:not(:disabled) { border-color: var(--board-accent); color: var(--board-fg); }
+  .scale-btn.active {
+    background: var(--board-accent);
+    border-color: var(--board-accent);
+    color: var(--board-accent-fg);
+    font-weight: 650;
+  }
+  .scale-btn.active.sweet {
+    background: var(--board-success);
+    border-color: var(--board-success);
+    color: var(--board-accent-fg);
+  }
+  .scale-btn.active.warn {
+    background: var(--board-warning);
+    border-color: var(--board-warning);
+    color: var(--board-accent-fg);
+  }
+  .scale-btn.active.danger {
+    background: var(--board-danger);
+    border-color: var(--board-danger);
+    color: var(--board-accent-fg);
+  }
+
+  .submit-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 2px;
+  }
+  .note-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: calc(var(--board-radius, 10px) * 0.5);
+    border: 1px solid var(--board-border);
+    background: var(--board-surface);
+    color: var(--board-fg);
+    font-size: 12.5px;
+  }
+  .note-input:focus { outline: none; border-color: var(--board-accent); }
+
+  /* History view */
+  .history-layout {
+    display: grid;
+    grid-template-columns: 215px minmax(0, 1fr);
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .compass-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 12px;
+    border-radius: calc(var(--board-radius, 10px) * 0.75);
+    background: var(--board-bg);
+    border: 1px solid var(--board-border);
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .compass-card > * { flex: 0 0 auto; }
+  .compass-svg {
+    width: 100%;
+    max-width: 190px;
+    height: auto;
+    display: block;
+  }
+  .compass-caption {
+    font-size: 11.5px;
+    color: var(--board-muted);
+    text-align: center;
+    line-height: 1.35;
+  }
+
+  .scroll-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .scroll-list > * { flex: 0 0 auto; }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 12px;
+    border-radius: calc(var(--board-radius, 10px) * 0.7);
+    background: var(--board-bg);
+    border: 1px solid var(--board-border);
+  }
+  .card.favorite {
+    border-color: color-mix(in srgb, var(--board-success) 55%, var(--board-border));
+    background: color-mix(in srgb, var(--board-success) 6%, var(--board-bg));
+  }
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .card-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 160px;
+  }
+  .card-title {
+    font-weight: 650;
+    font-size: 13px;
+    color: var(--board-fg);
+  }
+  .card-meta {
+    font-size: 11.5px;
+    color: var(--board-muted);
+    line-height: 1.4;
+  }
+  .card-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+  }
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    background: var(--board-surface);
+    border: 1px solid var(--board-border);
+    color: var(--board-fg);
+  }
+  .tag.ok {
+    border-color: color-mix(in srgb, var(--board-success) 45%, var(--board-border));
+    color: var(--board-success);
+  }
+  .tag.warn {
+    border-color: color-mix(in srgb, var(--board-warning) 45%, var(--board-border));
+    color: var(--board-warning);
+  }
+  .tag.danger {
+    border-color: color-mix(in srgb, var(--board-danger) 45%, var(--board-border));
+    color: var(--board-danger);
+  }
+
+  /* Grinder view */
+  .grinder-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .grinder-scroll > * { flex: 0 0 auto; }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .setting-label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .setting-label strong {
+    font-size: 12.5px;
+    color: var(--board-fg);
+  }
+  .setting-label span {
+    font-size: 11.5px;
+    color: var(--board-muted);
+  }
+
+  .sensitivity-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .sens-box {
+    padding: 8px 10px;
+    border-radius: calc(var(--board-radius, 10px) * 0.55);
+    background: var(--board-surface);
+    border: 1px solid var(--board-border);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .sens-box span {
+    font-size: 11px;
+    color: var(--board-muted);
+  }
+  .sens-box strong {
+    font-size: 12.5px;
+    color: var(--board-fg);
+  }
+
+  .saved-badge {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--board-success);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .saved-badge.show { opacity: 1; }
+
+  /* Empty state */
+  .empty-state {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    padding: 20px;
+    border-radius: calc(var(--board-radius, 10px) * 0.75);
+    background: var(--board-bg);
+    border: 1px dashed var(--board-border);
+    color: var(--board-muted);
+  }
+  .empty-state strong {
+    color: var(--board-fg);
+    font-size: 14px;
+  }
+
+  /* Inline Bean Editor overlay */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: color-mix(in srgb, var(--board-fg) 35%, transparent);
+    z-index: 20;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 420px;
+    max-height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border-radius: var(--board-radius, 12px);
+    background: var(--board-surface);
+    border: 1px solid var(--board-border);
+    box-shadow: var(--board-shadow);
+  }
+  .modal > * { flex: 0 0 auto; }
+  .modal h3 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 650;
+  }
+  .modal-grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .modal-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .preset-btn {
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 1px solid var(--board-border);
+    background: var(--board-bg);
+    color: var(--board-muted);
+    font-size: 11px;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .preset-btn:hover { border-color: var(--board-accent); color: var(--board-fg); }
+  .preset-btn.active {
+    background: color-mix(in srgb, var(--board-accent) 16%, var(--board-surface));
+    border-color: var(--board-accent);
+    color: var(--board-fg);
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  /* Responsive breakpoints */
+  @media (max-width: 640px) {
+    .dialin-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .dialin-grid > .panel {
+      overflow-y: visible;
+      flex: 0 0 auto;
+    }
+    .history-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .history-layout > .compass-card,
+    .history-layout > .scroll-list {
+      overflow-y: visible;
+      flex: 0 0 auto;
+    }
+    .fav-pill { display: none; }
+    .sensitivity-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 400px) {
+    .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .modal-grid-2 { grid-template-columns: 1fr; }
+    .modal-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-height: 220px) {
+    .method-bar { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <select class="bean-select" id="beanSelect" aria-label="Select coffee bean"></select>
+  <button class="btn" id="addBeanBtn" type="button">+ Bean</button>
+  <div class="tabs" role="tablist">
+    <button class="tab active" type="button" data-tab="dialin" id="tabDialin">Dial-In</button>
+    <button class="tab" type="button" data-tab="history" id="tabHistory">History</button>
+    <button class="tab" type="button" data-tab="beans" id="tabBeans">Beans</button>
+    <button class="tab" type="button" data-tab="grinder" id="tabGrinder">Grinder</button>
+  </div>
+</div>
+
+<div class="method-bar" id="methodBar">
+  <div class="method-pills" id="methodPills"></div>
+  <div class="fav-pill" id="favPill" style="display:none"></div>
+</div>
+
+<div class="error-banner" id="errorBanner" role="alert"></div>
+
+<div class="main">
+  <!-- Empty state when no bean exists -->
+  <div class="empty-state" id="emptyNoBeans" style="display:none">
+    <strong id="emptyBeansTitle">No coffee beans yet</strong>
+    <div id="emptyBeansText">Add your first bean to dial in grind size, RPM and extraction across Espresso, AeroPress &amp; Filter.</div>
+    <button class="btn btn-primary" id="firstBeanBtn" type="button">+ Add first bean</button>
+  </div>
+
+  <!-- Tab 1: Dial-In -->
+  <div class="view active" id="view-dialin">
+    <div class="dialin-grid">
+      <div class="panel" id="recPanel"></div>
+      <form class="panel" id="shotForm" novalidate>
+        <div class="panel-title">
+          <span id="logShotTitle">Log a brew</span>
+          <span class="ratio-badge" id="ratioBadge">Ratio –</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="fGrind" id="fGrindLabel">Grind</label>
+            <input id="fGrind" type="number" step="0.5" inputmode="decimal" placeholder="0–95">
+          </div>
+          <div class="field" id="fRpmField">
+            <label for="fRpm" id="fRpmLabel">Speed (RPM)</label>
+            <input id="fRpm" type="number" step="50" min="0" inputmode="numeric" placeholder="600–1800">
+          </div>
+          <div class="field">
+            <label for="fDose" id="fDoseLabel">Dose (g)</label>
+            <input id="fDose" type="number" step="0.1" min="0" inputmode="decimal" placeholder="18">
+          </div>
+          <div class="field">
+            <label for="fYield" id="fYieldLabel">Yield (g)</label>
+            <input id="fYield" type="number" step="0.5" min="0" inputmode="decimal" placeholder="38">
+          </div>
+          <div class="field">
+            <label for="fTime" id="fTimeLabel">Time (s)</label>
+            <input id="fTime" type="number" step="1" min="0" inputmode="numeric" placeholder="28">
+          </div>
+          <div class="field">
+            <label for="fTemp" id="fTempLabel">Temp (°C)</label>
+            <input id="fTemp" type="number" step="1" min="50" max="100" inputmode="numeric" placeholder="93">
+          </div>
+        </div>
+
+        <div class="form-meta-row" id="channelingRow">
+          <label class="check-label">
+            <input type="checkbox" id="fChanneling">
+            <span id="fChannelingLabel">Channeling / spurting noticed</span>
+          </label>
+        </div>
+
+        <div class="scale-block">
+          <div class="scale-header">
+            <span id="balanceHeading">Acidity ↔ Bitterness</span>
+            <strong id="balanceLabel">Balanced</strong>
+          </div>
+          <div class="scale-group" id="scaleBalance"></div>
+        </div>
+
+        <div class="scale-block">
+          <div class="scale-header">
+            <span id="strengthHeading">Strength / Body</span>
+            <strong id="strengthLabel">Ideal</strong>
+          </div>
+          <div class="scale-group" id="scaleStrength"></div>
+        </div>
+
+        <div class="scale-block">
+          <div class="scale-header">
+            <span id="sweetnessHeading">Sweetness</span>
+            <strong id="sweetnessLabel">3 / 5</strong>
+          </div>
+          <div class="scale-group" id="scaleSweetness"></div>
+        </div>
+
+        <div class="scale-block">
+          <div class="scale-header">
+            <span id="astringencyHeading">Astringency (Dryness)</span>
+            <strong id="astringencyLabel">None</strong>
+          </div>
+          <div class="scale-group" id="scaleAstringency"></div>
+        </div>
+
+        <div class="scale-block">
+          <div class="scale-header">
+            <span id="ratingHeading">Overall rating</span>
+            <strong id="ratingLabel">3 ★</strong>
+          </div>
+          <div class="scale-group" id="scaleRating"></div>
+        </div>
+
+        <div class="submit-row">
+          <input class="note-input" id="fNote" type="text" maxlength="140" placeholder="Tasting notes (e.g. chocolate, berry)…">
+          <button class="btn btn-primary" id="saveShotBtn" type="submit">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tab 2: History -->
+  <div class="view" id="view-history">
+    <div class="history-layout">
+      <div class="compass-card">
+        <div class="panel-title" style="width:100%"><span id="compassTitle">Coffee Compass</span></div>
+        <svg class="compass-svg" id="compassSvg" viewBox="0 0 210 185" aria-label="Coffee Compass"></svg>
+        <div class="compass-caption" id="compassCaption">History for selected bean &amp; method</div>
+      </div>
+      <div class="scroll-list" id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- Tab 3: Beans -->
+  <div class="view" id="view-beans">
+    <div class="scroll-list" id="beansList"></div>
+  </div>
+
+  <!-- Tab 4: Grinder -->
+  <div class="view" id="view-grinder">
+    <form class="grinder-scroll" id="grinderForm" novalidate>
+      <div class="panel">
+        <div class="panel-title">
+          <span id="grinderPanelTitle">Your grinder</span>
+          <span class="saved-badge" id="grinderSavedBadge">Saved ✓</span>
+        </div>
+
+        <div class="field">
+          <label for="gName" id="gNameLabel">Name / model (optional)</label>
+          <input id="gName" type="text" maxlength="60" placeholder="e.g. DF64V, Lagom P64, Sculptor 078s">
+        </div>
+
+        <div class="modal-grid-3">
+          <div class="field">
+            <label for="gMin" id="gMinLabel">Grind Min</label>
+            <input id="gMin" type="number" step="0.1" inputmode="decimal" placeholder="0">
+          </div>
+          <div class="field">
+            <label for="gMax" id="gMaxLabel">Grind Max</label>
+            <input id="gMax" type="number" step="0.1" inputmode="decimal" placeholder="95">
+          </div>
+          <div class="field">
+            <label for="gStep" id="gStepLabel">Step size</label>
+            <input id="gStep" type="number" step="0.1" min="0.05" inputmode="decimal" placeholder="1">
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong id="gDirTitle">Dial direction</strong>
+            <span id="gDirSub">Which direction grinds finer?</span>
+          </div>
+          <div class="tabs" id="grinderDirSwitch">
+            <button class="tab" type="button" data-dir="lower-finer" id="gDirLower">Lower = finer</button>
+            <button class="tab" type="button" data-dir="higher-finer" id="gDirHigher">Higher = finer</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong id="gRpmTitle">Variable RPM</strong>
+            <span id="gRpmSub">Shows or hides RPM in the form &amp; recommendations</span>
+          </div>
+          <div class="tabs" id="grinderRpmSwitch">
+            <button class="tab" type="button" data-rpm="yes" id="gRpmYes">Yes</button>
+            <button class="tab" type="button" data-rpm="no" id="gRpmNo">No</button>
+          </div>
+        </div>
+
+        <div class="modal-grid-3" id="gRpmFields">
+          <div class="field">
+            <label for="gRpmMin" id="gRpmMinLabel">RPM Min</label>
+            <input id="gRpmMin" type="number" step="50" min="50" inputmode="numeric" placeholder="600">
+          </div>
+          <div class="field">
+            <label for="gRpmMax" id="gRpmMaxLabel">RPM Max</label>
+            <input id="gRpmMax" type="number" step="50" min="100" inputmode="numeric" placeholder="1800">
+          </div>
+          <div class="field">
+            <label for="gRpmStep" id="gRpmStepLabel">RPM Step</label>
+            <input id="gRpmStep" type="number" step="10" min="10" inputmode="numeric" placeholder="100">
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong id="gLangTitle">Language</strong>
+            <span id="gLangSub">Auto follows board language (English default)</span>
+          </div>
+          <div class="tabs" id="langSwitch">
+            <button class="tab" type="button" data-lang="auto">Auto</button>
+            <button class="tab" type="button" data-lang="en">EN</button>
+            <button class="tab" type="button" data-lang="de">DE</button>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="saveGrinderBtn" type="submit">Save grinder</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span id="gSensTitle">Calibrated sensitivity</span>
+          <span id="gRangeBadge">Range –</span>
+        </div>
+        <div class="sensitivity-grid" id="sensitivityPreview"></div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Inline Bean Editor Modal -->
+<div class="modal-backdrop" id="beanModal" aria-hidden="true">
+  <form class="modal" id="beanForm" novalidate>
+    <h3 id="beanModalTitle">Add new bean</h3>
+
+    <div class="modal-grid-2">
+      <div class="field">
+        <label for="bName" id="bNameLabel">Bean name *</label>
+        <input id="bName" type="text" maxlength="80" required placeholder="e.g. Ethiopia Guji">
+      </div>
+      <div class="field">
+        <label for="bRoaster" id="bRoasterLabel">Roaster</label>
+        <input id="bRoaster" type="text" maxlength="80" placeholder="e.g. Nordic Roast Co.">
+      </div>
+    </div>
+
+    <div class="scale-block">
+      <div class="scale-header">
+        <span id="bRoastHeading">Roast level (1 = very light · 5 = dark)</span>
+        <strong id="bRoastLabel">3 / 5 · Medium</strong>
+      </div>
+      <div class="scale-group" id="bRoastScale"></div>
+    </div>
+
+    <div class="scale-block">
+      <div class="scale-header">
+        <span id="bCompHeading">Bean composition</span>
+        <strong id="bCompSummary">–</strong>
+      </div>
+      <div class="preset-row" id="compPresets">
+        <button class="preset-btn" type="button" data-a="100" data-r="0" id="preset100A">100% Arabica</button>
+        <button class="preset-btn" type="button" data-a="80" data-r="20">80/20</button>
+        <button class="preset-btn" type="button" data-a="70" data-r="30">70/30</button>
+        <button class="preset-btn" type="button" data-a="50" data-r="50">50/50</button>
+        <button class="preset-btn" type="button" data-a="0" data-r="100" id="preset100R">100% Robusta</button>
+      </div>
+      <div class="modal-grid-3">
+        <div class="field">
+          <label for="bArabica">Arabica (%)</label>
+          <input id="bArabica" type="number" min="0" max="100" step="5" inputmode="numeric" placeholder="100">
+        </div>
+        <div class="field">
+          <label for="bRobusta">Robusta (%)</label>
+          <input id="bRobusta" type="number" min="0" max="100" step="5" inputmode="numeric" placeholder="0">
+        </div>
+        <div class="field">
+          <label for="bOtherPct" id="bOtherPctLabel">Other (%)</label>
+          <input id="bOtherPct" type="number" min="0" max="100" step="5" inputmode="numeric" placeholder="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-grid-2">
+      <div class="field">
+        <label for="bOtherName" id="bOtherNameLabel">Other species / varietal</label>
+        <input id="bOtherName" type="text" maxlength="60" placeholder="e.g. Liberica, Bourbon">
+      </div>
+      <div class="field">
+        <label for="bRoastDate" id="bRoastDateLabel">Roast date</label>
+        <input id="bRoastDate" type="date">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="bNotes" id="bNotesLabel">Notes (origin, process, tasting notes)</label>
+      <input id="bNotes" type="text" maxlength="160" placeholder="e.g. Washed, cocoa, hazelnut">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" id="beanCancelBtn" type="button">Cancel</button>
+      <button class="btn btn-primary" id="beanSaveBtn" type="submit">Save</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  // Data (dataVersion 3):
+  // {
+  //   "settings": {
+  //     "lang"?: "auto" | "en" | "de",
+  //     "grinder": {
+  //       "name": string,
+  //       "grindMin": number,
+  //       "grindMax": number,
+  //       "grindStep": number,
+  //       "grindDir": "lower-finer" | "higher-finer",
+  //       "hasRpm": boolean,
+  //       "rpmMin": number,
+  //       "rpmMax": number,
+  //       "rpmStep": number
+  //     }
+  //   },
+  //   "activeBeanId": string | null,
+  //   "activeMethod": "espresso" | "aeropress" | "filter" | "frenchpress",
+  //   "beans": [{
+  //     "id": string, "name": string, "roaster"?: string,
+  //     "roast": 1 | 2 | 3 | 4 | 5,
+  //     "composition"?: {
+  //       "arabica": number | null,
+  //       "robusta": number | null,
+  //       "otherPct": number | null,
+  //       "otherName"?: string
+  //     },
+  //     "roastDate"?: "YYYY-MM-DD",
+  //     "archived"?: boolean, "notes"?: string,
+  //     "favorites"?: { [method: string]: string }
+  //   }],
+  //   "shots": [{
+  //     "id": string, "beanId": string,
+  //     "method": "espresso" | "aeropress" | "filter" | "frenchpress",
+  //     "at": string, "grind": number | null, "rpm": number | null,
+  //     "dose": number | null, "yield": number | null,
+  //     "time": number | null, "temp": number | null,
+  //     "channeling"?: boolean,
+  //     "balance": -2 | -1 | 0 | 1 | 2,
+  //     "strength": -2 | -1 | 0 | 1 | 2,
+  //     "sweetness": 1 | 2 | 3 | 4 | 5,
+  //     "astringency": 0 | 1 | 2,
+  //     "rating": 1 | 2 | 3 | 4 | 5,
+  //     "note"?: string
+  //   }]
+  // }
+
+  const $ = (id) => document.getElementById(id);
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const I18N = {
+    en: {
+      locale: 'en-US',
+      dec: '.',
+      selectBeanAria: 'Select coffee bean',
+      addBean: '+ Bean',
+      tabs: { dialin: 'Dial-In', history: 'History', beans: 'Beans', grinder: 'Grinder' },
+      noBeansOpt: 'No bean added',
+      archivedGrp: 'Archived',
+      emptyBeansTitle: 'No coffee beans yet',
+      emptyBeansText: 'Add your first bean to dial in grind size, RPM and extraction across Espresso, AeroPress & Filter.',
+      firstBeanBtn: '+ Add first bean',
+      logShotTitle: 'Log a brew',
+      ratioPrefix: 'Ratio',
+      grind: 'Grind',
+      grindShort: 'Grind',
+      rpm: 'Speed (RPM)',
+      dose: 'Dose (g)',
+      doseShort: 'Dose',
+      yieldEspresso: 'Yield (g)',
+      yieldWater: 'Water (ml)',
+      yieldShortEspresso: 'Yield',
+      yieldShortWater: 'Water',
+      time: 'Time (s)',
+      timeShort: 'Time',
+      temp: 'Temp (°C)',
+      tempShort: 'Temp',
+      channeling: 'Channeling / spurting noticed',
+      channelingTag: 'Channeling',
+      balanceHeading: 'Acidity ↔ Bitterness',
+      strengthHeading: 'Strength / Body',
+      sweetnessHeading: 'Sweetness',
+      astringencyHeading: 'Astringency (Dryness)',
+      ratingHeading: 'Overall rating',
+      notePlaceholder: 'Tasting notes (e.g. chocolate, berry)…',
+      save: 'Save',
+      compassTitle: 'Coffee Compass',
+      compassStrong: 'Strong',
+      compassWeak: 'Weak',
+      compassSour: 'Sour',
+      compassBitter: 'Bitter',
+      compassEmpty: 'No brews logged for this method yet',
+      compassCount: (n) => `${n} ${n === 1 ? 'brew' : 'brews'} · dot = latest`,
+      noShotsTitle: (m) => `No ${m} brews yet`,
+      noShotsText: 'Log your first brew in the “Dial-In” tab to see tailored advice and history.',
+      targetShort: 'Target',
+      targetStar: '★ Target',
+      targetUnstar: '☆ Target',
+      targetSaveBtn: '★ Save as target',
+      targetRemoveTitle: 'Remove as target recipe',
+      targetAddTitle: 'Save as target recipe',
+      loadBtn: 'Load',
+      deleteShotTitle: 'Delete brew',
+      brewFallback: 'Brew',
+      strengthChip: (s) => `Strength: ${s}`,
+      sweetnessChip: (n) => `Sweetness ${n}/5`,
+      astringencyChip: (s) => `Astringency: ${s}`,
+      noBeansList: 'No beans yet',
+      archivedSuffix: ' (archived)',
+      roastShort: (lvl, name) => `Roast ${lvl}/5 (${name})`,
+      roastCompact: (lvl) => `Roast ${lvl}/5`,
+      daysShort: (d) => `${d}d`,
+      daysOld: (d) => `${d}d old`,
+      shotsCount: (n) => `${n} ${n === 1 ? 'brew' : 'brews'}`,
+      selectBtn: 'Select',
+      editBtn: 'Edit',
+      archiveBtn: 'Archive',
+      restoreBtn: 'Restore',
+      deleteBeanTitle: 'Delete bean and all its brews',
+      recTitle: 'Next brew recommendation',
+      grinderFallback: 'Grinder',
+      otherFallback: 'Other',
+      notSet: 'Not set',
+      sumWarn: (t) => ` (Total ${t}%!)`,
+      grinderPanelTitle: 'Your grinder',
+      savedBadge: 'Saved ✓',
+      gNameLabel: 'Name / model (optional)',
+      gNamePh: 'e.g. DF64V, Lagom P64, Sculptor 078s',
+      gMinLabel: 'Grind Min',
+      gMaxLabel: 'Grind Max',
+      gStepLabel: 'Step size',
+      gDirTitle: 'Dial direction',
+      gDirSub: 'Which direction grinds finer?',
+      gDirLower: 'Lower = finer',
+      gDirHigher: 'Higher = finer',
+      gRpmTitle: 'Variable RPM',
+      gRpmSub: 'Shows or hides RPM in the form & recommendations',
+      yes: 'Yes',
+      no: 'No',
+      gRpmMinLabel: 'RPM Min',
+      gRpmMaxLabel: 'RPM Max',
+      gRpmStepLabel: 'RPM Step',
+      gLangTitle: 'Language',
+      gLangSub: 'Auto follows board language (English default)',
+      saveGrinderBtn: 'Save grinder',
+      gSensTitle: 'Calibrated sensitivity',
+      rangeBadge: (a, b, dir) => `Range ${a}–${b} (${dir === 'lower-finer' ? '↓ finer' : '↑ finer'})`,
+      sensEspresso: 'Espresso step',
+      sensBrew: 'AeroPress / Filter',
+      sensRpm: 'Speed (RPM)',
+      sensStepVal: (m, s) => `±${m} (fine) · ±${s} (large)`,
+      sensRpmOff: 'Disabled (hidden)',
+      modalAddBean: 'Add new bean',
+      modalEditBean: 'Edit bean',
+      bNameLabel: 'Bean name *',
+      bNamePh: 'e.g. Ethiopia Guji',
+      bRoasterLabel: 'Roaster',
+      bRoasterPh: 'e.g. Nordic Roast Co.',
+      bRoastHeading: 'Roast level (1 = very light · 5 = dark)',
+      bCompHeading: 'Bean composition',
+      bOtherPctLabel: 'Other (%)',
+      bOtherNameLabel: 'Other species / varietal',
+      bOtherNamePh: 'e.g. Liberica, Bourbon',
+      bRoastDateLabel: 'Roast date',
+      bNotesLabel: 'Notes (origin, process, tasting notes)',
+      bNotesPh: 'e.g. Washed, cocoa, hazelnut',
+      cancel: 'Cancel',
+      errSave: 'Could not save – restored previous state.',
+      errBeanName: 'Please enter a name for the bean.',
+      errCompSum: 'Composition percentages cannot exceed 100%.',
+      errGrindRange: 'Grind Max must be greater than Grind Min.',
+      errGrindStep: 'Please enter a valid step size greater than 0.',
+      errRpmRange: 'RPM Max must be greater than RPM Min.',
+      roastLevels: {
+        1: { short: 'Very light', label: '1 / 5 · Very light' },
+        2: { short: 'Light–Med', label: '2 / 5 · Light–Medium' },
+        3: { short: 'Medium', label: '3 / 5 · Medium' },
+        4: { short: 'Med–Dark', label: '4 / 5 · Medium–Dark' },
+        5: { short: 'Dark', label: '5 / 5 · Dark' },
+      },
+      methods: {
+        espresso: 'Espresso',
+        aeropress: 'AeroPress',
+        filter: 'Filter / V60',
+        frenchpress: 'French Press',
+      },
+      balanceOpts: [
+        { v: -2, short: '−2', label: 'Very sour', tone: 'warn' },
+        { v: -1, short: '−1', label: 'Slightly sour', tone: 'warn' },
+        { v: 0,  short: '0',  label: 'Balanced', tone: 'sweet' },
+        { v: 1,  short: '+1', label: 'Slightly bitter', tone: 'danger' },
+        { v: 2,  short: '+2', label: 'Very bitter', tone: 'danger' },
+      ],
+      strengthOpts: [
+        { v: -2, short: '−2', label: 'Very weak', tone: 'warn' },
+        { v: -1, short: '−1', label: 'Slightly weak', tone: 'warn' },
+        { v: 0,  short: '0',  label: 'Ideal', tone: 'sweet' },
+        { v: 1,  short: '+1', label: 'Slightly strong', tone: 'warn' },
+        { v: 2,  short: '+2', label: 'Very strong', tone: 'danger' },
+      ],
+      sweetnessOpts: [
+        { v: 1, short: '1', label: '1 / 5 (low)', tone: 'warn' },
+        { v: 2, short: '2', label: '2 / 5', tone: 'warn' },
+        { v: 3, short: '3', label: '3 / 5', tone: '' },
+        { v: 4, short: '4', label: '4 / 5 (sweet)', tone: 'sweet' },
+        { v: 5, short: '5', label: '5 / 5 (very sweet)', tone: 'sweet' },
+      ],
+      astringencyOpts: [
+        { v: 0, short: 'None', label: 'None', tone: 'sweet' },
+        { v: 1, short: 'Slight', label: 'Slightly dry', tone: 'warn' },
+        { v: 2, short: 'Strong', label: 'Very drying', tone: 'danger' },
+      ],
+      ratingOpts: [
+        { v: 1, short: '1★', label: '1 ★', tone: 'danger' },
+        { v: 2, short: '2★', label: '2 ★', tone: 'warn' },
+        { v: 3, short: '3★', label: '3 ★', tone: '' },
+        { v: 4, short: '4★', label: '4 ★', tone: 'sweet' },
+        { v: 5, short: '5★', label: '5 ★', tone: 'sweet' },
+      ],
+      // Recommendation strings
+      rec: {
+        finer: 'Grind finer',
+        coarser: 'Grind coarser',
+        lowerNum: 'lower number',
+        higherNum: 'higher number',
+        atFinerLimit: (cur) => `At finest grinder limit (${cur})`,
+        atCoarserLimit: (cur) => `At coarsest grinder limit (${cur})`,
+        atFinerDetail: 'Grinder is already at its limit – increase dose (+0.5 g) or brew ratio instead.',
+        atCoarserDetail: 'Grinder is already at its limit – shorten brew time, dose or ratio instead.',
+        grindWithCur: (arrow, word, signedDelta, cur, clamped) => `${arrow} ${word}: ${signedDelta} (from ${cur} → ~${clamped})`,
+        grindNoCur: (arrow, word, delta, scaleWord) => `${arrow} ${word} by ~${delta} (${scaleWord})`,
+        rpmAtMin: (min) => `RPM already at minimum (${min} RPM)`,
+        rpmAtMinDetail: 'Cannot reduce fines further via RPM – adjust grind size, time or temperature instead.',
+        rpmDown: (drop, next) => `Lower RPM by −${drop} (→ ~${next} RPM)`,
+        rpmUp: (add, next) => `Raise RPM by +${add} (→ ~${next} RPM)`,
+        startBadge: 'Starting recipe',
+        startSummary: (method, roast, roastName) => `No ${method} brew logged for this bean yet. Suggested starting point for roast ${roast}/5 (${roastName}):`,
+        tagBase: 'Baseline',
+        tagRpm: 'RPM',
+        tagOptional: 'Optional',
+        tagPuck: 'Puck prep',
+        tagGrind: 'Grind',
+        tagRatio: 'Ratio',
+        tagTemp: 'Temp',
+        tagTime: 'Time',
+        tagSweet: 'Sweetness',
+        tagStrUp: 'Strength ↑',
+        tagStrDown: 'Strength ↓',
+        startBaseHead: (dose, yld, unit, ratio) => `${dose} g → ${yld} ${unit} (ratio ~1:${ratio})`,
+        startBaseDetail: (t0, t1, c0, c1, cMid) => `Target time ~${t0}–${t1}, water temp ${c0}–${c1} °C (start at ${cMid} °C).`,
+        startRpmHead: (rpm, r0, r1) => `Start around ${rpm} RPM (range ${r0}–${r1})`,
+        startRpmRobusta: (pct) => `With ${pct}% Robusta, start in the lower-to-mid RPM range to keep bitterness in check.`,
+        startRpmEsp: 'Balanced starting speed. Lower RPM if the shot tastes bitter or drying.',
+        startRpmBrew: 'Lower RPM keeps fines down for a cleaner, sweeter cup.',
+        sweetBadge: 'Sweet spot hit',
+        sweetSummary: 'Balance, body and sweetness are dialed in. Save this brew as your target recipe!',
+        sweetOptDetail: 'Can unlock even more clarity and sweetness while keeping all other settings the same.',
+        chanBadge: 'Channeling / uneven',
+        chanSummaryFlag: 'Channeling creates sour and drying notes at the same time – do NOT grind finer right now!',
+        chanSummaryAuto: 'Sour despite long time or paired with dryness points to uneven extraction (channeling).',
+        puckHead: 'Thorough WDT & level tamp',
+        puckDetail: 'Break up clumps and distribute evenly; consider −0.5 g dose if headroom is tight.',
+        chanGrindDetail: 'Slightly coarser reduces puck resistance and prevents water channels.',
+        chanRpmDetail: 'Fewer fines clog the basket/filter less and calm the flow.',
+        underStrong: 'Strongly under-extracted',
+        underMild: 'Slightly under-extracted',
+        underSummary: 'Too sour / under-developed. Increase extraction step by step (change 1–2 variables at a time):',
+        espFastDetail: (t, t0, t1) => `Ran too fast at ${t} (target ${t0}–${t1}s).`,
+        espFinerDetail: 'Increases contact time and extracts more sweetness to balance acidity.',
+        ratioLongHead: (yld, r) => yld ? `Pull longer → ~${yld} g (1:${r})` : `Pull a longer ratio (toward 1:${r})`,
+        ratioLightDetail: (roast) => `Lighter roasts (${roast}/5) often shine around 1:2.3–1:2.8 for fuller sweetness.`,
+        ratioLongDetail: 'A longer yield extracts more sweet, balancing compounds.',
+        tempUpHead: (t) => `Raise temp +1 to +2 °C (→ ${t} °C)`,
+        tempUpDetail: 'Hotter water boosts solubility on sour shots.',
+        rpmUpDetail: 'Slightly more fines lift extraction and body when the shot otherwise flowed cleanly.',
+        brewFinerDetail: 'More surface area increases extraction and sweetness at the same brew time.',
+        steepUpHead: (add, next) => `Steep +${add} s longer (→ ${next})`,
+        apSteepUpDetail: 'Alternatively stir gently (agitation) for noticeably higher extraction.',
+        fpSteepUpDetail: 'Immersion brews respond reliably to slightly longer contact time.',
+        brewTempUpHead: (t) => `Brew hotter (→ ${t} °C)`,
+        brewTempUpDetail: 'Higher brew temperature rounds off sharp acidity.',
+        overStrong: 'Strongly over-extracted',
+        overMild: 'Slightly over-extracted',
+        overSummaryRpm: 'Too bitter / over-extracted. Dial back extraction and reduce fines:',
+        overSummaryNoRpm: 'Too bitter / over-extracted. Dial back extraction:',
+        tooSlowDetail: (t, t0, t1) => `Contact time was long at ${t} (target ${t0}–${t1}).`,
+        coarserDetail: 'Reduces extraction and opens up clarity.',
+        rpmDownDetail: 'Slower grinding produces fewer fines, directly cutting bitterness and dry astringency.',
+        ratioShortHead: (yld, r) => yld ? `Stop earlier → ~${yld} g (1:${r})` : `Shorten yield (toward 1:${r})`,
+        ratioShortDetail: 'The harshest bitter compounds extract right at the end of the shot.',
+        steepDownHead: (cut, next) => `Shorten steep −${cut} s (→ ${next})`,
+        apSteepDownDetail: 'Also press gently and stop before the hiss.',
+        fpSteepDownDetail: 'Shorter contact time avoids harsh lingering bitterness.',
+        tempDownHead: (t) => `Lower temp (→ ${t} °C)`,
+        tempRobustaDetail: (pct, roast) => `${pct}% Robusta with roast ${roast}/5 turns harsh quickly at high temperatures.`,
+        tempDarkDetail: (roast) => `Darker roasts (${roast}/5) are sensitive to hot water.`,
+        tempDownDetail: 'Slightly cooler water tames bitter compounds.',
+        astBadge: 'Dry / astringent',
+        astSummary: 'Acidity and bitterness are balanced, but the finish feels dry/chalky – often caused by excess fines:',
+        astRpmDetail: 'Slower grinding cuts fines for a silkier mouthfeel.',
+        astApDetail: 'Grind a touch coarser and stop pressing before the hiss.',
+        astGrindDetail: 'Grind slightly coarser or check evenness (WDT / pour).',
+        strWeakBadge: 'Balanced, too weak',
+        strStrongBadge: 'Balanced, too strong',
+        strSummary: 'Flavor balance is on point – just adjust your coffee-to-water ratio:',
+        nearBadge: 'Very close to sweet spot',
+        nearSummary: 'Balance & strength look great! A small tweak can unlock even more sweetness:',
+        sweetLightHead: 'Slightly lengthen ratio (+10%) or temp +1 °C',
+        sweetDarkHead: 'Slightly tighten ratio (−5 to −10%) for more syrup & sweetness',
+        sweetDetail: 'Small moves keep balance steady while highlighting sweetness.',
+        strUpEsp: 'Dose +0.5 to +1 g or slightly shorter ratio',
+        strUpBrew: 'Use more coffee (+1 to +2 g) or slightly less water',
+        strUpDetail: 'Builds body and texture without tipping flavor balance.',
+        strDownAp: 'Add a bit more water (or 20–40 ml bypass after pressing)',
+        strDownEsp: 'Dose −0.5 g or slightly longer ratio',
+        strDownBrew: 'Use slightly less coffee (−1 to −2 g) or more water',
+        strDownDetail: 'Opens up the cup and dials down intensity at the same extraction.',
+        ageFresh: (d) => `Roast age ${d} days: Very fresh (high CO₂) – shots may channel; consider resting a few more days.`,
+        ageOld: (d) => `Roast age ${d} days: Older beans – often benefit from slightly finer grind or tighter ratio.`,
+        ageGood: (d) => `Roast age: ${d} days (prime window).`,
+      },
+    },
+    de: {
+      locale: 'de-DE',
+      dec: ',',
+      selectBeanAria: 'Kaffeebohne wählen',
+      addBean: '+ Bohne',
+      tabs: { dialin: 'Dial-In', history: 'Verlauf', beans: 'Bohnen', grinder: 'Mühle' },
+      noBeansOpt: 'Keine Bohne angelegt',
+      archivedGrp: 'Archiviert',
+      emptyBeansTitle: 'Noch keine Kaffeebohne angelegt',
+      emptyBeansText: 'Lege deine erste Bohne an, um Mahlgrad, Drehzahl und Extraktion für Espresso, AeroPress & Filter zu optimieren.',
+      firstBeanBtn: '+ Erste Bohne anlegen',
+      logShotTitle: 'Neuen Bezug erfassen',
+      ratioPrefix: 'Ratio',
+      grind: 'Mahlgrad',
+      grindShort: 'MG',
+      rpm: 'Drehzahl (RPM)',
+      dose: 'Dosis (g)',
+      doseShort: 'Dosis',
+      yieldEspresso: 'Bezug (g)',
+      yieldWater: 'Wasser (ml)',
+      yieldShortEspresso: 'Bezug',
+      yieldShortWater: 'Wasser',
+      time: 'Zeit (s)',
+      timeShort: 'Zeit',
+      temp: 'Temp (°C)',
+      tempShort: 'Temp',
+      channeling: 'Channeling / Spritzer beobachtet',
+      channelingTag: 'Channeling',
+      balanceHeading: 'Säure ↔ Bitterkeit',
+      strengthHeading: 'Stärke / Körper',
+      sweetnessHeading: 'Süße',
+      astringencyHeading: 'Adstringenz (Trockenheit)',
+      ratingHeading: 'Gesamtbewertung',
+      notePlaceholder: 'Geschmacksnotiz (z. B. Schoko, Beere)…',
+      save: 'Speichern',
+      compassTitle: 'Kaffee-Kompass',
+      compassStrong: 'Stark',
+      compassWeak: 'Dünn',
+      compassSour: 'Sauer',
+      compassBitter: 'Bitter',
+      compassEmpty: 'Noch keine Bezüge für diese Methode',
+      compassCount: (n) => `${n} ${n === 1 ? 'Bezug' : 'Bezüge'} · Punkt = aktuellster`,
+      noShotsTitle: (m) => `Noch keine ${m}-Bezüge`,
+      noShotsText: 'Erfasse deinen ersten Bezug im Tab „Dial-In“, um Empfehlungen und Verlauf zu sehen.',
+      targetShort: 'Ziel',
+      targetStar: '★ Ziel',
+      targetUnstar: '☆ Ziel',
+      targetSaveBtn: '★ Als Ziel merken',
+      targetRemoveTitle: 'Als Zielrezept entfernen',
+      targetAddTitle: 'Als Zielrezept merken',
+      loadBtn: 'Übernehmen',
+      deleteShotTitle: 'Bezug löschen',
+      brewFallback: 'Bezug',
+      strengthChip: (s) => `Stärke: ${s}`,
+      sweetnessChip: (n) => `Süße ${n}/5`,
+      astringencyChip: (s) => `Adstringenz: ${s}`,
+      noBeansList: 'Keine Bohnen vorhanden',
+      archivedSuffix: ' (archiviert)',
+      roastShort: (lvl, name) => `Röstung ${lvl}/5 (${name})`,
+      roastCompact: (lvl) => `Röstung ${lvl}/5`,
+      daysShort: (d) => `${d} T`,
+      daysOld: (d) => `${d} T alt`,
+      shotsCount: (n) => `${n} ${n === 1 ? 'Bezug' : 'Bezüge'}`,
+      selectBtn: 'Auswählen',
+      editBtn: 'Bearbeiten',
+      archiveBtn: 'Archiv',
+      restoreBtn: 'Aktivieren',
+      deleteBeanTitle: 'Bohne und Bezüge löschen',
+      recTitle: 'Empfehlung nächster Bezug',
+      grinderFallback: 'Mühle',
+      otherFallback: 'Sonstige',
+      notSet: 'Nicht angegeben',
+      sumWarn: (t) => ` (Summe ${t}%!)`,
+      grinderPanelTitle: 'Deine Mühle',
+      savedBadge: 'Gespeichert ✓',
+      gNameLabel: 'Name / Modell (optional)',
+      gNamePh: 'z. B. DF64V, Lagom P64, Sculptor 078s',
+      gMinLabel: 'Mahlgrad Min',
+      gMaxLabel: 'Mahlgrad Max',
+      gStepLabel: 'Schrittweite',
+      gDirTitle: 'Skalenrichtung',
+      gDirSub: 'In welche Richtung wird feiner gemahlen?',
+      gDirLower: 'Kleiner = feiner',
+      gDirHigher: 'Größer = feiner',
+      gRpmTitle: 'Drehzahl einstellbar (RPM)',
+      gRpmSub: 'Blendet RPM im Formular & in Empfehlungen ein/aus',
+      yes: 'Ja',
+      no: 'Nein',
+      gRpmMinLabel: 'RPM Min',
+      gRpmMaxLabel: 'RPM Max',
+      gRpmStepLabel: 'RPM Schritt',
+      gLangTitle: 'Sprache',
+      gLangSub: 'Auto folgt der Board-Sprache (Standard Englisch)',
+      saveGrinderBtn: 'Mühle speichern',
+      gSensTitle: 'Kalibrierte Empfindlichkeit',
+      rangeBadge: (a, b, dir) => `Bereich ${a}–${b} (${dir === 'lower-finer' ? '↓ feiner' : '↑ feiner'})`,
+      sensEspresso: 'Espresso-Schritt',
+      sensBrew: 'AeroPress / Filter',
+      sensRpm: 'Drehzahl (RPM)',
+      sensStepVal: (m, s) => `±${m} (fein) · ±${s} (groß)`,
+      sensRpmOff: 'Deaktiviert (ausgeblendet)',
+      modalAddBean: 'Neue Bohne anlegen',
+      modalEditBean: 'Bohne bearbeiten',
+      bNameLabel: 'Name der Bohne *',
+      bNamePh: 'z. B. Äthiopien Guji',
+      bRoasterLabel: 'Rösterei',
+      bRoasterPh: 'z. B. Nordic Roast Co.',
+      bRoastHeading: 'Röstgrad (1 = sehr hell · 5 = dunkel)',
+      bCompHeading: 'Bestandteile / Zusammensetzung',
+      bOtherPctLabel: 'Sonstige (%)',
+      bOtherNameLabel: 'Sonstige Sorte / Varietät',
+      bOtherNamePh: 'z. B. Liberica, Bourbon',
+      bRoastDateLabel: 'Röstdatum',
+      bNotesLabel: 'Notizen (Herkunft, Aufbereitung, Geschmack)',
+      bNotesPh: 'z. B. Washed, Schoko, Nuss',
+      cancel: 'Abbrechen',
+      errSave: 'Speichern fehlgeschlagen – vorheriger Stand wiederhergestellt.',
+      errBeanName: 'Bitte gib einen Namen für die Bohne ein.',
+      errCompSum: 'Die Summe der Bestandteile darf höchstens 100 % sein.',
+      errGrindRange: 'Mahlgrad Max muss größer als Mahlgrad Min sein.',
+      errGrindStep: 'Bitte gib eine gültige Schrittweite größer 0 an.',
+      errRpmRange: 'RPM Max muss größer als RPM Min sein.',
+      roastLevels: {
+        1: { short: 'Sehr hell', label: '1 / 5 · Sehr hell' },
+        2: { short: 'Hell–Mittel', label: '2 / 5 · Hell–Mittel' },
+        3: { short: 'Mittel', label: '3 / 5 · Mittel' },
+        4: { short: 'Mittel–Dunkel', label: '4 / 5 · Mittel–Dunkel' },
+        5: { short: 'Dunkel', label: '5 / 5 · Dunkel' },
+      },
+      methods: {
+        espresso: 'Espresso',
+        aeropress: 'AeroPress',
+        filter: 'Filter / V60',
+        frenchpress: 'French Press',
+      },
+      balanceOpts: [
+        { v: -2, short: '−2', label: 'Stark sauer', tone: 'warn' },
+        { v: -1, short: '−1', label: 'Leicht sauer', tone: 'warn' },
+        { v: 0,  short: '0',  label: 'Ausgewogen', tone: 'sweet' },
+        { v: 1,  short: '+1', label: 'Leicht bitter', tone: 'danger' },
+        { v: 2,  short: '+2', label: 'Stark bitter', tone: 'danger' },
+      ],
+      strengthOpts: [
+        { v: -2, short: '−2', label: 'Sehr dünn', tone: 'warn' },
+        { v: -1, short: '−1', label: 'Etwas dünn', tone: 'warn' },
+        { v: 0,  short: '0',  label: 'Ideal', tone: 'sweet' },
+        { v: 1,  short: '+1', label: 'Etwas stark', tone: 'warn' },
+        { v: 2,  short: '+2', label: 'Sehr stark', tone: 'danger' },
+      ],
+      sweetnessOpts: [
+        { v: 1, short: '1', label: '1 / 5 (kaum)', tone: 'warn' },
+        { v: 2, short: '2', label: '2 / 5', tone: 'warn' },
+        { v: 3, short: '3', label: '3 / 5', tone: '' },
+        { v: 4, short: '4', label: '4 / 5 (süß)', tone: 'sweet' },
+        { v: 5, short: '5', label: '5 / 5 (sehr süß)', tone: 'sweet' },
+      ],
+      astringencyOpts: [
+        { v: 0, short: 'Keine', label: 'Keine', tone: 'sweet' },
+        { v: 1, short: 'Leicht', label: 'Leicht trocken', tone: 'warn' },
+        { v: 2, short: 'Stark', label: 'Stark pelzig', tone: 'danger' },
+      ],
+      ratingOpts: [
+        { v: 1, short: '1★', label: '1 ★', tone: 'danger' },
+        { v: 2, short: '2★', label: '2 ★', tone: 'warn' },
+        { v: 3, short: '3★', label: '3 ★', tone: '' },
+        { v: 4, short: '4★', label: '4 ★', tone: 'sweet' },
+        { v: 5, short: '5★', label: '5 ★', tone: 'sweet' },
+      ],
+      rec: {
+        finer: 'Feiner mahlen',
+        coarser: 'Gröber mahlen',
+        lowerNum: 'kleinere Zahl',
+        higherNum: 'größere Zahl',
+        atFinerLimit: (cur) => `Am feinsten Anschlag (${cur})`,
+        atCoarserLimit: (cur) => `Am gröbsten Anschlag (${cur})`,
+        atFinerDetail: 'Mühle ist schon am Limit – erhöhe stattdessen Dosis (+0,5 g) oder Bezugs-Ratio.',
+        atCoarserDetail: 'Mühle ist schon am Limit – verkürze stattdessen Zeit, Dosis oder Bezugs-Ratio.',
+        grindWithCur: (arrow, word, signedDelta, cur, clamped) => `${arrow} ${word}: ${signedDelta} (aktuell ${cur} → ca. ${clamped})`,
+        grindNoCur: (arrow, word, delta, scaleWord) => `${arrow} ${word} um ca. ${delta} (${scaleWord})`,
+        rpmAtMin: (min) => `Drehzahl bereits am Minimum (${min} RPM)`,
+        rpmAtMinDetail: 'Weniger Fines über RPM sind nicht mehr möglich – passe stattdessen Mahlgrad, Zeit oder Temperatur an.',
+        rpmDown: (drop, next) => `Drehzahl −${drop} RPM (→ ca. ${next} RPM)`,
+        rpmUp: (add, next) => `Drehzahl +${add} RPM (→ ca. ${next} RPM)`,
+        startBadge: 'Start-Rezept',
+        startSummary: (method, roast, roastName) => `Noch kein ${method}-Bezug für diese Bohne. Empfohlener Start für Röstung ${roast}/5 (${roastName}):`,
+        tagBase: 'Basis',
+        tagRpm: 'Drehzahl',
+        tagOptional: 'Optional',
+        tagPuck: 'Puck-Prep',
+        tagGrind: 'Mahlgrad',
+        tagRatio: 'Ratio',
+        tagTemp: 'Temp',
+        tagTime: 'Zeit',
+        tagSweet: 'Süße',
+        tagStrUp: 'Stärke ↑',
+        tagStrDown: 'Stärke ↓',
+        startBaseHead: (dose, yld, unit, ratio) => `${dose} g → ${yld} ${unit} (Ratio ~1:${ratio})`,
+        startBaseDetail: (t0, t1, c0, c1, cMid) => `Zielzeit ca. ${t0}–${t1}, Temperatur ${c0}–${c1} °C (Start ${cMid} °C).`,
+        startRpmHead: (rpm, r0, r1) => `Start mit ~${rpm} RPM (Bereich ${r0}–${r1})`,
+        startRpmRobusta: (pct) => `Bei ${pct}% Robusta eher im unteren/mittleren Bereich starten, um Bitterkeit im Zaum zu halten.`,
+        startRpmEsp: 'Ausgewogene Start-Drehzahl. Bei Bitterkeit oder Trockenheit gezielt senken.',
+        startRpmBrew: 'Niedrigere Drehzahl hält Feinstaub gering und macht die Tasse klarer.',
+        sweetBadge: 'Sweet Spot getroffen',
+        sweetSummary: 'Balance, Körper und Süße passen hervorragend. Speichere diesen Bezug als Zielrezept!',
+        sweetOptDetail: 'Kann bei sonst gleichen Werten noch etwas mehr Klarheit und Süße herausholen.',
+        chanBadge: 'Channeling / ungleichmäßig',
+        chanSummaryFlag: 'Channeling sorgt gleichzeitig für saure und trockene Noten – jetzt NICHT feiner mahlen!',
+        chanSummaryAuto: 'Sauer trotz langer Zeit oder zusammen mit Trockenheit deutet auf ungleichmäßige Extraktion hin.',
+        puckHead: 'WDT gründlich nutzen & gerade tampen',
+        puckDetail: 'Klumpen auflösen, Kaffeebett eben nivellieren; bei Bedarf Dosis −0,5 g für mehr Headspace.',
+        chanGrindDetail: 'Minimal gröber reduziert den Widerstand und verhindert Wasserkanäle im Bett.',
+        chanRpmDetail: 'Weniger Fines verstopfen das Sieb/Filter seltener und beruhigen den Fluss.',
+        underStrong: 'Stark unterextrahiert',
+        underMild: 'Leicht unterextrahiert',
+        underSummary: 'Zu sauer / zu wenig gelöst. Extraktion schrittweise erhöhen (am besten nur 1–2 Parameter zugleich):',
+        espFastDetail: (t, t0, t1) => `Lief mit ${t} zu schnell (Ziel ${t0}–${t1}s).`,
+        espFinerDetail: 'Erhöht Kontaktzeit und extrahiert mehr Süße gegen die Säure.',
+        ratioLongHead: (yld, r) => yld ? `Bezug verlängern → ca. ${yld} g (1:${r})` : `Bezug verlängern (Richtung 1:${r})`,
+        ratioLightDetail: (roast) => `Helle Röstung (${roast}/5) braucht oft 1:2,3 bis 1:2,8 für runde Süße.`,
+        ratioLongDetail: 'Längerer Bezug spült mehr süße und ausgleichende Aromen aus.',
+        tempUpHead: (t) => `Temperatur +1 bis +2 °C (→ ${t} °C)`,
+        tempUpDetail: 'Heißeres Wasser erhöht die Löslichkeit bei sauren Shots.',
+        rpmUpDetail: 'Etwas mehr Fines heben Extraktion und Körper, wenn der Shot sonst sauber lief.',
+        brewFinerDetail: 'Mehr Oberfläche sorgt bei gleicher Zeit für höhere Extraktion und mehr Süße.',
+        steepUpHead: (add, next) => `Ziehzeit +${add} s (→ ${next})`,
+        apSteepUpDetail: 'Alternativ sanft umrühren (Agitation) für deutlich mehr Extraktion.',
+        fpSteepUpDetail: 'Immersion profitiert direkt von etwas längerer Kontaktzeit.',
+        brewTempUpHead: (t) => `Wasser heißer brühen (→ ${t} °C)`,
+        brewTempUpDetail: 'Höhere Brühtemperatur rundet spitze Säure ab.',
+        overStrong: 'Stark überextrahiert',
+        overMild: 'Leicht überextrahiert',
+        overSummaryRpm: 'Zu bitter / zu hoch extrahiert. Extraktion bremsen und Feinstaub reduzieren:',
+        overSummaryNoRpm: 'Zu bitter / zu hoch extrahiert. Extraktion gezielt bremsen:',
+        tooSlowDetail: (t, t0, t1) => `Kontaktzeit war mit ${t} recht lang (Ziel ${t0}–${t1}).`,
+        coarserDetail: 'Reduziert die Extraktion und macht den Geschmack klarer.',
+        rpmDownDetail: 'Weniger Umdrehungen = weniger Fines. Nimmt Bitterkeit & trockene Adstringenz gezielt raus.',
+        ratioShortHead: (yld, r) => yld ? `Früher stoppen → ca. ${yld} g (1:${r})` : `Bezug verkürzen (Richtung 1:${r})`,
+        ratioShortDetail: 'Die bittersten Anteile lösen sich ganz am Ende des Bezugs.',
+        steepDownHead: (cut, next) => `Ziehzeit −${cut} s (→ ${next})`,
+        apSteepDownDetail: 'Zudem sanft pressen und vor dem Zischen stoppen.',
+        fpSteepDownDetail: 'Kürzere Ziehzeit vermeidet herbe Nachgeschmäcker.',
+        tempDownHead: (t) => `Temperatur senken (→ ${t} °C)`,
+        tempRobustaDetail: (pct, roast) => `${pct}% Robusta und Röstung ${roast}/5 werden bei hoher Hitze schnell herb.`,
+        tempDarkDetail: (roast) => `Dunkle Röstungen (${roast}/5) reagieren sensibel auf zu heißes Wasser.`,
+        tempDownDetail: 'Etwas kühleres Wasser dämpft Bitterstoffe.',
+        astBadge: 'Trocken / adstringierend',
+        astSummary: 'Säure & Bitterkeit passen, aber das Mundgefühl ist trocken/pelzig – oft ein Zeichen für zu viele Fines:',
+        astRpmDetail: 'Langsameres Mahlen reduziert Feinstaub und sorgt für ein seidigeres Mundgefühl.',
+        astApDetail: 'Einen Hauch gröber mahlen und beim Pressen vor dem Zischen stoppen.',
+        astGrindDetail: 'Minimal gröber mahlen oder gleichmäßigere Extraktion (WDT / Aufguss) prüfen.',
+        strWeakBadge: 'Balance gut, zu dünn',
+        strStrongBadge: 'Balance gut, zu stark',
+        strSummary: 'Geschmackliche Balance stimmt – passe nur noch das Verhältnis von Kaffee zu Wasser an:',
+        nearBadge: 'Sehr nah am Sweet Spot',
+        nearSummary: 'Balance & Stärke passen! Mit kleinem Feinschliff holst du noch mehr Süße heraus:',
+        sweetLightHead: 'Ratio leicht verlängern (+10 %) oder Temp +1 °C',
+        sweetDarkHead: 'Ratio leicht verkürzen (−5 bis −10 %) für mehr Sirup & Süße',
+        sweetDetail: 'Kleine Schritte halten die gute Balance stabil und betonen die Süße.',
+        strUpEsp: 'Dosis +0,5 bis +1 g oder kürzere Ratio (weniger Bezug)',
+        strUpBrew: 'Mehr Kaffeemehl (+1 bis +2 g) oder etwas weniger Wasser',
+        strUpDetail: 'Macht die Tasse dichter und körperreicher, ohne die Balance stark zu kippen.',
+        strDownAp: 'Etwas mehr Wasser (oder 20–40 ml Bypass nach dem Pressen)',
+        strDownEsp: 'Dosis −0,5 g oder leicht längere Ratio',
+        strDownBrew: 'Etwas weniger Kaffeemehl (−1 bis −2 g) oder mehr Wasser',
+        strDownDetail: 'Öffnet den Geschmack und reduziert die Intensität bei gleicher Extraktion.',
+        ageFresh: (d) => `Röstalter ${d} Tage: Noch sehr frisch (viel CO₂) – kann unruhig laufen, ggf. noch etwas ausgasen lassen.`,
+        ageOld: (d) => `Röstalter ${d} Tage: Ältere Bohne – oft etwas feiner mahlen oder leicht kürzere Ratio für Körper.`,
+        ageGood: (d) => `Röstalter: ${d} Tage (optimales Zeitfenster).`,
+      },
+    },
+  };
+
+  function detectBoardLang() {
+    const raw =
+      (window.board && (board.lang || board.language || board.locale)) ||
+      (Array.isArray(navigator.languages) && navigator.languages[0]) ||
+      navigator.language ||
+      'en';
+    return String(raw).toLowerCase().startsWith('de') ? 'de' : 'en';
+  }
+
+  function activeLang() {
+    const pref = storedData?.settings?.lang;
+    if (pref === 'en' || pref === 'de') return pref;
+    return detectBoardLang();
+  }
+
+  function T() {
+    return I18N[activeLang()] || I18N.en;
+  }
+
+  const DEFAULT_GRINDER = () => ({
+    name: '',
+    grindMin: 0,
+    grindMax: 95,
+    grindStep: 1,
+    grindDir: 'lower-finer',
+    hasRpm: true,
+    rpmMin: 600,
+    rpmMax: 1800,
+    rpmStep: 100,
+  });
+
+  const METHODS = {
+    espresso: {
+      id: 'espresso',
+      yieldUnit: 'g',
+      hasChanneling: true,
+      defaults: { dose: 18, yield: 38, time: 28, temp: 93 },
+      anchors: {
+        1: { time: [27, 36], ratio: [2.3, 2.9], temp: [93, 95] },
+        3: { time: [25, 32], ratio: [1.9, 2.3], temp: [91, 93] },
+        5: { time: [22, 29], ratio: [1.5, 2.0], temp: [88, 91] },
+      },
+    },
+    aeropress: {
+      id: 'aeropress',
+      yieldUnit: 'ml',
+      hasChanneling: false,
+      defaults: { dose: 15, yield: 220, time: 120, temp: 92 },
+      anchors: {
+        1: { time: [105, 165], ratio: [13.5, 16.5], temp: [93, 96] },
+        3: { time: [90, 145],  ratio: [12, 16],     temp: [90, 93] },
+        5: { time: [75, 120],  ratio: [11, 14.5],   temp: [85, 89] },
+      },
+    },
+    filter: {
+      id: 'filter',
+      yieldUnit: 'ml',
+      hasChanneling: false,
+      defaults: { dose: 15, yield: 250, time: 165, temp: 94 },
+      anchors: {
+        1: { time: [155, 215], ratio: [15.5, 17.5], temp: [94, 97] },
+        3: { time: [140, 195], ratio: [15, 17],     temp: [91, 94] },
+        5: { time: [125, 175], ratio: [14.5, 16],   temp: [87, 91] },
+      },
+    },
+    frenchpress: {
+      id: 'frenchpress',
+      yieldUnit: 'ml',
+      hasChanneling: false,
+      defaults: { dose: 18, yield: 300, time: 240, temp: 93 },
+      anchors: {
+        1: { time: [225, 305], ratio: [15.5, 17.5], temp: [94, 96] },
+        3: { time: [210, 280], ratio: [15, 17],     temp: [91, 94] },
+        5: { time: [180, 245], ratio: [14, 16],     temp: [87, 91] },
+      },
+    },
+  };
+  const METHOD_ORDER = ['espresso', 'aeropress', 'filter', 'frenchpress'];
+
+  function methodLabel(mId) {
+    return T().methods[mId] || T().methods.espresso;
+  }
+
+  function methodYieldLabel(mId) {
+    return mId === 'espresso' ? T().yieldEspresso : T().yieldWater;
+  }
+
+  function normalizeGrinder(rawSettings) {
+    const def = DEFAULT_GRINDER();
+    const g = rawSettings?.grinder || {};
+    const num = (v, fallback) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fallback;
+    };
+    let grindMin = num(g.grindMin, def.grindMin);
+    let grindMax = num(g.grindMax, def.grindMax);
+    if (grindMax <= grindMin) { grindMin = def.grindMin; grindMax = def.grindMax; }
+    let grindStep = num(g.grindStep, def.grindStep);
+    if (grindStep <= 0) grindStep = def.grindStep;
+
+    const legacyDir = rawSettings?.grinderDir;
+    const grindDir = (g.grindDir || legacyDir) === 'higher-finer' ? 'higher-finer' : 'lower-finer';
+    const hasRpm = typeof g.hasRpm === 'boolean' ? g.hasRpm : def.hasRpm;
+
+    let rpmMin = Math.max(50, Math.round(num(g.rpmMin, def.rpmMin)));
+    let rpmMax = Math.max(rpmMin + 50, Math.round(num(g.rpmMax, def.rpmMax)));
+    let rpmStep = Math.max(10, Math.round(num(g.rpmStep, def.rpmStep)));
+
+    return {
+      name: typeof g.name === 'string' ? g.name.trim() : '',
+      grindMin,
+      grindMax,
+      grindStep,
+      grindDir,
+      hasRpm,
+      rpmMin,
+      rpmMax,
+      rpmStep,
+    };
+  }
+
+  function normalizeRoast(v) {
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      return Math.min(5, Math.max(1, Math.round(v)));
+    }
+    if (v === 'light') return 1;
+    if (v === 'medium') return 3;
+    if (v === 'dark') return 5;
+    const n = Number(v);
+    if (Number.isFinite(n) && n >= 1 && n <= 5) return Math.round(n);
+    return 3;
+  }
+
+  function normalizeComposition(c) {
+    if (!c || typeof c !== 'object') {
+      return { arabica: null, robusta: null, otherPct: null, otherName: '' };
+    }
+    const clampPct = (x) => {
+      if (x === '' || x == null) return null;
+      const n = Number(x);
+      return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : null;
+    };
+    return {
+      arabica: clampPct(c.arabica),
+      robusta: clampPct(c.robusta),
+      otherPct: clampPct(c.otherPct),
+      otherName: typeof c.otherName === 'string' ? c.otherName.trim() : '',
+    };
+  }
+
+  function formatComposition(comp) {
+    const c = normalizeComposition(comp);
+    const parts = [];
+    if (c.arabica != null && c.arabica > 0) parts.push(`${c.arabica}% Arabica`);
+    if (c.robusta != null && c.robusta > 0) parts.push(`${c.robusta}% Robusta`);
+    if (c.otherPct != null && c.otherPct > 0) {
+      parts.push(`${c.otherPct}% ${c.otherName || T().otherFallback}`);
+    } else if (c.otherName) {
+      parts.push(c.otherName);
+    }
+    return parts.join(' · ');
+  }
+
+  function quantize(val, step) {
+    const q = Math.max(0.05, step || 1);
+    const rounded = Math.round(val / q) * q;
+    return Math.round(rounded * 100) / 100;
+  }
+
+  function computeGrinderSteps(grinder) {
+    const span = Math.max(1, grinder.grindMax - grinder.grindMin);
+    const step = Math.max(0.05, grinder.grindStep || 1);
+    const calc = (pct) => Math.max(step, quantize(span * pct, step));
+
+    const rpmSpan = Math.max(50, grinder.rpmMax - grinder.rpmMin);
+    const rStep = Math.max(10, grinder.rpmStep || 50);
+    const calcRpm = (pct) => Math.max(rStep, quantize(rpmSpan * pct, rStep));
+
+    return {
+      span,
+      espressoFine: calc(0.01),
+      espressoMild: calc(0.018),
+      espressoStrong: calc(0.038),
+      brewMild: calc(0.045),
+      brewStrong: calc(0.08),
+      rpmMild: calcRpm(0.16),
+      rpmStrong: calcRpm(0.28),
+      rpmStartEspresso: Math.min(grinder.rpmMax, Math.max(grinder.rpmMin, quantize(grinder.rpmMin + rpmSpan * 0.4, rStep))),
+      rpmStartBrew: Math.min(grinder.rpmMax, Math.max(grinder.rpmMin, quantize(grinder.rpmMin + rpmSpan * 0.2, rStep))),
+      rpmHighThreshold: grinder.rpmMin + rpmSpan * 0.45,
+      rpmLowThreshold: grinder.rpmMin + rpmSpan * 0.35,
+    };
+  }
+
+  function getTargets(methodId, bean) {
+    const method = METHODS[methodId] || METHODS.espresso;
+    const roast = normalizeRoast(bean?.roast);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const lerpPair = (p1, p2, t) => [lerp(p1[0], p2[0], t), lerp(p1[1], p2[1], t)];
+
+    let base;
+    if (roast <= 3) {
+      const t = (roast - 1) / 2;
+      base = {
+        time: lerpPair(method.anchors[1].time, method.anchors[3].time, t),
+        ratio: lerpPair(method.anchors[1].ratio, method.anchors[3].ratio, t),
+        temp: lerpPair(method.anchors[1].temp, method.anchors[3].temp, t),
+      };
+    } else {
+      const t = (roast - 3) / 2;
+      base = {
+        time: lerpPair(method.anchors[3].time, method.anchors[5].time, t),
+        ratio: lerpPair(method.anchors[3].ratio, method.anchors[5].ratio, t),
+        temp: lerpPair(method.anchors[3].temp, method.anchors[5].temp, t),
+      };
+    }
+
+    const robusta = bean?.composition?.robusta || 0;
+    if (robusta >= 25) {
+      const shiftTemp = robusta >= 50 ? 2 : 1;
+      base.temp = [Math.round(base.temp[0] - shiftTemp), Math.round(base.temp[1] - shiftTemp)];
+      if (methodId === 'espresso') {
+        const shiftRatio = robusta >= 50 ? 0.2 : 0.1;
+        base.ratio = [Math.max(1.4, base.ratio[0] - shiftRatio), Math.max(1.8, base.ratio[1] - shiftRatio)];
+      }
+    } else {
+      base.temp = [Math.round(base.temp[0]), Math.round(base.temp[1])];
+    }
+    base.time = [Math.round(base.time[0]), Math.round(base.time[1])];
+    return base;
+  }
+
+  const EMPTY_DATA = () => ({
+    settings: { lang: 'auto', grinder: DEFAULT_GRINDER() },
+    activeBeanId: null,
+    activeMethod: 'espresso',
+    beans: [],
+    shots: [],
+  });
+
+  function normalizeData(raw) {
+    const base = EMPTY_DATA();
+    if (!raw || typeof raw !== 'object') return base;
+    const grinder = normalizeGrinder(raw.settings);
+    const prefLang = raw.settings?.lang;
+    const lang = (prefLang === 'en' || prefLang === 'de') ? prefLang : 'auto';
+    const beans = Array.isArray(raw.beans)
+      ? raw.beans
+          .filter((b) => b && b.id && b.name)
+          .map((b) => ({
+            ...b,
+            roast: normalizeRoast(b.roast),
+            composition: normalizeComposition(b.composition),
+          }))
+      : [];
+    const shots = Array.isArray(raw.shots) ? raw.shots.filter((s) => s && s.id && s.beanId) : [];
+    const activeMethod = METHODS[raw.activeMethod] ? raw.activeMethod : 'espresso';
+    let activeBeanId = typeof raw.activeBeanId === 'string' ? raw.activeBeanId : null;
+    if (activeBeanId && !beans.some((b) => b.id === activeBeanId)) activeBeanId = null;
+    if (!activeBeanId && beans.length) {
+      const firstActive = beans.find((b) => !b.archived) || beans[0];
+      activeBeanId = firstActive.id;
+    }
+    return { settings: { lang, grinder }, activeBeanId, activeMethod, beans, shots };
+  }
+
+  let storedData = EMPTY_DATA();
+  let viewTab = 'dialin';
+  let editingBeanId = null;
+  let modalRoast = 3;
+  let grinderDraftDir = 'lower-finer';
+  let grinderDraftHasRpm = true;
+  let grinderDraftLang = 'auto';
+  let grinderFormSynced = false;
+  let lastPrefillKey = '';
+  let lastRenderedLang = '';
+  let formSensory = { balance: 0, strength: 0, sweetness: 3, astringency: 0, rating: 3 };
+  let errorTimer = null;
+  let savedBadgeTimer = null;
+
+  function makeId(prefix) {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function showError(msg) {
+    const el = $('errorBanner');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => el.classList.remove('show'), 4500);
+  }
+
+  function isReadOnly() {
+    return Boolean(window.board && board.readOnly);
+  }
+
+  async function mutate(fn) {
+    if (isReadOnly()) return;
+    const prev = storedData;
+    const optimistic = normalizeData(fn(storedData));
+    storedData = optimistic;
+    render();
+    try {
+      if (typeof board.update === 'function') {
+        await board.update((current) => fn(normalizeData(current)));
+      } else {
+        await board.setData(optimistic);
+      }
+    } catch (err) {
+      storedData = prev;
+      render();
+      showError(T().errSave);
+    }
+  }
+
+  function formatNum(n, digits = 1) {
+    if (n == null || !Number.isFinite(n)) return '–';
+    const rounded = Math.round(n * Math.pow(10, digits)) / Math.pow(10, digits);
+    return String(rounded).replace('.', T().dec);
+  }
+
+  function formatTime(sec) {
+    if (sec == null || !Number.isFinite(sec)) return '–';
+    if (sec < 90) return `${Math.round(sec)}s`;
+    const m = Math.floor(sec / 60);
+    const s = Math.round(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')} min`;
+  }
+
+  function formatDateShort(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString(T().locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function daysSinceRoast(roastDate) {
+    if (!roastDate) return null;
+    const todayStr = new Date().toLocaleDateString('en-CA');
+    const a = new Date(`${roastDate}T00:00:00`);
+    const b = new Date(`${todayStr}T00:00:00`);
+    if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null;
+    return Math.round((b - a) / 86400000);
+  }
+
+  function getActiveBean() {
+    return storedData.beans.find((b) => b.id === storedData.activeBeanId) || null;
+  }
+
+  function getBeanMethodShots(beanId, method) {
+    return storedData.shots
+      .filter((s) => s.beanId === beanId && s.method === method)
+      .sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  }
+
+  function getFavoriteShot(bean, method) {
+    if (!bean || !bean.favorites || !bean.favorites[method]) return null;
+    return storedData.shots.find((s) => s.id === bean.favorites[method]) || null;
+  }
+
+  function grindAction(direction, currentGrind, grinder, methodId, intensity) {
+    const r = T().rec;
+    const steps = computeGrinderSteps(grinder);
+    const isEspresso = methodId === 'espresso';
+    const delta = isEspresso
+      ? (intensity === 'strong' ? steps.espressoStrong : intensity === 'fine' ? steps.espressoFine : steps.espressoMild)
+      : (intensity === 'strong' ? steps.brewStrong : steps.brewMild);
+
+    const lowerFiner = grinder.grindDir !== 'higher-finer';
+    const sign = direction === 'finer' ? (lowerFiner ? -1 : 1) : (lowerFiner ? 1 : -1);
+    const arrow = sign < 0 ? '↓' : '↑';
+    const word = direction === 'finer' ? r.finer : r.coarser;
+    const signedDelta = `${sign < 0 ? '−' : '+'}${formatNum(delta, 2)}`;
+
+    if (currentGrind != null) {
+      const rawTarget = currentGrind + sign * delta;
+      const clamped = Math.min(grinder.grindMax, Math.max(grinder.grindMin, quantize(rawTarget, grinder.grindStep)));
+      const atLimit = (sign < 0 && currentGrind <= grinder.grindMin) || (sign > 0 && currentGrind >= grinder.grindMax);
+      if (atLimit) {
+        return {
+          atLimit: true,
+          head: direction === 'finer'
+            ? r.atFinerLimit(formatNum(currentGrind, 1))
+            : r.atCoarserLimit(formatNum(currentGrind, 1)),
+          extraDetail: direction === 'finer' ? r.atFinerDetail : r.atCoarserDetail,
+        };
+      }
+      return {
+        atLimit: false,
+        head: r.grindWithCur(arrow, word, signedDelta, formatNum(currentGrind, 1), formatNum(clamped, 1)),
+        extraDetail: '',
+      };
+    }
+
+    const scaleWord = sign < 0 ? r.lowerNum : r.higherNum;
+    return {
+      atLimit: false,
+      head: r.grindNoCur(arrow, word, formatNum(delta, 2), scaleWord),
+      extraDetail: '',
+    };
+  }
+
+  function rpmSuggestion(direction, currentRpm, grinder, intensity) {
+    if (!grinder.hasRpm) return null;
+    const r = T().rec;
+    const steps = computeGrinderSteps(grinder);
+    const delta = intensity === 'strong' ? steps.rpmStrong : steps.rpmMild;
+
+    if (direction === 'down') {
+      if (currentRpm != null && currentRpm <= grinder.rpmMin) {
+        return { atLimit: true, head: r.rpmAtMin(grinder.rpmMin), detail: r.rpmAtMinDetail };
+      }
+      const base = currentRpm != null ? currentRpm : Math.round((grinder.rpmMin + grinder.rpmMax) / 2);
+      const next = Math.max(grinder.rpmMin, quantize(base - delta, grinder.rpmStep));
+      const actualDrop = Math.round(base - next);
+      return { atLimit: false, head: r.rpmDown(actualDrop, Math.round(next)), detail: '' };
+    }
+
+    if (currentRpm != null && currentRpm >= grinder.rpmMax) return null;
+    const base = currentRpm != null ? currentRpm : grinder.rpmMin;
+    const next = Math.min(grinder.rpmMax, quantize(base + delta, grinder.rpmStep));
+    const actualAdd = Math.round(next - base);
+    if (actualAdd <= 0) return null;
+    return { atLimit: false, head: r.rpmUp(actualAdd, Math.round(next)), detail: '' };
+  }
+
+  function buildRecommendation(shot, bean, settings) {
+    const t = T();
+    const r = t.rec;
+    const grinder = normalizeGrinder(settings);
+    const gSteps = computeGrinderSteps(grinder);
+    const methodId = shot ? shot.method : storedData.activeMethod;
+    const method = METHODS[methodId] || METHODS.espresso;
+    const roast = normalizeRoast(bean?.roast);
+    const robusta = bean?.composition?.robusta || 0;
+    const target = getTargets(methodId, bean);
+
+    if (!shot) {
+      const d = method.defaults;
+      const ratioMid = (target.ratio[0] + target.ratio[1]) / 2;
+      const startYield = method.id === 'espresso' ? Math.round(d.dose * ratioMid) : d.yield;
+      const startTemp = Math.round((target.temp[0] + target.temp[1]) / 2);
+      const actions = [
+        {
+          tag: r.tagBase,
+          primary: true,
+          head: r.startBaseHead(d.dose, startYield, method.yieldUnit, formatNum(ratioMid, 1)),
+          detail: r.startBaseDetail(formatTime(target.time[0]), formatTime(target.time[1]), target.temp[0], target.temp[1], startTemp),
+        },
+      ];
+      if (grinder.hasRpm) {
+        const startRpm = method.id === 'espresso' ? gSteps.rpmStartEspresso : gSteps.rpmStartBrew;
+        actions.push({
+          tag: r.tagRpm,
+          primary: false,
+          head: r.startRpmHead(Math.round(startRpm), grinder.rpmMin, grinder.rpmMax),
+          detail: method.id === 'espresso'
+            ? (robusta >= 25 ? r.startRpmRobusta(robusta) : r.startRpmEsp)
+            : r.startRpmBrew,
+        });
+      }
+      return {
+        tone: 'info',
+        badge: r.startBadge,
+        summary: r.startSummary(methodLabel(method.id), roast, t.roastLevels[roast].short),
+        actions,
+        canFavorite: false,
+      };
+    }
+
+    const ratio = (shot.dose > 0 && shot.yield > 0) ? (shot.yield / shot.dose) : null;
+    const actions = [];
+    let tone = 'info';
+    let badge = '';
+    let summary = '';
+
+    const isSweetSpot = (
+      shot.balance === 0 &&
+      shot.strength === 0 &&
+      shot.astringency === 0 &&
+      shot.sweetness >= 4 &&
+      shot.rating >= 4 &&
+      !shot.channeling
+    );
+
+    const channelingSuspected = (
+      Boolean(shot.channeling) ||
+      (shot.balance < 0 && shot.astringency >= 1) ||
+      (method.id === 'espresso' && shot.balance < 0 && shot.time != null && shot.time > target.time[1] + 4)
+    );
+
+    if (isSweetSpot) {
+      tone = 'ok';
+      badge = r.sweetBadge;
+      summary = r.sweetSummary;
+      if (grinder.hasRpm && shot.rpm != null && shot.rpm > gSteps.rpmHighThreshold && shot.sweetness === 4) {
+        const rpmAct = rpmSuggestion('down', shot.rpm, grinder, 'mild');
+        if (rpmAct && !rpmAct.atLimit) {
+          actions.push({ tag: r.tagOptional, primary: false, head: rpmAct.head, detail: r.sweetOptDetail });
+        }
+      }
+      return { tone, badge, summary, actions, canFavorite: true };
+    }
+
+    if (channelingSuspected) {
+      tone = 'danger';
+      badge = r.chanBadge;
+      summary = shot.channeling ? r.chanSummaryFlag : r.chanSummaryAuto;
+      if (method.id === 'espresso') {
+        actions.push({ tag: r.tagPuck, primary: true, head: r.puckHead, detail: r.puckDetail });
+      }
+      const ga = grindAction('coarser', shot.grind, grinder, method.id, 'fine');
+      actions.push({
+        tag: r.tagGrind,
+        primary: method.id !== 'espresso',
+        head: ga.head,
+        detail: ga.extraDetail || r.chanGrindDetail,
+      });
+      if (grinder.hasRpm && (shot.rpm == null || shot.rpm > grinder.rpmMin)) {
+        const rpmAct = rpmSuggestion('down', shot.rpm, grinder, 'mild');
+        if (rpmAct && !rpmAct.atLimit) {
+          actions.push({ tag: r.tagRpm, primary: false, head: rpmAct.head, detail: r.chanRpmDetail });
+        }
+      }
+    } else if (shot.balance < 0) {
+      const strong = shot.balance === -2;
+      tone = 'warn';
+      badge = strong ? r.underStrong : r.underMild;
+      summary = r.underSummary;
+
+      if (method.id === 'espresso') {
+        const tooFast = shot.time != null && shot.time < target.time[0];
+        const shortRatio = ratio != null && ratio < target.ratio[0];
+        if (tooFast || (!shortRatio && strong)) {
+          const ga = grindAction('finer', shot.grind, grinder, method.id, strong || (shot.time != null && target.time[0] - shot.time >= 6) ? 'strong' : 'mild');
+          actions.push({
+            tag: r.tagGrind,
+            primary: true,
+            head: ga.head,
+            detail: ga.extraDetail || (tooFast ? r.espFastDetail(formatTime(shot.time), target.time[0], target.time[1]) : r.espFinerDetail),
+          });
+        }
+        if (shortRatio || (!tooFast && actions.length === 0)) {
+          const aimRatio = Math.min(target.ratio[1], (ratio || 2.0) + (strong ? 0.4 : 0.25));
+          const aimYield = shot.dose ? Math.round(shot.dose * aimRatio) : null;
+          actions.push({
+            tag: r.tagRatio,
+            primary: actions.length === 0,
+            head: r.ratioLongHead(aimYield, formatNum(aimRatio, 1)),
+            detail: roast <= 2 ? r.ratioLightDetail(roast) : r.ratioLongDetail,
+          });
+        }
+        if (shot.temp != null && shot.temp < target.temp[0]) {
+          actions.push({ tag: r.tagTemp, primary: false, head: r.tempUpHead(Math.min(96, shot.temp + 2)), detail: r.tempUpDetail });
+        } else if (grinder.hasRpm && shot.rpm != null && shot.rpm <= gSteps.rpmLowThreshold && shot.astringency === 0) {
+          const rpmAct = rpmSuggestion('up', shot.rpm, grinder, 'mild');
+          if (rpmAct) actions.push({ tag: r.tagRpm, primary: false, head: rpmAct.head, detail: r.rpmUpDetail });
+        }
+      } else {
+        const ga = grindAction('finer', shot.grind, grinder, method.id, strong ? 'strong' : 'mild');
+        actions.push({ tag: r.tagGrind, primary: true, head: ga.head, detail: ga.extraDetail || r.brewFinerDetail });
+        if (method.id === 'aeropress' || method.id === 'frenchpress') {
+          const addSec = strong ? 30 : 20;
+          const nextTime = shot.time != null ? shot.time + addSec : target.time[1];
+          actions.push({
+            tag: r.tagTime,
+            primary: false,
+            head: r.steepUpHead(addSec, formatTime(nextTime)),
+            detail: method.id === 'aeropress' ? r.apSteepUpDetail : r.fpSteepUpDetail,
+          });
+        }
+        if (shot.temp != null && shot.temp < target.temp[0]) {
+          actions.push({ tag: r.tagTemp, primary: false, head: r.brewTempUpHead(Math.min(98, shot.temp + 2)), detail: r.brewTempUpDetail });
+        }
+      }
+    } else if (shot.balance > 0) {
+      const strong = shot.balance === 2;
+      tone = 'danger';
+      badge = strong ? r.overStrong : r.overMild;
+      summary = grinder.hasRpm ? r.overSummaryRpm : r.overSummaryNoRpm;
+
+      const tooSlow = shot.time != null && shot.time > target.time[1];
+      const longRatio = ratio != null && ratio > target.ratio[1];
+
+      if (tooSlow || strong || !longRatio) {
+        const ga = grindAction('coarser', shot.grind, grinder, method.id, strong || (shot.time != null && shot.time - target.time[1] >= 7) ? 'strong' : 'mild');
+        actions.push({
+          tag: r.tagGrind,
+          primary: true,
+          head: ga.head,
+          detail: ga.extraDetail || (tooSlow ? r.tooSlowDetail(formatTime(shot.time), formatTime(target.time[0]), formatTime(target.time[1])) : r.coarserDetail),
+        });
+      }
+      if (grinder.hasRpm && (shot.astringency >= 1 || (shot.rpm != null && shot.rpm > gSteps.rpmHighThreshold))) {
+        const rpmAct = rpmSuggestion('down', shot.rpm, grinder, strong || shot.astringency === 2 ? 'strong' : 'mild');
+        if (rpmAct && !rpmAct.atLimit) {
+          actions.push({
+            tag: r.tagRpm,
+            primary: shot.astringency >= 1 && actions.length === 0,
+            head: rpmAct.head,
+            detail: r.rpmDownDetail,
+          });
+        }
+      }
+      if (method.id === 'espresso' && longRatio) {
+        const aimRatio = Math.max(target.ratio[0], ratio - (strong ? 0.35 : 0.2));
+        const aimYield = shot.dose ? Math.round(shot.dose * aimRatio) : null;
+        actions.push({ tag: r.tagRatio, primary: false, head: r.ratioShortHead(aimYield, formatNum(aimRatio, 1)), detail: r.ratioShortDetail });
+      } else if (method.id === 'aeropress' || method.id === 'frenchpress') {
+        const cutSec = strong ? 30 : 20;
+        const nextTime = shot.time != null ? Math.max(45, shot.time - cutSec) : target.time[0];
+        actions.push({
+          tag: r.tagTime,
+          primary: false,
+          head: r.steepDownHead(cutSec, formatTime(nextTime)),
+          detail: method.id === 'aeropress' ? r.apSteepDownDetail : r.fpSteepDownDetail,
+        });
+      }
+      if ((shot.temp != null && shot.temp > target.temp[1]) || roast >= 4 || robusta >= 25) {
+        const nextTemp = shot.temp != null ? Math.max(82, shot.temp - 2) : target.temp[0];
+        actions.push({
+          tag: r.tagTemp,
+          primary: false,
+          head: r.tempDownHead(nextTemp),
+          detail: robusta >= 25 ? r.tempRobustaDetail(robusta, roast) : (roast >= 4 ? r.tempDarkDetail(roast) : r.tempDownDetail),
+        });
+      }
+    } else {
+      if (shot.astringency >= 1) {
+        tone = 'warn';
+        badge = r.astBadge;
+        summary = r.astSummary;
+        if (grinder.hasRpm) {
+          const rpmAct = rpmSuggestion('down', shot.rpm, grinder, shot.astringency === 2 ? 'strong' : 'mild');
+          if (rpmAct) {
+            actions.push({ tag: r.tagRpm, primary: !rpmAct.atLimit, head: rpmAct.head, detail: rpmAct.detail || r.astRpmDetail });
+          }
+        }
+        const ga = grindAction('coarser', shot.grind, grinder, method.id, 'fine');
+        actions.push({
+          tag: r.tagGrind,
+          primary: !grinder.hasRpm || actions.length === 0,
+          head: ga.head,
+          detail: ga.extraDetail || (method.id === 'aeropress' ? r.astApDetail : r.astGrindDetail),
+        });
+      } else if (shot.strength !== 0) {
+        tone = 'info';
+        badge = shot.strength < 0 ? r.strWeakBadge : r.strStrongBadge;
+        summary = r.strSummary;
+      } else {
+        tone = 'ok';
+        badge = r.nearBadge;
+        summary = r.nearSummary;
+        if (shot.sweetness <= 3) {
+          actions.push({
+            tag: r.tagSweet,
+            primary: true,
+            head: roast <= 2 ? r.sweetLightHead : r.sweetDarkHead,
+            detail: r.sweetDetail,
+          });
+        }
+      }
+    }
+
+    if (!channelingSuspected && shot.strength !== 0 && actions.length < 4) {
+      if (shot.strength < 0) {
+        actions.push({
+          tag: r.tagStrUp,
+          primary: shot.balance === 0 && shot.astringency === 0,
+          head: method.id === 'espresso' ? r.strUpEsp : r.strUpBrew,
+          detail: r.strUpDetail,
+        });
+      } else {
+        actions.push({
+          tag: r.tagStrDown,
+          primary: shot.balance === 0 && shot.astringency === 0,
+          head: method.id === 'aeropress' ? r.strDownAp : (method.id === 'espresso' ? r.strDownEsp : r.strDownBrew),
+          detail: r.strDownDetail,
+        });
+      }
+    }
+
+    return {
+      tone,
+      badge,
+      summary,
+      actions: actions.slice(0, 4),
+      canFavorite: shot.rating >= 4 && shot.balance === 0,
+    };
+  }
+
+  // ---- Static UI i18n ----
+  function applyStaticStrings() {
+    const lang = activeLang();
+    if (lang === lastRenderedLang) return;
+    lastRenderedLang = lang;
+    document.documentElement.lang = lang;
+    const t = T();
+
+    $('beanSelect').setAttribute('aria-label', t.selectBeanAria);
+    $('addBeanBtn').textContent = t.addBean;
+    $('tabDialin').textContent = t.tabs.dialin;
+    $('tabHistory').textContent = t.tabs.history;
+    $('tabBeans').textContent = t.tabs.beans;
+    $('tabGrinder').textContent = t.tabs.grinder;
+
+    $('emptyBeansTitle').textContent = t.emptyBeansTitle;
+    $('emptyBeansText').textContent = t.emptyBeansText;
+    $('firstBeanBtn').textContent = t.firstBeanBtn;
+
+    $('logShotTitle').textContent = t.logShotTitle;
+    $('fRpmLabel').textContent = t.rpm;
+    $('fDoseLabel').textContent = t.dose;
+    $('fTimeLabel').textContent = t.time;
+    $('fTempLabel').textContent = t.temp;
+    $('fChannelingLabel').textContent = t.channeling;
+    $('balanceHeading').textContent = t.balanceHeading;
+    $('strengthHeading').textContent = t.strengthHeading;
+    $('sweetnessHeading').textContent = t.sweetnessHeading;
+    $('astringencyHeading').textContent = t.astringencyHeading;
+    $('ratingHeading').textContent = t.ratingHeading;
+    $('fNote').placeholder = t.notePlaceholder;
+    $('saveShotBtn').textContent = t.save;
+
+    $('compassTitle').textContent = t.compassTitle;
+    $('compassSvg').setAttribute('aria-label', t.compassTitle);
+
+    $('grinderPanelTitle').textContent = t.grinderPanelTitle;
+    $('grinderSavedBadge').textContent = t.savedBadge;
+    $('gNameLabel').textContent = t.gNameLabel;
+    $('gName').placeholder = t.gNamePh;
+    $('gMinLabel').textContent = t.gMinLabel;
+    $('gMaxLabel').textContent = t.gMaxLabel;
+    $('gStepLabel').textContent = t.gStepLabel;
+    $('gDirTitle').textContent = t.gDirTitle;
+    $('gDirSub').textContent = t.gDirSub;
+    $('gDirLower').textContent = t.gDirLower;
+    $('gDirHigher').textContent = t.gDirHigher;
+    $('gRpmTitle').textContent = t.gRpmTitle;
+    $('gRpmSub').textContent = t.gRpmSub;
+    $('gRpmYes').textContent = t.yes;
+    $('gRpmNo').textContent = t.no;
+    $('gRpmMinLabel').textContent = t.gRpmMinLabel;
+    $('gRpmMaxLabel').textContent = t.gRpmMaxLabel;
+    $('gRpmStepLabel').textContent = t.gRpmStepLabel;
+    $('gLangTitle').textContent = t.gLangTitle;
+    $('gLangSub').textContent = t.gLangSub;
+    $('saveGrinderBtn').textContent = t.saveGrinderBtn;
+    $('gSensTitle').textContent = t.gSensTitle;
+
+    $('bNameLabel').textContent = t.bNameLabel;
+    $('bName').placeholder = t.bNamePh;
+    $('bRoasterLabel').textContent = t.bRoasterLabel;
+    $('bRoaster').placeholder = t.bRoasterPh;
+    $('bRoastHeading').textContent = t.bRoastHeading;
+    $('bCompHeading').textContent = t.bCompHeading;
+    $('bOtherPctLabel').textContent = t.bOtherPctLabel;
+    $('bOtherNameLabel').textContent = t.bOtherNameLabel;
+    $('bOtherName').placeholder = t.bOtherNamePh;
+    $('bRoastDateLabel').textContent = t.bRoastDateLabel;
+    $('bNotesLabel').textContent = t.bNotesLabel;
+    $('bNotes').placeholder = t.bNotesPh;
+    $('beanCancelBtn').textContent = t.cancel;
+    $('beanSaveBtn').textContent = t.save;
+
+    initScale('scaleBalance', t.balanceOpts, 'balance', 'balanceLabel');
+    initScale('scaleStrength', t.strengthOpts, 'strength', 'strengthLabel');
+    initScale('scaleSweetness', t.sweetnessOpts, 'sweetness', 'sweetnessLabel');
+    initScale('scaleAstringency', t.astringencyOpts, 'astringency', 'astringencyLabel');
+    initScale('scaleRating', t.ratingOpts, 'rating', 'ratingLabel');
+    initRoastScale();
+    syncScalesUI();
+    syncModalRoastUI();
+    updateRatioDisplay();
+  }
+
+  // ---- Scales ----
+  function initScale(containerId, options, key, labelId) {
+    const wrap = $(containerId);
+    wrap.textContent = '';
+    for (const opt of options) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'scale-btn';
+      btn.textContent = opt.short;
+      btn.title = opt.label;
+      btn.dataset.val = String(opt.v);
+      btn.addEventListener('click', () => {
+        if (isReadOnly()) return;
+        formSensory[key] = opt.v;
+        syncScalesUI();
+      });
+      wrap.appendChild(btn);
+    }
+    wrap.dataset.labelId = labelId;
+  }
+
+  function syncScalesUI() {
+    const t = T();
+    const sets = [
+      ['scaleBalance', t.balanceOpts, 'balance', 'balanceLabel'],
+      ['scaleStrength', t.strengthOpts, 'strength', 'strengthLabel'],
+      ['scaleSweetness', t.sweetnessOpts, 'sweetness', 'sweetnessLabel'],
+      ['scaleAstringency', t.astringencyOpts, 'astringency', 'astringencyLabel'],
+      ['scaleRating', t.ratingOpts, 'rating', 'ratingLabel'],
+    ];
+    for (const [id, opts, key, labelId] of sets) {
+      const val = formSensory[key];
+      const match = opts.find((o) => o.v === val) || opts[0];
+      $(labelId).textContent = match.label;
+      for (const btn of $(id).querySelectorAll('.scale-btn')) {
+        const active = Number(btn.dataset.val) === val;
+        btn.className = 'scale-btn' + (active ? (' active' + (match.tone ? ' ' + match.tone : '')) : '');
+        btn.disabled = isReadOnly();
+      }
+    }
+  }
+
+  function initRoastScale() {
+    const t = T();
+    const wrap = $('bRoastScale');
+    wrap.textContent = '';
+    for (let lvl = 1; lvl <= 5; lvl++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'scale-btn';
+      btn.textContent = String(lvl);
+      btn.title = t.roastLevels[lvl].label;
+      btn.dataset.lvl = String(lvl);
+      btn.addEventListener('click', () => {
+        modalRoast = lvl;
+        syncModalRoastUI();
+      });
+      wrap.appendChild(btn);
+    }
+  }
+
+  function syncModalRoastUI() {
+    const t = T();
+    $('bRoastLabel').textContent = t.roastLevels[modalRoast]?.label || t.roastLevels[3].label;
+    for (const btn of $('bRoastScale').querySelectorAll('.scale-btn')) {
+      btn.classList.toggle('active', Number(btn.dataset.lvl) === modalRoast);
+    }
+  }
+
+  function readModalComposition() {
+    const num = (id) => {
+      const v = $(id).value.trim();
+      if (v === '') return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : null;
+    };
+    return {
+      arabica: num('bArabica'),
+      robusta: num('bRobusta'),
+      otherPct: num('bOtherPct'),
+      otherName: $('bOtherName').value.trim(),
+    };
+  }
+
+  function syncModalCompUI() {
+    const t = T();
+    const comp = readModalComposition();
+    const text = formatComposition(comp);
+    const total = (comp.arabica || 0) + (comp.robusta || 0) + (comp.otherPct || 0);
+    const warn = total > 100 ? t.sumWarn(total) : '';
+    $('bCompSummary').textContent = (text || t.notSet) + warn;
+
+    for (const btn of $('compPresets').querySelectorAll('.preset-btn')) {
+      const a = Number(btn.dataset.a);
+      const r = Number(btn.dataset.r);
+      const match = comp.arabica === a && (comp.robusta || 0) === r && !(comp.otherPct > 0);
+      btn.classList.toggle('active', match);
+    }
+  }
+
+  function updateRatioDisplay() {
+    const dose = parseFloat($('fDose').value);
+    const yld = parseFloat($('fYield').value);
+    const badge = $('ratioBadge');
+    if (dose > 0 && yld > 0) {
+      badge.textContent = `${T().ratioPrefix} 1:${formatNum(yld / dose, 1)}`;
+    } else {
+      badge.textContent = `${T().ratioPrefix} –`;
+    }
+  }
+
+  function applyGrinderConstraintsToShotForm() {
+    const g = storedData.settings.grinder;
+    $('fGrind').min = String(g.grindMin);
+    $('fGrind').max = String(g.grindMax);
+    $('fGrind').step = String(g.grindStep);
+    $('fGrind').placeholder = `${formatNum(g.grindMin, 1)}–${formatNum(g.grindMax, 1)}`;
+    $('fGrindLabel').textContent = `${T().grind} (${formatNum(g.grindMin, 0)}–${formatNum(g.grindMax, 0)})`;
+
+    $('fRpmField').style.display = g.hasRpm ? '' : 'none';
+    if (g.hasRpm) {
+      $('fRpm').min = String(g.rpmMin);
+      $('fRpm').max = String(g.rpmMax);
+      $('fRpm').step = String(g.rpmStep);
+      $('fRpm').placeholder = `${g.rpmMin}–${g.rpmMax}`;
+    }
+  }
+
+  function prefillShotForm(bean, methodId, fromShot) {
+    const method = METHODS[methodId] || METHODS.espresso;
+    const g = storedData.settings.grinder;
+    const gSteps = computeGrinderSteps(g);
+    applyGrinderConstraintsToShotForm();
+
+    $('fYieldLabel').textContent = methodYieldLabel(methodId);
+    $('channelingRow').style.display = method.hasChanneling ? 'flex' : 'none';
+    $('fChanneling').checked = false;
+    $('fNote').value = '';
+
+    if (fromShot) {
+      $('fGrind').value = fromShot.grind ?? '';
+      $('fRpm').value = g.hasRpm ? (fromShot.rpm ?? '') : '';
+      $('fDose').value = fromShot.dose ?? '';
+      $('fYield').value = fromShot.yield ?? '';
+      $('fTime').value = fromShot.time ?? '';
+      $('fTemp').value = fromShot.temp ?? '';
+    } else {
+      const d = method.defaults;
+      const target = getTargets(methodId, bean);
+      const ratioMid = (target.ratio[0] + target.ratio[1]) / 2;
+      $('fGrind').value = '';
+      $('fRpm').value = g.hasRpm ? Math.round(methodId === 'espresso' ? gSteps.rpmStartEspresso : gSteps.rpmStartBrew) : '';
+      $('fDose').value = d.dose;
+      $('fYield').value = methodId === 'espresso' ? Math.round(d.dose * ratioMid) : d.yield;
+      $('fTime').value = d.time;
+      $('fTemp').value = Math.round((target.temp[0] + target.temp[1]) / 2);
+    }
+    formSensory = { balance: 0, strength: 0, sweetness: 3, astringency: 0, rating: 3 };
+    syncScalesUI();
+    updateRatioDisplay();
+  }
+
+  // ---- Grinder Form Helpers ----
+  function readGrinderDraft() {
+    const num = (id, fallback) => {
+      const v = $(id).value.trim();
+      if (v === '') return fallback;
+      const n = Number(v.replace(',', '.'));
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const cur = storedData.settings.grinder;
+    return normalizeGrinder({
+      grinder: {
+        name: $('gName').value.trim(),
+        grindMin: num('gMin', cur.grindMin),
+        grindMax: num('gMax', cur.grindMax),
+        grindStep: num('gStep', cur.grindStep),
+        grindDir: grinderDraftDir,
+        hasRpm: grinderDraftHasRpm,
+        rpmMin: num('gRpmMin', cur.rpmMin),
+        rpmMax: num('gRpmMax', cur.rpmMax),
+        rpmStep: num('gRpmStep', cur.rpmStep),
+      },
+    });
+  }
+
+  function renderSensitivityPreview(g) {
+    const t = T();
+    const s = computeGrinderSteps(g);
+    $('gRangeBadge').textContent = t.rangeBadge(formatNum(g.grindMin, 1), formatNum(g.grindMax, 1), g.grindDir);
+
+    const grid = $('sensitivityPreview');
+    grid.textContent = '';
+
+    const items = [
+      { label: t.sensEspresso, value: t.sensStepVal(formatNum(s.espressoMild, 2), formatNum(s.espressoStrong, 2)) },
+      { label: t.sensBrew, value: t.sensStepVal(formatNum(s.brewMild, 2), formatNum(s.brewStrong, 2)) },
+      {
+        label: t.sensRpm,
+        value: g.hasRpm
+          ? `±${Math.round(s.rpmMild)} / ±${Math.round(s.rpmStrong)} RPM (${g.rpmMin}–${g.rpmMax})`
+          : t.sensRpmOff,
+      },
+    ];
+    for (const it of items) {
+      const box = document.createElement('div');
+      box.className = 'sens-box';
+      const sp = document.createElement('span');
+      sp.textContent = it.label;
+      const st = document.createElement('strong');
+      st.textContent = it.value;
+      box.append(sp, st);
+      grid.appendChild(box);
+    }
+  }
+
+  function syncGrinderDraftUI() {
+    for (const btn of $('grinderDirSwitch').querySelectorAll('button')) {
+      btn.classList.toggle('active', btn.dataset.dir === grinderDraftDir);
+      btn.disabled = isReadOnly();
+    }
+    for (const btn of $('grinderRpmSwitch').querySelectorAll('button')) {
+      btn.classList.toggle('active', (btn.dataset.rpm === 'yes') === grinderDraftHasRpm);
+      btn.disabled = isReadOnly();
+    }
+    for (const btn of $('langSwitch').querySelectorAll('button')) {
+      btn.classList.toggle('active', btn.dataset.lang === grinderDraftLang);
+      btn.disabled = isReadOnly();
+    }
+    $('gRpmFields').style.display = grinderDraftHasRpm ? 'grid' : 'none';
+    renderSensitivityPreview(readGrinderDraft());
+  }
+
+  function renderGrinderView() {
+    const g = storedData.settings.grinder;
+    if (!grinderFormSynced) {
+      grinderFormSynced = true;
+      $('gName').value = g.name || '';
+      $('gMin').value = g.grindMin;
+      $('gMax').value = g.grindMax;
+      $('gStep').value = g.grindStep;
+      grinderDraftDir = g.grindDir;
+      grinderDraftHasRpm = g.hasRpm;
+      grinderDraftLang = storedData.settings.lang || 'auto';
+      $('gRpmMin').value = g.rpmMin;
+      $('gRpmMax').value = g.rpmMax;
+      $('gRpmStep').value = g.rpmStep;
+    }
+    const ro = isReadOnly();
+    for (const el of $('grinderForm').querySelectorAll('input, button')) {
+      el.disabled = ro;
+    }
+    $('saveGrinderBtn').style.display = ro ? 'none' : '';
+    syncGrinderDraftUI();
+  }
+
+  // ---- Renderers ----
+  function renderTopBar() {
+    const t = T();
+    const select = $('beanSelect');
+    select.textContent = '';
+    const activeBeans = storedData.beans.filter((b) => !b.archived);
+    const archivedBeans = storedData.beans.filter((b) => b.archived);
+
+    if (!storedData.beans.length) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = t.noBeansOpt;
+      select.appendChild(opt);
+      select.disabled = true;
+    } else {
+      select.disabled = false;
+      for (const b of activeBeans) {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        const age = daysSinceRoast(b.roastDate);
+        const ageStr = age != null && age >= 0 ? ` (${t.daysShort(age)})` : '';
+        opt.textContent = (b.roaster ? `${b.name} · ${b.roaster}` : b.name) + ageStr;
+        select.appendChild(opt);
+      }
+      if (archivedBeans.length) {
+        const grp = document.createElement('optgroup');
+        grp.label = t.archivedGrp;
+        for (const b of archivedBeans) {
+          const opt = document.createElement('option');
+          opt.value = b.id;
+          opt.textContent = b.roaster ? `${b.name} · ${b.roaster}` : b.name;
+          grp.appendChild(opt);
+        }
+        select.appendChild(grp);
+      }
+      select.value = storedData.activeBeanId || '';
+    }
+
+    $('addBeanBtn').style.display = isReadOnly() ? 'none' : '';
+    $('firstBeanBtn').style.display = isReadOnly() ? 'none' : '';
+
+    for (const tabBtn of document.querySelectorAll('.tabs [data-tab]')) {
+      tabBtn.classList.toggle('active', tabBtn.dataset.tab === viewTab);
+    }
+  }
+
+  function renderMethodBar(bean) {
+    const t = T();
+    const bar = $('methodBar');
+    if (!bean || viewTab === 'beans' || viewTab === 'grinder') {
+      bar.style.display = 'none';
+      return;
+    }
+    bar.style.display = 'flex';
+    const pills = $('methodPills');
+    pills.textContent = '';
+    for (const mId of METHOD_ORDER) {
+      const count = storedData.shots.filter((s) => s.beanId === bean.id && s.method === mId).length;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pill' + (storedData.activeMethod === mId ? ' active' : '');
+      btn.textContent = count > 0 ? `${methodLabel(mId)} (${count})` : methodLabel(mId);
+      btn.addEventListener('click', () => {
+        if (storedData.activeMethod === mId) return;
+        lastPrefillKey = '';
+        if (isReadOnly()) {
+          storedData = { ...storedData, activeMethod: mId };
+          render();
+        } else {
+          mutate((d) => ({ ...d, activeMethod: mId }));
+        }
+      });
+      pills.appendChild(btn);
+    }
+
+    const fav = getFavoriteShot(bean, storedData.activeMethod);
+    const favPill = $('favPill');
+    const g = storedData.settings.grinder;
+    if (fav) {
+      const m = METHODS[storedData.activeMethod];
+      const parts = [];
+      if (fav.grind != null) parts.push(`${t.grindShort} ${formatNum(fav.grind, 1)}`);
+      if (g.hasRpm && fav.rpm != null) parts.push(`${fav.rpm} RPM`);
+      if (fav.dose != null && fav.yield != null) parts.push(`${formatNum(fav.dose, 1)}g→${formatNum(fav.yield, 0)}${m.yieldUnit}`);
+      if (fav.time != null) parts.push(formatTime(fav.time));
+      favPill.textContent = `★ ${t.targetShort}: ${parts.join(' · ')}`;
+      favPill.style.display = 'inline-flex';
+    } else {
+      favPill.style.display = 'none';
+    }
+  }
+
+  function renderDialIn(bean) {
+    const t = T();
+    const methodId = storedData.activeMethod;
+    const method = METHODS[methodId] || METHODS.espresso;
+    const g = storedData.settings.grinder;
+    const shots = getBeanMethodShots(bean.id, methodId);
+    const latest = shots[0] || null;
+    const fav = getFavoriteShot(bean, methodId);
+    const rec = buildRecommendation(latest, bean, storedData.settings);
+
+    const panel = $('recPanel');
+    panel.textContent = '';
+
+    const title = document.createElement('div');
+    title.className = 'panel-title';
+    const tLeft = document.createElement('span');
+    tLeft.textContent = t.recTitle;
+    const tRight = document.createElement('span');
+    const roast = normalizeRoast(bean.roast);
+    tRight.textContent = t.roastCompact(roast);
+    title.append(tLeft, tRight);
+    panel.appendChild(title);
+
+    const compStr = formatComposition(bean.composition);
+    const grinderChip = g.name
+      ? `${g.name} (${formatNum(g.grindMin, 0)}–${formatNum(g.grindMax, 0)})`
+      : `${t.grinderFallback} ${formatNum(g.grindMin, 0)}–${formatNum(g.grindMax, 0)}`;
+    const metaStrip = document.createElement('div');
+    metaStrip.className = 'bean-meta-strip';
+    if (compStr) {
+      const c1 = document.createElement('span');
+      c1.className = 'metric-chip';
+      c1.textContent = compStr;
+      metaStrip.appendChild(c1);
+    }
+    const c2 = document.createElement('span');
+    c2.className = 'metric-chip';
+    c2.textContent = grinderChip + (g.hasRpm ? ` · ${g.rpmMin}–${g.rpmMax} RPM` : '');
+    metaStrip.appendChild(c2);
+    panel.appendChild(metaStrip);
+
+    const statusRow = document.createElement('div');
+    statusRow.className = 'rec-status';
+    const badge = document.createElement('span');
+    badge.className = `status-badge ${rec.tone}`;
+    badge.textContent = rec.badge;
+    statusRow.appendChild(badge);
+
+    if (latest && !isReadOnly() && (!fav || fav.id !== latest.id) && rec.canFavorite) {
+      const favBtn = document.createElement('button');
+      favBtn.type = 'button';
+      favBtn.className = 'btn btn-sm';
+      favBtn.textContent = t.targetSaveBtn;
+      favBtn.addEventListener('click', () => setFavoriteShot(bean.id, methodId, latest.id));
+      statusRow.appendChild(favBtn);
+    }
+    panel.appendChild(statusRow);
+
+    if (latest) {
+      const strip = document.createElement('div');
+      strip.className = 'last-shot-strip';
+      const ratio = (latest.dose > 0 && latest.yield > 0) ? `1:${formatNum(latest.yield / latest.dose, 1)}` : null;
+      const chips = [
+        [t.grindShort, latest.grind != null ? formatNum(latest.grind, 1) : null],
+        ['RPM', g.hasRpm && latest.rpm != null ? String(latest.rpm) : null],
+        [t.doseShort, latest.dose != null ? `${formatNum(latest.dose, 1)}g` : null],
+        [method.id === 'espresso' ? t.yieldShortEspresso : t.yieldShortWater, latest.yield != null ? `${formatNum(latest.yield, 0)}${method.yieldUnit}` : null],
+        [t.ratioPrefix, ratio],
+        [t.timeShort, latest.time != null ? formatTime(latest.time) : null],
+        [t.tempShort, latest.temp != null ? `${latest.temp}°C` : null],
+      ];
+      for (const [lbl, val] of chips) {
+        if (!val) continue;
+        const c = document.createElement('span');
+        c.className = 'metric-chip';
+        const s = document.createElement('span');
+        s.textContent = lbl;
+        c.append(s, document.createTextNode(' ' + val));
+        strip.appendChild(c);
+      }
+      panel.appendChild(strip);
+    }
+
+    const sum = document.createElement('p');
+    sum.className = 'rec-summary';
+    sum.textContent = rec.summary;
+    panel.appendChild(sum);
+
+    if (rec.actions.length) {
+      const list = document.createElement('div');
+      list.className = 'action-list';
+      for (const act of rec.actions) {
+        const item = document.createElement('div');
+        item.className = 'action-item' + (act.primary ? ' primary' : '');
+        const top = document.createElement('div');
+        top.className = 'action-top';
+        const tag = document.createElement('span');
+        tag.className = 'action-tag';
+        tag.textContent = act.tag;
+        const head = document.createElement('div');
+        head.className = 'action-head';
+        head.textContent = act.head;
+        top.append(tag, head);
+        const detail = document.createElement('div');
+        detail.className = 'action-detail';
+        detail.textContent = act.detail;
+        item.append(top, detail);
+        list.appendChild(item);
+      }
+      panel.appendChild(list);
+    }
+
+    const age = daysSinceRoast(bean.roastDate);
+    if (age != null && age >= 0) {
+      const hint = document.createElement('div');
+      hint.className = 'age-hint';
+      if (age < 6 && methodId === 'espresso') {
+        hint.textContent = t.rec.ageFresh(age);
+      } else if (age > 45) {
+        hint.textContent = t.rec.ageOld(age);
+      } else {
+        hint.textContent = t.rec.ageGood(age);
+      }
+      panel.appendChild(hint);
+    }
+
+    applyGrinderConstraintsToShotForm();
+    const prefillKey = `${bean.id}|${methodId}|${latest ? latest.id : 'none'}|${roast}|${g.hasRpm}|${g.rpmMin}-${g.rpmMax}`;
+    if (prefillKey !== lastPrefillKey) {
+      lastPrefillKey = prefillKey;
+      prefillShotForm(bean, methodId, latest || fav);
+    } else {
+      $('fYieldLabel').textContent = methodYieldLabel(methodId);
+      $('channelingRow').style.display = method.hasChanneling ? 'flex' : 'none';
+    }
+
+    const ro = isReadOnly();
+    for (const el of $('shotForm').querySelectorAll('input, button')) {
+      el.disabled = ro;
+    }
+    $('saveShotBtn').style.display = ro ? 'none' : '';
+  }
+
+  function renderCompass(shots, favId) {
+    const t = T();
+    const svg = $('compassSvg');
+    svg.textContent = '';
+
+    const el = (tag, attrs) => {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      return node;
+    };
+
+    svg.appendChild(el('rect', {
+      x: 42, y: 24, width: 126, height: 126, rx: 10,
+      fill: 'var(--board-surface)', stroke: 'var(--board-border)', 'stroke-width': 1,
+    }));
+    svg.appendChild(el('circle', {
+      cx: 105, cy: 87, r: 20,
+      fill: 'var(--board-success)', 'fill-opacity': 0.14,
+      stroke: 'var(--board-success)', 'stroke-opacity': 0.45, 'stroke-width': 1, 'stroke-dasharray': '3 3',
+    }));
+    svg.appendChild(el('line', { x1: 42, y1: 87, x2: 168, y2: 87, stroke: 'var(--board-border)', 'stroke-width': 1 }));
+    svg.appendChild(el('line', { x1: 105, y1: 24, x2: 105, y2: 150, stroke: 'var(--board-border)', 'stroke-width': 1 }));
+
+    const labels = [
+      [105, 15, t.compassStrong, 'middle'],
+      [105, 168, t.compassWeak, 'middle'],
+      [36, 90, t.compassSour, 'end'],
+      [174, 90, t.compassBitter, 'start'],
+    ];
+    for (const [x, y, txt, anchor] of labels) {
+      const node = el('text', {
+        x, y, 'text-anchor': anchor,
+        fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)',
+      });
+      node.textContent = txt;
+      svg.appendChild(node);
+    }
+
+    const slice = shots.slice(0, 12).reverse();
+    const pts = slice.map((s, idx) => {
+      const jitter = (idx % 3 - 1) * 2.5;
+      const cx = 105 + (s.balance || 0) * 24 + jitter;
+      const cy = 87 - (s.strength || 0) * 24 + ((idx % 2 === 0 ? -1 : 1) * 2);
+      return { cx, cy, s, isLatest: idx === slice.length - 1, isFav: s.id === favId };
+    });
+
+    if (pts.length > 1) {
+      const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(' ');
+      svg.appendChild(el('path', {
+        d, fill: 'none', stroke: 'var(--board-accent)', 'stroke-opacity': 0.35, 'stroke-width': 1.5,
+      }));
+    }
+
+    for (const p of pts) {
+      if (p.isFav) {
+        svg.appendChild(el('circle', {
+          cx: p.cx, cy: p.cy, r: 7.5,
+          fill: 'none', stroke: 'var(--board-success)', 'stroke-width': 2,
+        }));
+      }
+      svg.appendChild(el('circle', {
+        cx: p.cx, cy: p.cy, r: p.isLatest ? 5 : 3.2,
+        fill: p.isLatest ? 'var(--board-accent)' : 'var(--board-muted)',
+        'fill-opacity': p.isLatest ? 1 : 0.55,
+      }));
+    }
+
+    $('compassCaption').textContent = shots.length ? t.compassCount(shots.length) : t.compassEmpty;
+  }
+
+  function renderHistory(bean) {
+    const t = T();
+    const methodId = storedData.activeMethod;
+    const method = METHODS[methodId] || METHODS.espresso;
+    const g = storedData.settings.grinder;
+    const shots = getBeanMethodShots(bean.id, methodId);
+    const favId = bean.favorites?.[methodId] || null;
+
+    renderCompass(shots, favId);
+
+    const list = $('historyList');
+    list.textContent = '';
+
+    if (!shots.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      const st = document.createElement('strong');
+      st.textContent = t.noShotsTitle(methodLabel(methodId));
+      const tx = document.createElement('div');
+      tx.textContent = t.noShotsText;
+      empty.append(st, tx);
+      list.appendChild(empty);
+      return;
+    }
+
+    const ro = isReadOnly();
+    for (const s of shots) {
+      const isFav = s.id === favId;
+      const card = document.createElement('div');
+      card.className = 'card' + (isFav ? ' favorite' : '');
+
+      const head = document.createElement('div');
+      head.className = 'card-head';
+
+      const left = document.createElement('div');
+      left.className = 'card-info';
+      const title = document.createElement('div');
+      title.className = 'card-title';
+      const parts = [];
+      if (s.grind != null) parts.push(`${t.grindShort} ${formatNum(s.grind, 1)}`);
+      if (s.rpm != null) parts.push(`${s.rpm} RPM`);
+      if (s.dose != null && s.yield != null) parts.push(`${formatNum(s.dose, 1)}g → ${formatNum(s.yield, 0)}${method.yieldUnit}`);
+      if (s.time != null) parts.push(formatTime(s.time));
+      title.textContent = parts.join(' · ') || t.brewFallback;
+
+      const meta = document.createElement('div');
+      meta.className = 'card-meta';
+      const ratioStr = (s.dose > 0 && s.yield > 0) ? `1:${formatNum(s.yield / s.dose, 1)}` : '';
+      const tempStr = s.temp != null ? `${s.temp} °C` : '';
+      meta.textContent = [formatDateShort(s.at), ratioStr, tempStr, `${s.rating} ★`].filter(Boolean).join(' · ');
+      left.append(title, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      if (!ro) {
+        const starBtn = document.createElement('button');
+        starBtn.type = 'button';
+        starBtn.className = 'btn btn-sm';
+        starBtn.textContent = isFav ? t.targetStar : t.targetUnstar;
+        starBtn.title = isFav ? t.targetRemoveTitle : t.targetAddTitle;
+        starBtn.addEventListener('click', () => setFavoriteShot(bean.id, methodId, isFav ? null : s.id));
+        actions.appendChild(starBtn);
+
+        const loadBtn = document.createElement('button');
+        loadBtn.type = 'button';
+        loadBtn.className = 'btn btn-sm';
+        loadBtn.textContent = t.loadBtn;
+        loadBtn.addEventListener('click', () => {
+          const roast = normalizeRoast(bean.roast);
+          lastPrefillKey = `${bean.id}|${methodId}|${shots[0] ? shots[0].id : 'none'}|${roast}|${g.hasRpm}|${g.rpmMin}-${g.rpmMax}`;
+          prefillShotForm(bean, methodId, s);
+          viewTab = 'dialin';
+          render();
+        });
+        actions.appendChild(loadBtn);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-sm btn-danger';
+        delBtn.textContent = '×';
+        delBtn.title = t.deleteShotTitle;
+        delBtn.addEventListener('click', () => deleteShot(s.id));
+        actions.appendChild(delBtn);
+      }
+
+      head.append(left, actions);
+      card.appendChild(head);
+
+      const tags = document.createElement('div');
+      tags.className = 'tag-row';
+      const bal = t.balanceOpts.find((o) => o.v === s.balance) || t.balanceOpts[2];
+      const str = t.strengthOpts.find((o) => o.v === s.strength) || t.strengthOpts[2];
+      const ast = t.astringencyOpts.find((o) => o.v === s.astringency) || t.astringencyOpts[0];
+
+      const mkTag = (text, cls) => {
+        const sp = document.createElement('span');
+        sp.className = 'tag' + (cls ? ' ' + cls : '');
+        sp.textContent = text;
+        return sp;
+      };
+      tags.appendChild(mkTag(bal.label, bal.v === 0 ? 'ok' : (bal.v < 0 ? 'warn' : 'danger')));
+      tags.appendChild(mkTag(t.strengthChip(str.label), str.v === 0 ? 'ok' : 'warn'));
+      tags.appendChild(mkTag(t.sweetnessChip(s.sweetness), s.sweetness >= 4 ? 'ok' : ''));
+      if (s.astringency > 0) tags.appendChild(mkTag(t.astringencyChip(ast.short), s.astringency === 2 ? 'danger' : 'warn'));
+      if (s.channeling) tags.appendChild(mkTag(t.channelingTag, 'danger'));
+      card.appendChild(tags);
+
+      if (s.note) {
+        const note = document.createElement('div');
+        note.className = 'card-meta';
+        note.textContent = activeLang() === 'de' ? `„${s.note}“` : `“${s.note}”`;
+        card.appendChild(note);
+      }
+
+      list.appendChild(card);
+    }
+  }
+
+  function renderBeans() {
+    const t = T();
+    const list = $('beansList');
+    list.textContent = '';
+
+    if (!storedData.beans.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      const st = document.createElement('strong');
+      st.textContent = t.noBeansList;
+      empty.appendChild(st);
+      list.appendChild(empty);
+      return;
+    }
+
+    const ro = isReadOnly();
+    const g = storedData.settings.grinder;
+    const sorted = [...storedData.beans].sort((a, b) => Number(Boolean(a.archived)) - Number(Boolean(b.archived)));
+
+    for (const b of sorted) {
+      const card = document.createElement('div');
+      card.className = 'card' + (b.id === storedData.activeBeanId ? ' favorite' : '');
+
+      const head = document.createElement('div');
+      head.className = 'card-head';
+
+      const left = document.createElement('div');
+      left.className = 'card-info';
+      const title = document.createElement('div');
+      title.className = 'card-title';
+      title.textContent = b.name + (b.archived ? t.archivedSuffix : '');
+
+      const meta = document.createElement('div');
+      meta.className = 'card-meta';
+      const age = daysSinceRoast(b.roastDate);
+      const shotCount = storedData.shots.filter((s) => s.beanId === b.id).length;
+      const roast = normalizeRoast(b.roast);
+      meta.textContent = [
+        b.roaster || null,
+        t.roastShort(roast, t.roastLevels[roast].short),
+        age != null && age >= 0 ? t.daysOld(age) : null,
+        t.shotsCount(shotCount),
+      ].filter(Boolean).join(' · ');
+      left.append(title, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      if (b.id !== storedData.activeBeanId) {
+        const selBtn = document.createElement('button');
+        selBtn.type = 'button';
+        selBtn.className = 'btn btn-sm';
+        selBtn.textContent = t.selectBtn;
+        selBtn.addEventListener('click', () => selectBean(b.id, true));
+        actions.appendChild(selBtn);
+      }
+      if (!ro) {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn-sm';
+        editBtn.textContent = t.editBtn;
+        editBtn.addEventListener('click', () => openBeanModal(b));
+        actions.appendChild(editBtn);
+
+        const archBtn = document.createElement('button');
+        archBtn.type = 'button';
+        archBtn.className = 'btn btn-sm';
+        archBtn.textContent = b.archived ? t.restoreBtn : t.archiveBtn;
+        archBtn.addEventListener('click', () => toggleArchiveBean(b.id));
+        actions.appendChild(archBtn);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-sm btn-danger';
+        delBtn.textContent = '×';
+        delBtn.title = t.deleteBeanTitle;
+        delBtn.addEventListener('click', () => deleteBean(b.id));
+        actions.appendChild(delBtn);
+      }
+
+      head.append(left, actions);
+      card.appendChild(head);
+
+      const compStr = formatComposition(b.composition);
+      if (compStr) {
+        const compRow = document.createElement('div');
+        compRow.className = 'tag-row';
+        const sp = document.createElement('span');
+        sp.className = 'tag';
+        sp.textContent = compStr;
+        compRow.appendChild(sp);
+        card.appendChild(compRow);
+      }
+
+      if (b.notes) {
+        const n = document.createElement('div');
+        n.className = 'card-meta';
+        n.textContent = b.notes;
+        card.appendChild(n);
+      }
+
+      const favEntries = METHOD_ORDER
+        .map((mId) => [mId, METHODS[mId], getFavoriteShot(b, mId)])
+        .filter(([, , shot]) => Boolean(shot));
+      if (favEntries.length) {
+        const row = document.createElement('div');
+        row.className = 'tag-row';
+        for (const [mId, m, s] of favEntries) {
+          const sp = document.createElement('span');
+          sp.className = 'tag ok';
+          const bits = [];
+          if (s.grind != null) bits.push(`${t.grindShort} ${formatNum(s.grind, 1)}`);
+          if (g.hasRpm && s.rpm != null) bits.push(`${s.rpm} RPM`);
+          if (s.dose != null && s.yield != null) bits.push(`${formatNum(s.dose, 1)}g→${formatNum(s.yield, 0)}${m.yieldUnit}`);
+          if (s.time != null) bits.push(formatTime(s.time));
+          sp.textContent = `★ ${methodLabel(mId)}: ${bits.join(' · ')}`;
+          row.appendChild(sp);
+        }
+        card.appendChild(row);
+      }
+
+      list.appendChild(card);
+    }
+  }
+
+  function render() {
+    applyStaticStrings();
+    renderTopBar();
+    const bean = getActiveBean();
+    const hasBeans = storedData.beans.length > 0;
+    const standaloneTab = viewTab === 'beans' || viewTab === 'grinder';
+
+    $('emptyNoBeans').style.display = (!hasBeans && !standaloneTab) ? 'flex' : 'none';
+    renderMethodBar(bean);
+
+    for (const v of ['dialin', 'history', 'beans', 'grinder']) {
+      const show = (v === viewTab) && (hasBeans || v === 'beans' || v === 'grinder');
+      $('view-' + v).classList.toggle('active', show);
+    }
+
+    if (hasBeans && bean) {
+      if (viewTab === 'dialin') renderDialIn(bean);
+      if (viewTab === 'history') renderHistory(bean);
+    }
+    if (viewTab === 'beans') renderBeans();
+    if (viewTab === 'grinder') renderGrinderView();
+  }
+
+  // ---- Actions ----
+  function selectBean(beanId, switchToDialIn = false) {
+    lastPrefillKey = '';
+    if (switchToDialIn) viewTab = 'dialin';
+    if (isReadOnly()) {
+      storedData = { ...storedData, activeBeanId: beanId };
+      render();
+    } else {
+      mutate((d) => ({ ...d, activeBeanId: beanId }));
+    }
+  }
+
+  function setFavoriteShot(beanId, methodId, shotId) {
+    mutate((d) => ({
+      ...d,
+      beans: d.beans.map((b) => {
+        if (b.id !== beanId) return b;
+        const favs = { ...(b.favorites || {}) };
+        if (shotId) favs[methodId] = shotId;
+        else delete favs[methodId];
+        return { ...b, favorites: favs };
+      }),
+    }));
+  }
+
+  function deleteShot(shotId) {
+    mutate((d) => ({
+      ...d,
+      shots: d.shots.filter((s) => s.id !== shotId),
+      beans: d.beans.map((b) => {
+        if (!b.favorites) return b;
+        const favs = { ...b.favorites };
+        for (const [m, sid] of Object.entries(favs)) {
+          if (sid === shotId) delete favs[m];
+        }
+        return { ...b, favorites: favs };
+      }),
+    }));
+  }
+
+  function toggleArchiveBean(beanId) {
+    mutate((d) => ({
+      ...d,
+      beans: d.beans.map((b) => (b.id === beanId ? { ...b, archived: !b.archived } : b)),
+    }));
+  }
+
+  function deleteBean(beanId) {
+    lastPrefillKey = '';
+    mutate((d) => {
+      const beans = d.beans.filter((b) => b.id !== beanId);
+      const shots = d.shots.filter((s) => s.beanId !== beanId);
+      const activeBeanId = d.activeBeanId === beanId
+        ? (beans.find((b) => !b.archived)?.id || beans[0]?.id || null)
+        : d.activeBeanId;
+      return { ...d, beans, shots, activeBeanId };
+    });
+  }
+
+  function openBeanModal(bean = null) {
+    if (isReadOnly()) return;
+    const t = T();
+    editingBeanId = bean ? bean.id : null;
+    $('beanModalTitle').textContent = bean ? t.modalEditBean : t.modalAddBean;
+    $('bName').value = bean?.name || '';
+    $('bRoaster').value = bean?.roaster || '';
+    modalRoast = normalizeRoast(bean?.roast ?? 3);
+    syncModalRoastUI();
+
+    const comp = normalizeComposition(bean?.composition);
+    $('bArabica').value = comp.arabica ?? '';
+    $('bRobusta').value = comp.robusta ?? '';
+    $('bOtherPct').value = comp.otherPct ?? '';
+    $('bOtherName').value = comp.otherName || '';
+    syncModalCompUI();
+
+    $('bRoastDate').value = bean?.roastDate || new Date().toLocaleDateString('en-CA');
+    $('bNotes').value = bean?.notes || '';
+    $('beanModal').classList.add('open');
+    $('beanModal').setAttribute('aria-hidden', 'false');
+    $('bName').focus();
+  }
+
+  function closeBeanModal() {
+    $('beanModal').classList.remove('open');
+    $('beanModal').setAttribute('aria-hidden', 'true');
+    editingBeanId = null;
+  }
+
+  // ---- Event Wiring ----
+  for (const btn of $('compPresets').querySelectorAll('.preset-btn')) {
+    btn.addEventListener('click', () => {
+      $('bArabica').value = btn.dataset.a;
+      $('bRobusta').value = btn.dataset.r;
+      $('bOtherPct').value = '0';
+      syncModalCompUI();
+    });
+  }
+
+  $('bArabica').addEventListener('input', () => {
+    const a = Number($('bArabica').value);
+    const other = Number($('bOtherPct').value) || 0;
+    if ($('bArabica').value.trim() !== '' && Number.isFinite(a) && a >= 0 && a <= 100 && other === 0) {
+      $('bRobusta').value = String(Math.max(0, 100 - Math.round(a)));
+    }
+    syncModalCompUI();
+  });
+  $('bRobusta').addEventListener('input', syncModalCompUI);
+  $('bOtherPct').addEventListener('input', syncModalCompUI);
+  $('bOtherName').addEventListener('input', syncModalCompUI);
+
+  $('beanSelect').addEventListener('change', (e) => {
+    if (e.target.value) selectBean(e.target.value);
+  });
+
+  for (const tabBtn of document.querySelectorAll('.tabs [data-tab]')) {
+    tabBtn.addEventListener('click', () => {
+      viewTab = tabBtn.dataset.tab;
+      if (viewTab === 'grinder') grinderFormSynced = false;
+      render();
+    });
+  }
+
+  // Grinder form controls
+  for (const dirBtn of $('grinderDirSwitch').querySelectorAll('button')) {
+    dirBtn.addEventListener('click', () => {
+      if (isReadOnly()) return;
+      grinderDraftDir = dirBtn.dataset.dir;
+      syncGrinderDraftUI();
+    });
+  }
+  for (const rpmBtn of $('grinderRpmSwitch').querySelectorAll('button')) {
+    rpmBtn.addEventListener('click', () => {
+      if (isReadOnly()) return;
+      grinderDraftHasRpm = rpmBtn.dataset.rpm === 'yes';
+      syncGrinderDraftUI();
+    });
+  }
+  for (const langBtn of $('langSwitch').querySelectorAll('button')) {
+    langBtn.addEventListener('click', () => {
+      if (isReadOnly()) return;
+      grinderDraftLang = langBtn.dataset.lang;
+      syncGrinderDraftUI();
+    });
+  }
+  for (const id of ['gName', 'gMin', 'gMax', 'gStep', 'gRpmMin', 'gRpmMax', 'gRpmStep']) {
+    $(id).addEventListener('input', () => renderSensitivityPreview(readGrinderDraft()));
+  }
+
+  $('grinderForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (isReadOnly()) return;
+    const t = T();
+    const min = Number($('gMin').value.replace(',', '.'));
+    const max = Number($('gMax').value.replace(',', '.'));
+    const step = Number($('gStep').value.replace(',', '.'));
+    if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
+      showError(t.errGrindRange);
+      return;
+    }
+    if (!Number.isFinite(step) || step <= 0) {
+      showError(t.errGrindStep);
+      return;
+    }
+    if (grinderDraftHasRpm) {
+      const rMin = Number($('gRpmMin').value);
+      const rMax = Number($('gRpmMax').value);
+      if (!Number.isFinite(rMin) || !Number.isFinite(rMax) || rMax <= rMin) {
+        showError(t.errRpmRange);
+        return;
+      }
+    }
+    const nextGrinder = readGrinderDraft();
+    const nextLang = grinderDraftLang;
+    lastPrefillKey = '';
+    mutate((d) => ({
+      ...d,
+      settings: { lang: nextLang, grinder: nextGrinder },
+    })).then(() => {
+      const b = $('grinderSavedBadge');
+      b.classList.add('show');
+      clearTimeout(savedBadgeTimer);
+      savedBadgeTimer = setTimeout(() => b.classList.remove('show'), 2200);
+    });
+  });
+
+  $('addBeanBtn').addEventListener('click', () => openBeanModal(null));
+  $('firstBeanBtn').addEventListener('click', () => openBeanModal(null));
+  $('beanCancelBtn').addEventListener('click', closeBeanModal);
+  $('beanModal').addEventListener('click', (e) => {
+    if (e.target === $('beanModal')) closeBeanModal();
+  });
+
+  $('beanForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = T();
+    const name = $('bName').value.trim();
+    if (!name) {
+      showError(t.errBeanName);
+      $('bName').focus();
+      return;
+    }
+    const roaster = $('bRoaster').value.trim();
+    const roast = modalRoast;
+    const composition = readModalComposition();
+    const totalPct = (composition.arabica || 0) + (composition.robusta || 0) + (composition.otherPct || 0);
+    if (totalPct > 100) {
+      showError(t.errCompSum);
+      return;
+    }
+    const roastDate = $('bRoastDate').value || '';
+    const notes = $('bNotes').value.trim();
+    const targetId = editingBeanId || makeId('bean');
+    const isEdit = Boolean(editingBeanId);
+
+    closeBeanModal();
+    lastPrefillKey = '';
+    if (!isEdit) viewTab = 'dialin';
+
+    mutate((d) => {
+      if (isEdit) {
+        return {
+          ...d,
+          beans: d.beans.map((b) => (b.id === targetId
+            ? { ...b, name, roaster, roast, composition, roastDate, notes }
+            : b)),
+        };
+      }
+      const nextBean = {
+        id: targetId, name, roaster, roast, composition, roastDate, notes,
+        archived: false, favorites: {},
+      };
+      return {
+        ...d,
+        activeBeanId: targetId,
+        beans: [nextBean, ...d.beans],
+      };
+    });
+  });
+
+  $('fDose').addEventListener('input', updateRatioDisplay);
+  $('fYield').addEventListener('input', updateRatioDisplay);
+
+  $('shotForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const bean = getActiveBean();
+    if (!bean || isReadOnly()) return;
+
+    const parseOptNum = (id) => {
+      const v = $(id).value.trim();
+      if (v === '') return null;
+      const n = Number(v.replace(',', '.'));
+      return Number.isFinite(n) ? n : null;
+    };
+
+    const g = storedData.settings.grinder;
+    const shot = {
+      id: makeId('shot'),
+      beanId: bean.id,
+      method: storedData.activeMethod,
+      at: new Date().toISOString(),
+      grind: parseOptNum('fGrind'),
+      rpm: g.hasRpm ? parseOptNum('fRpm') : null,
+      dose: parseOptNum('fDose'),
+      yield: parseOptNum('fYield'),
+      time: parseOptNum('fTime'),
+      temp: parseOptNum('fTemp'),
+      channeling: METHODS[storedData.activeMethod]?.hasChanneling ? $('fChanneling').checked : false,
+      balance: formSensory.balance,
+      strength: formSensory.strength,
+      sweetness: formSensory.sweetness,
+      astringency: formSensory.astringency,
+      rating: formSensory.rating,
+      note: $('fNote').value.trim(),
+    };
+
+    mutate((d) => ({
+      ...d,
+      shots: [shot, ...d.shots].slice(0, 400),
+    }));
+  });
+
+  window.addEventListener('languagechange', () => {
+    lastRenderedLang = '';
+    render();
+  });
+
+  board.onData((data) => {
+    storedData = normalizeData(data);
+    grinderFormSynced = false;
+    render();
+  });
+</script>
+</body>
+</html>

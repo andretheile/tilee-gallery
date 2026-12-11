@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "size": {
+    "w": 6,
+    "h": 5
+  },
+  "tags": [],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Coffee Dial-In",
+    "description": "Dial in coffee beans across Espresso, AeroPress, Filter/V60 and French Press with grinder range calibration, variable RPM guidance, 1–5 roast levels, bean composition, sensory scales and a coffee compass (English default, auto-switches to German)."
+  }
+}
