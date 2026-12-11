@@ -1,0 +1,154 @@
+{
+  "settings": {
+    "lang": "auto",
+    "grinder": {
+      "name": "Single-Dose 64mm",
+      "grindMin": 0,
+      "grindMax": 95,
+      "grindStep": 1,
+      "grindDir": "lower-finer",
+      "hasRpm": true,
+      "rpmMin": 600,
+      "rpmMax": 1800,
+      "rpmStep": 100
+    }
+  },
+  "activeBeanId": "bean_demo_1",
+  "activeMethod": "espresso",
+  "beans": [
+    {
+      "id": "bean_demo_1",
+      "name": "Ethiopia Guji",
+      "roaster": "Nordic Roast Co.",
+      "roast": 2,
+      "composition": {
+        "arabica": 100,
+        "robusta": 0,
+        "otherPct": 0,
+        "otherName": "Heirloom"
+      },
+      "roastDate": "2026-11-28",
+      "archived": false,
+      "notes": "Washed · Jasmine, white peach, bergamot",
+      "favorites": {
+        "espresso": "shot_demo_1",
+        "aeropress": "shot_demo_4"
+      }
+    },
+    {
+      "id": "bean_demo_2",
+      "name": "Milano Classico",
+      "roaster": "Torrefazione Bella",
+      "roast": 4,
+      "composition": {
+        "arabica": 80,
+        "robusta": 20,
+        "otherPct": 0,
+        "otherName": ""
+      },
+      "roastDate": "2026-11-22",
+      "archived": false,
+      "notes": "Dark chocolate, roasted hazelnut, rich crema",
+      "favorites": {
+        "espresso": "shot_demo_5"
+      }
+    }
+  ],
+  "shots": [
+    {
+      "id": "shot_demo_3",
+      "beanId": "bean_demo_1",
+      "method": "espresso",
+      "at": "2026-12-09T08:15:00.000Z",
+      "grind": 14,
+      "rpm": 900,
+      "dose": 18,
+      "yield": 38,
+      "time": 23,
+      "temp": 93,
+      "channeling": false,
+      "balance": -1,
+      "strength": 0,
+      "sweetness": 3,
+      "astringency": 0,
+      "rating": 3,
+      "note": "Bright bergamot, slightly sharp finish"
+    },
+    {
+      "id": "shot_demo_2",
+      "beanId": "bean_demo_1",
+      "method": "espresso",
+      "at": "2026-12-08T15:40:00.000Z",
+      "grind": 11,
+      "rpm": 1200,
+      "dose": 18,
+      "yield": 45,
+      "time": 36,
+      "temp": 94,
+      "channeling": false,
+      "balance": 1,
+      "strength": 1,
+      "sweetness": 3,
+      "astringency": 1,
+      "rating": 3,
+      "note": "A bit bitter and slightly drying"
+    },
+    {
+      "id": "shot_demo_1",
+      "beanId": "bean_demo_1",
+      "method": "espresso",
+      "at": "2026-12-08T08:30:00.000Z",
+      "grind": 13,
+      "rpm": 800,
+      "dose": 18,
+      "yield": 44,
+      "time": 29,
+      "temp": 94,
+      "channeling": false,
+      "balance": 0,
+      "strength": 0,
+      "sweetness": 5,
+      "astringency": 0,
+      "rating": 5,
+      "note": "Sweet peach, silky body"
+    },
+    {
+      "id": "shot_demo_4",
+      "beanId": "bean_demo_1",
+      "method": "aeropress",
+      "at": "2026-12-07T14:10:00.000Z",
+      "grind": 52,
+      "rpm": 600,
+      "dose": 15,
+      "yield": 230,
+      "time": 135,
+      "temp": 94,
+      "channeling": false,
+      "balance": 0,
+      "strength": 0,
+      "sweetness": 4,
+      "astringency": 0,
+      "rating": 5,
+      "note": "Clean, floral cup"
+    },
+    {
+      "id": "shot_demo_5",
+      "beanId": "bean_demo_2",
+      "method": "espresso",
+      "at": "2026-12-06T09:05:00.000Z",
+      "grind": 16,
+      "rpm": 700,
+      "dose": 18.5,
+      "yield": 34,
+      "time": 27,
+      "temp": 90,
+      "channeling": false,
+      "balance": 0,
+      "strength": 0,
+      "sweetness": 4,
+      "astringency": 0,
+      "rating": 5,
+      "note": "Thick crema, velvety dark cocoa"
+    }
+  ]
+}
