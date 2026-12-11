@@ -1,0 +1,3099 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+    padding: var(--board-gap, 16px);
+    background: var(--board-surface); color: var(--board-fg);
+    font: 14px/1.4 var(--board-font);
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline: 2px solid var(--board-accent); outline-offset: 1px;
+  }
+  a { color: var(--board-accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  [hidden] { display: none !important; }
+
+  /* Header & Tabs */
+  .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: none; }
+  .tabs {
+    display: inline-flex; padding: 3px; gap: 2px;
+    background: var(--board-bg); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.7);
+  }
+  .tab {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 0; background: none; padding: 5px 11px; cursor: pointer;
+    border-radius: calc(var(--board-radius, 12px) * 0.5);
+    color: var(--board-muted); font-weight: 550;
+  }
+  .tab:hover { color: var(--board-fg); }
+  .tab.on {
+    background: var(--board-accent); color: var(--board-accent-fg);
+    box-shadow: var(--board-shadow);
+  }
+  .badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px;
+    font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+    background: color-mix(in srgb, var(--board-fg) 12%, transparent);
+    color: inherit;
+  }
+  .tab.on .badge { background: color-mix(in srgb, var(--board-accent-fg) 22%, transparent); }
+  .badge.warn { background: var(--board-warning); color: var(--board-accent-fg); }
+  .badge.danger { background: var(--board-danger); color: var(--board-accent-fg); }
+  .head-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .pill-timer {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 99px; font-size: 12px; font-weight: 650;
+    font-variant-numeric: tabular-nums; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--board-accent) 40%, var(--board-border));
+    background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+    color: var(--board-fg);
+  }
+  .pill-timer.due {
+    border-color: var(--board-danger);
+    background: color-mix(in srgb, var(--board-danger) 16%, var(--board-surface));
+    color: var(--board-danger);
+  }
+  .icon-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 9px; cursor: pointer; font-size: 12px; font-weight: 550;
+    background: var(--board-bg); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.55); color: var(--board-muted);
+  }
+  .icon-btn:hover { color: var(--board-fg); border-color: var(--board-accent); }
+  .icon-btn.on {
+    color: var(--board-accent);
+    border-color: var(--board-accent);
+    background: color-mix(in srgb, var(--board-accent) 10%, var(--board-surface));
+  }
+
+  .err {
+    flex: none; padding: 7px 10px; font-size: 12px; color: var(--board-danger);
+    background: color-mix(in srgb, var(--board-danger) 12%, var(--board-surface));
+    border: 1px solid color-mix(in srgb, var(--board-danger) 40%, var(--board-border));
+    border-radius: calc(var(--board-radius, 12px) * 0.5);
+  }
+
+  /* Scrollable main view */
+  .view { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px; }
+
+  /* Cards & Grids */
+  .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+  .card {
+    display: flex; flex-direction: column; gap: 8px; padding: 12px;
+    background: var(--board-bg); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.75);
+    box-shadow: var(--board-shadow);
+  }
+  .card.state-due { border-color: var(--board-danger); }
+  .card.state-soon { border-color: var(--board-warning); }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .card-title { font-size: 16px; font-weight: 650; line-height: 1.25; }
+  .tag {
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 99px;
+    font-size: 11px; font-weight: 600;
+    background: color-mix(in srgb, var(--board-accent) 14%, var(--board-surface));
+    color: var(--board-fg);
+  }
+  .muted { color: var(--board-muted); font-size: 12px; }
+
+  /* Segmented switcher */
+  .seg {
+    display: inline-flex; padding: 2px; gap: 2px;
+    background: var(--board-surface); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.5);
+  }
+  .seg button {
+    border: 0; background: none; padding: 3px 8px; font-size: 12px; cursor: pointer;
+    border-radius: calc(var(--board-radius, 12px) * 0.35); color: var(--board-muted);
+  }
+  .seg button.on { background: var(--board-accent); color: var(--board-accent-fg); font-weight: 600; }
+
+  /* Status & Progress */
+  .status-big { font-size: clamp(18px, 3vw, 22px); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .status-big.ok { color: var(--board-success); }
+  .status-big.soon { color: var(--board-warning); }
+  .status-big.due { color: var(--board-danger); }
+  .prog { height: 6px; border-radius: 99px; overflow: hidden; background: var(--board-border); }
+  .prog i { display: block; height: 100%; background: var(--board-accent); transition: width 0.25s; }
+  .prog.ok i { background: var(--board-success); }
+  .prog.soon i { background: var(--board-warning); }
+  .prog.due i { background: var(--board-danger); }
+  .formula {
+    padding: 7px 9px; font-size: 13px;
+    background: var(--board-surface); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.5);
+  }
+  .formula strong { font-weight: 650; }
+
+  /* Buttons */
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 7px 11px; cursor: pointer; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--board-border); background: var(--board-surface); color: var(--board-fg);
+    border-radius: calc(var(--board-radius, 12px) * 0.55); text-decoration: none;
+  }
+  .btn:hover { border-color: var(--board-accent); text-decoration: none; }
+  .btn.primary { background: var(--board-accent); color: var(--board-accent-fg); border-color: var(--board-accent); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.sm { padding: 4px 8px; font-size: 12px; font-weight: 550; }
+  .btn.danger { color: var(--board-danger); border-color: color-mix(in srgb, var(--board-danger) 45%, var(--board-border)); }
+  .btn.danger.sure { background: var(--board-danger); color: var(--board-accent-fg); border-color: var(--board-danger); }
+  .link-btn {
+    border: 0; background: none; padding: 0; cursor: pointer;
+    color: var(--board-accent); font-size: 12px; font-weight: 550;
+  }
+  .link-btn:hover { text-decoration: underline; }
+
+  /* History list */
+  .hist { display: flex; flex-direction: column; gap: 3px; padding-top: 4px; border-top: 1px solid var(--board-border); font-size: 12px; color: var(--board-muted); }
+  .hist-row { display: flex; justify-content: space-between; gap: 8px; }
+
+  /* Active Bake Hero & Timeline */
+  .hero {
+    display: flex; flex-direction: column; gap: 8px; padding: 12px;
+    background: color-mix(in srgb, var(--board-accent) 9%, var(--board-surface));
+    border: 1px solid color-mix(in srgb, var(--board-accent) 35%, var(--board-border));
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+  }
+  .hero.due {
+    background: color-mix(in srgb, var(--board-danger) 11%, var(--board-surface));
+    border-color: var(--board-danger);
+  }
+  .hero-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .countdown {
+    font-size: clamp(24px, 5vw, 34px); font-weight: 750; line-height: 1.08;
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+  }
+  .hero.due .countdown { color: var(--board-danger); }
+  .timeline { display: flex; flex-direction: column; gap: 4px; }
+  .tstep {
+    display: grid; grid-template-columns: 22px 92px minmax(0, 1fr) auto; align-items: start; gap: 8px;
+    padding: 6px 8px; border-radius: calc(var(--board-radius, 12px) * 0.45);
+    border: 1px solid transparent;
+  }
+  .tstep.par {
+    border-left: 2px dashed var(--board-accent);
+    background: color-mix(in srgb, var(--board-accent) 4%, var(--board-surface));
+  }
+  .tstep.cur {
+    background: color-mix(in srgb, var(--board-accent) 11%, var(--board-surface));
+    border-color: color-mix(in srgb, var(--board-accent) 35%, var(--board-border));
+  }
+  .par-pill {
+    display: inline-flex; align-items: center; gap: 3px;
+    margin-left: 5px; padding: 1px 6px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 650; vertical-align: middle;
+    background: color-mix(in srgb, var(--board-accent) 14%, var(--board-surface));
+    color: var(--board-accent);
+  }
+  .par-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 8px 10px; font-size: 12.5px;
+    background: color-mix(in srgb, var(--board-warning) 14%, var(--board-surface));
+    border: 1px solid color-mix(in srgb, var(--board-warning) 50%, var(--board-border));
+    border-radius: calc(var(--board-radius, 12px) * 0.45);
+  }
+  .par-banner strong { color: var(--board-fg); }
+  .tstep.done { opacity: 0.58; }
+  .tstep.done .tstep-title { text-decoration: line-through; }
+  .chk {
+    width: 19px; height: 19px; padding: 0; margin-top: 1px; border-radius: 50%;
+    border: 1.5px solid var(--board-muted); background: var(--board-surface);
+    color: var(--board-accent-fg); display: grid; place-items: center; cursor: pointer;
+  }
+  .tstep.done .chk { background: var(--board-success); border-color: var(--board-success); }
+  .tstep-time { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--board-muted); padding-top: 2px; }
+  .tstep.cur .tstep-time { color: var(--board-fg); }
+  .tstep-title { font-weight: 600; }
+  .tstep-meta { font-size: 12.5px; color: var(--board-muted); margin-top: 2px; line-height: 1.38; }
+  .tstep.cur .tstep-meta { color: var(--board-fg); }
+  .step-detail {
+    padding: 8px 10px; font-size: 13px; line-height: 1.45;
+    background: var(--board-surface); border: 1px solid var(--board-border);
+    border-left: 3px solid var(--board-accent);
+    border-radius: calc(var(--board-radius, 12px) * 0.45);
+    color: var(--board-fg);
+  }
+  .step-detail-lbl {
+    display: block; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--board-accent); margin-bottom: 2px;
+  }
+  .hero.due .step-detail { border-left-color: var(--board-danger); }
+  .hero.due .step-detail-lbl { color: var(--board-danger); }
+
+  /* Recipes */
+  .ing-list {
+    display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 0; list-style: none;
+    font-size: 12px; color: var(--board-muted);
+  }
+  .ing-list li::before { content: "• "; color: var(--board-accent); }
+  .step-preview { margin: 0; padding-left: 18px; font-size: 12px; color: var(--board-muted); display: flex; flex-direction: column; gap: 2px; }
+  .step-preview strong { color: var(--board-fg); font-weight: 550; }
+
+  /* Forms / Panels */
+  .panel {
+    display: flex; flex-direction: column; gap: 10px; padding: 12px;
+    background: var(--board-bg); border: 1px solid var(--board-accent);
+    border-radius: calc(var(--board-radius, 12px) * 0.75);
+    box-shadow: var(--board-shadow);
+  }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .panel-head strong { font-size: 15px; }
+  .form-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--board-muted); }
+  .field input, .field select, .field textarea {
+    width: 100%; min-width: 0; padding: 6px 8px;
+    background: var(--board-surface); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.45);
+  }
+  .field textarea { resize: vertical; min-height: 68px; }
+  .step-row {
+    display: grid; gap: 6px; align-items: center;
+    grid-template-columns: minmax(0, 1.4fr) 54px 54px auto minmax(0, 1.2fr) auto;
+    padding: 6px; background: var(--board-surface); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.45);
+  }
+  .step-row input { width: 100%; min-width: 0; padding: 5px 6px; background: var(--board-bg); border: 1px solid var(--board-border); border-radius: calc(var(--board-radius, 12px) * 0.35); font-size: 13px; }
+  .par-chk {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600;
+    color: var(--board-muted); white-space: nowrap; cursor: pointer; user-select: none;
+    padding: 4px 6px; border-radius: calc(var(--board-radius, 12px) * 0.35);
+    border: 1px solid var(--board-border); background: var(--board-bg);
+  }
+  .par-chk.on {
+    color: var(--board-accent);
+    border-color: var(--board-accent);
+    background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+  }
+  .par-chk input { width: auto; margin: 0; accent-color: var(--board-accent); }
+  .step-row-acts { display: flex; gap: 3px; }
+  .mini-btn {
+    border: 1px solid var(--board-border); background: var(--board-bg); color: var(--board-muted);
+    padding: 3px 6px; border-radius: calc(var(--board-radius, 12px) * 0.35); cursor: pointer; font-size: 12px;
+  }
+  .mini-btn:hover { color: var(--board-fg); border-color: var(--board-accent); }
+
+  .empty {
+    flex: 1; display: grid; place-content: center; gap: 6px; text-align: center;
+    padding: 20px; color: var(--board-muted);
+  }
+  .empty strong { color: var(--board-fg); font-size: 15px; }
+
+  .bar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .summary-box {
+    padding: 8px 10px; font-size: 13px;
+    background: color-mix(in srgb, var(--board-accent) 10%, var(--board-surface));
+    border-radius: calc(var(--board-radius, 12px) * 0.5);
+  }
+
+  /* Weekly planner */
+  .wbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .wnav {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px;
+    background: var(--board-bg); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.55);
+  }
+  .wnav strong { padding: 0 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .wake-wrap { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--board-muted); margin-left: auto; }
+  .wake-wrap select {
+    padding: 3px 6px; font-size: 12px; background: var(--board-bg);
+    border: 1px solid var(--board-border); border-radius: calc(var(--board-radius, 12px) * 0.4);
+  }
+  .wadd {
+    display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 10px;
+    background: var(--board-bg); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+  }
+  .wadd select {
+    flex: 1 1 150px; min-width: 0; padding: 6px 8px;
+    background: var(--board-surface); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.45);
+  }
+  .wcheck {
+    display: flex; flex-direction: column; gap: 5px; padding: 10px 12px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65); border: 1px solid var(--board-border);
+  }
+  .wcheck.ok { border-color: var(--board-success); background: color-mix(in srgb, var(--board-success) 11%, var(--board-surface)); }
+  .wcheck.warn { border-color: var(--board-warning); background: color-mix(in srgb, var(--board-warning) 13%, var(--board-surface)); }
+  .wcheck.bad { border-color: var(--board-danger); background: color-mix(in srgb, var(--board-danger) 12%, var(--board-surface)); }
+  .wcheck-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .wcheck-title { font-weight: 700; font-size: 14px; }
+  .wcheck.ok .wcheck-title { color: var(--board-success); }
+  .wcheck.warn .wcheck-title { color: var(--board-warning); }
+  .wcheck.bad .wcheck-title { color: var(--board-danger); }
+  .wcheck-list { margin: 0; padding-left: 18px; font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; }
+  .witems { display: flex; flex-direction: column; gap: 6px; }
+  .witem {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px;
+    background: var(--board-bg); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.6);
+  }
+  .witem.bad { border-color: var(--board-danger); }
+  .witem.warn { border-color: var(--board-warning); }
+  .witem-main { flex: 1 1 170px; min-width: 0; }
+  .witem-title { font-weight: 650; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .witem-time {
+    padding: 4px 6px; font-size: 12px; background: var(--board-surface);
+    border: 1px solid var(--board-border); border-radius: calc(var(--board-radius, 12px) * 0.4);
+  }
+  .wdot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: var(--board-accent); }
+  .wdot.c1 { background: var(--board-success); }
+  .wdot.c2 { background: var(--board-warning); }
+  .wdot.c3 { background: var(--board-fg); }
+  .wgrid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); }
+  .wday {
+    display: flex; flex-direction: column; gap: 6px; padding: 9px 10px;
+    background: var(--board-bg); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.6);
+  }
+  .wday.today { border-color: var(--board-accent); }
+  .wday.empty-day { opacity: 0.62; }
+  .wday-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--board-border); }
+  .wday-head strong { font-size: 13px; }
+  .wevent {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 6px; align-items: start;
+    padding: 4px 5px; font-size: 12px; border-radius: calc(var(--board-radius, 12px) * 0.35);
+    background: var(--board-surface); border: 1px solid var(--board-border);
+  }
+  .wevent.night { border-color: var(--board-danger); background: color-mix(in srgb, var(--board-danger) 10%, var(--board-surface)); }
+  .wevent.oven { border-color: color-mix(in srgb, var(--board-warning) 65%, var(--board-border)); }
+  .wevent-t { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .wevent-name { font-weight: 600; display: flex; align-items: center; gap: 5px; }
+  .wevent-sub { color: var(--board-muted); font-size: 11px; }
+
+  /* Pantry & Shopping list */
+  .plist { display: flex; flex-direction: column; gap: 6px; }
+  .prow {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px;
+    background: var(--board-bg); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.6);
+  }
+  .prow.miss { border-color: var(--board-danger); background: color-mix(in srgb, var(--board-danger) 7%, var(--board-bg)); }
+  .prow.ok { border-color: color-mix(in srgb, var(--board-success) 55%, var(--board-border)); }
+  .prow-main { flex: 1 1 170px; min-width: 0; }
+  .prow-name { font-weight: 650; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .prow-nums { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+  .gram-in {
+    width: 78px; padding: 4px 6px; text-align: right; font-variant-numeric: tabular-nums;
+    background: var(--board-surface); border: 1px solid var(--board-border);
+    border-radius: calc(var(--board-radius, 12px) * 0.4); font-size: 13px; font-weight: 600;
+  }
+  .psec-title { font-size: 13px; font-weight: 700; color: var(--board-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-top: 4px; }
+  .pill-ok {
+    display: inline-flex; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 650;
+    background: color-mix(in srgb, var(--board-success) 16%, var(--board-surface)); color: var(--board-success);
+  }
+  .pill-miss {
+    display: inline-flex; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 650;
+    background: color-mix(in srgb, var(--board-danger) 16%, var(--board-surface)); color: var(--board-danger);
+  }
+
+  body.read-only .edit-only { display: none !important; }
+  body.read-only .chk { cursor: default; }
+
+  @media (max-width: 580px) {
+    .step-row { grid-template-columns: 1fr 1fr; }
+    .tstep { grid-template-columns: 22px 76px minmax(0, 1fr); }
+    .tstep-cal { grid-column: 3; }
+  }
+  @media (max-height: 220px) {
+    .formula, .hist, .ing-list, .step-preview { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="tabs" role="tablist" id="tablist">
+    <button class="tab on" id="tab-starters" type="button" role="tab" aria-selected="true"><span id="lbl-starters">Starters</span> <span class="badge" id="b-starters" hidden></span></button>
+    <button class="tab" id="tab-week" type="button" role="tab" aria-selected="false"><span id="lbl-week">Week</span> <span class="badge" id="b-week" hidden></span></button>
+    <button class="tab" id="tab-bakes" type="button" role="tab" aria-selected="false"><span id="lbl-bakes">Bake Plan</span> <span class="badge" id="b-bakes" hidden></span></button>
+    <button class="tab" id="tab-recipes" type="button" role="tab" aria-selected="false"><span id="lbl-recipes">Recipes</span> <span class="badge" id="b-recipes" hidden></span></button>
+    <button class="tab" id="tab-pantry" type="button" role="tab" aria-selected="false"><span id="lbl-pantry">Pantry</span> <span class="badge" id="b-pantry" hidden></span></button>
+  </div>
+  <div class="head-right">
+    <button class="pill-timer" id="pill-timer" type="button" hidden></button>
+    <button class="icon-btn" id="sound-btn" type="button"></button>
+    <div class="seg" role="group" aria-label="Language">
+      <button type="button" id="lang-en">EN</button>
+      <button type="button" id="lang-de">DE</button>
+    </div>
+  </div>
+</div>
+<div class="err" id="err" role="status" hidden></div>
+<div class="view" id="view"></div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "lang"?: "en" | "de",
+  //   "starters": [{
+  //     "id": string, "name": string, "grain": string, "mode": "fridge" | "room",
+  //     "fridgeHours": number, "roomHours": number, "ratio": string, "feedNote": string,
+  //     "lastFed": string | null, "history"?: [{ "at": string, "note"?: string }]
+  //   }],
+  //   "recipes": [{
+  //     "id": string, "name": string, "starter": string, "notes": string,
+  //     "ingredients": string[], "steps": [{ "id": string, "title": string, "min": number, "note"?: string, "parallel"?: boolean }]
+  //   }],
+  //   "bakes": [{
+  //     "id": string, "recipeId": string, "recipeName": string, "starter": string, "notes": string,
+  //     "ingredients": string[], "createdAt": string,
+  //     "steps": [{ "id": string, "title": string, "min": number, "note"?: string, "parallel"?: boolean, "at": string, "endAt": string, "done": boolean }]
+  //   }],
+  //   "weekPlan"?: {
+  //     "weekStart": "YYYY-MM-DD", "awakeStart": number, "awakeEnd": number,
+  //     "items": [{ "id": string, "recipeId": string, "locked": boolean, "finishAt": string }]
+  //   },
+  //   "pantry"?: [{ "id": string, "name": string, "grams": number, "packGrams": number }]
+  // }
+
+  const I18N = {
+    en: {
+      locale: 'en-US',
+      tabs: { starters: 'Starters', week: 'Week', bakes: 'Bake Plan', recipes: 'Recipes', pantry: 'Pantry' },
+      sectionsLabel: 'Sections',
+      soundOn: 'Sound on', soundOff: 'Sound off', soundTitle: 'Chime when a timer finishes',
+      saveErr: 'Could not save changes. Please try again.',
+      loading: 'Loading Sourdough Planner…',
+      today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday',
+      nowWord: 'instant', day1: 'day', days: 'days', hrShort: 'h', minShort: 'min', secShort: 's',
+      cancel: 'Cancel', save: 'Save', edit: 'Edit', del: 'Delete', sureDel: 'Delete?',
+      finish: 'Finish',
+      duePrefix: 'Due:', startPrefix: 'Start', timerPrefix: 'Timer',
+      notLogged: 'Not fed yet', invalidDate: 'Invalid date',
+      overdueBy: (t) => `Overdue by ${t}`, dueIn: (t) => `Due in ${t}`,
+      startersHint: 'Switch between Fridge and Active to change the feeding interval.',
+      addStarter: '+ Starter',
+      noStarters: 'No starters yet', noStartersSub: 'Add a wheat, rye, or spelt starter to track feedings.',
+      editStarter: (n) => `Edit ${n}`, newStarter: 'Add a new starter',
+      fName: 'Name', fNamePh: 'e.g. Wheat Starter',
+      fGrain: 'Grain / Type', fGrainPh: 'Wheat, Rye, Spelt…',
+      fRatio: 'Feeding ratio', fRatioPh: 'e.g. 1:2:2',
+      fFridgeH: 'Fridge interval (hours)', fRoomH: 'Room temp interval (hours)',
+      fLastFed: 'Last fed (optional)',
+      fFeedNote: 'Feeding guide (weights, flour, water temp)', fFeedNotePh: 'e.g. 20 g starter + 40 g bread flour + 40 g water (26 °C)',
+      delStarter: 'Delete starter',
+      feedManualTitle: (n) => `${n}: Log a feeding`, fWhen: 'Time', fFeedLogNote: 'Note / Ratio', fFeedLogPh: 'e.g. 1:3:3 whole grain',
+      saveFeed: 'Save feeding',
+      fridge: 'Fridge', active: 'Active', roomTemp: 'Room temp',
+      nextFeed: (t) => `Next feeding: ${t}`, firstFeedHint: 'Log your first feeding to start tracking',
+      ratioLbl: (r) => `Ratio ${r}`,
+      lastFedLbl: (t) => `Last fed: ${t}`,
+      hideHist: 'Hide history', showHist: (n) => `History (${n})`,
+      fedNow: 'Fed now', pickTime: 'Log time', calEvent: 'Calendar event',
+      calFeedTitle: (n, r) => `Feed ${n} (${r})`,
+      calFeedMode: (m, d) => `Mode: ${m} (every ${d})`,
+      bakesHint: 'Live timers for your active bakes. Use “Event” to add reminders to Google Calendar.',
+      startBakeBtn: '+ Start bake',
+      noBakes: 'No active bake plan',
+      noBakesSub: 'Start a bake from any saved recipe — starting now or backwards from a finish time.',
+      noBakesNoRec: 'Save a bread recipe under “Recipes” first.',
+      startBakeTitle: 'Start a new bake plan', fRecipe: 'Recipe', fPlanning: 'Schedule',
+      modeNow: 'Start now', modeStart: 'Choose start time', modeFinish: 'Finish by… (plan backwards)',
+      fTime: 'Time', fFinishBy: 'Bread ready by', fStartAt: 'Start time',
+      noStepsYet: 'This recipe has no steps yet.',
+      previewLine: (s, e, d, n) => `Start: ${s} → Ready: ${e} (${d}, ${n} steps)`,
+      createBake: 'Create bake plan',
+      readyAround: (t) => `Ready ~${t}`,
+      hideIng: 'Hide ingredients', showIng: (n) => `Ingredients (${n})`,
+      fullPlanCal: 'Full plan event', bakePlanTitle: (n) => `Bake plan: ${n}`, scheduleHdr: 'Schedule:',
+      stepOf: (i, n, t) => `Step ${i}/${n}: ${t}`,
+      startsClock: (t) => `Starts ${t}`, endsClock: (t) => `Ends ${t}`,
+      startsIn: (t) => `Starts in ${t}`, overdueStep: (t) => `Overdue by ${t}`, remTime: (t) => `${t} left`,
+      nextUp: (time, title) => `Next (${time}): ${title}`,
+      doneNext: 'Done → next', breadReady: 'Bread done!',
+      shiftTip: 'Push all remaining steps back by 15 minutes',
+      reanchorBtn: 'Re-anchor to now', reanchorTip: 'Set current step to now and recalculate all remaining times',
+      startEvent: 'Start event', timerEvent: 'Timer event', doneWord: 'Ready!',
+      allDone: 'All steps complete — enjoy your bread!',
+      markDoneAria: (t) => `Mark ${t} as done`, eventShort: 'Event',
+      recipesHint: 'Save your favorite recipes and launch a timed bake plan in one click.',
+      newRecipeBtn: '+ New recipe',
+      noRecipes: 'No recipes saved yet', noRecipesSub: 'Add your first sourdough recipe.',
+      editRecipe: (n) => `Edit recipe: ${n}`, newRecipeTitle: 'Save a new recipe',
+      fRecName: 'Recipe name', fRecNamePh: 'e.g. Country Loaf',
+      fStarter: 'Starter', fStarterPh: 'e.g. Wheat Starter',
+      fNotes: 'Notes / Oven temp', fNotesPh: 'e.g. 250 °C Dutch oven, 1 loaf',
+      fIng: 'Ingredients (one per line)', fIngPh: 'One ingredient per line, e.g.:\n500 g bread flour\n350 g water\n100 g active starter\n10 g salt',
+      fSteps: 'Steps & durations (Title · Hrs · Min · ∥ Parallel = during previous step · Note)',
+      phStep: 'Step', phHrs: 'Hrs', phMin: 'Min', phNote: 'Ingredients & instructions (optional)',
+      addStep: '+ Add step', saveRecipe: 'Save recipe',
+      stepGuideLbl: 'Instructions & ingredients for this step',
+      parPill: '∥ parallel',
+      parTip: 'Runs at the end of the previous step (e.g. preheat oven) – does not extend proofing time',
+      parFirstTip: 'First step cannot run in parallel',
+      parNow: (a, b, title) => `∥ Parallel now (${a}–${b}): ${title}`,
+      parUpcoming: (a, dur, title) => `∥ Parallel from ${a} (${dur} before end): ${title}`,
+      parDoneBtn: '✓ Done',
+      defaultSteps: [
+        { title: 'Refresh starter', min: 240, note: '', parallel: false },
+        { title: 'Mix dough & bulk ferment', min: 180, note: '', parallel: false },
+        { title: 'Shape & cold proof', min: 720, note: 'In the fridge', parallel: false },
+        { title: 'Preheat oven & pot', min: 45, note: '250 °C', parallel: true },
+        { title: 'Bake', min: 45, note: '250 °C / 220 °C', parallel: false },
+      ],
+      approx: (d) => `~${d}`, stepsCount: (n) => `${n} steps`, launchBake: 'Start bake plan',
+      // Weekly planner
+      wkPrefix: 'W', prevWeek: 'Previous week', nextWeek: 'Next week', thisWeek: 'This week',
+      activeHours: 'Active hours:', selectRecAria: 'Select recipe', pickDayAria: 'Preferred day',
+      autoDistOpt: 'Auto-distribute', weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+      addToWeek: '+ Plan', preEve: 'Eve (Sun)', restDay: 'Rest day',
+      stepCount1: '1 step', stepCountN: (n) => `${n} steps`,
+      noWeekItems: 'No bakes planned for this week yet',
+      noWeekSub: 'Pick one or more recipes above — we check automatically for night actions and oven conflicts.',
+      noWeekNoRec: 'Save at least one recipe under “Recipes” first.',
+      wkOk: (kw, n) => `Fits nicely in W${kw}! (${n} ${n === 1 ? 'bake' : 'bakes'}, no conflicts)`,
+      wkWarn: (kw, n) => `Fits in W${kw} – with ${n} ${n === 1 ? 'note' : 'notes'}`,
+      wkBad: (kw, n) => `Conflict in W${kw} (${n} ${n === 1 ? 'issue' : 'issues'})`,
+      distBtn: 'Auto-schedule', distTip: 'Place all flexible bakes without night or oven conflicts',
+      reDistAll: 'Re-schedule all', reDistAllTip: 'Unlock fixed times and optimize the whole week',
+      moveNextWk: 'Move to next week', deletedRec: 'Deleted recipe',
+      startToEnd: (s, e) => `Start: ${s} → Ready: ${e}`,
+      targetTimeTip: 'Target time (when the bread should be ready)',
+      fixedLbl: 'Fixed', flexLbl: 'Flexible',
+      fixedTip: 'Fixed target time (click to make flexible)',
+      flexTip: 'Optimized during auto-schedule (click to lock)',
+      toBakeBtn: '→ Bake Plan', toBakeTip: 'Start this bake in the live Bake Plan with these exact times',
+      rmWeekAria: 'Remove from weekly plan', ovenTag: 'Oven', nightTag: 'Night!',
+      wkErrDeleted: 'A planned recipe was deleted — please remove it.',
+      wkErrInvalid: (n) => `${n}: invalid date/time.`,
+      wkErrNight: (n, hits, first) => `${n}: ${hits} ${hits === 1 ? 'action falls' : 'actions fall'} during night hours — e.g. ${first}.`,
+      wkFinishWord: 'Finish',
+      wkErrAfter: (n, t) => `${n}: finishes after this week (${t}).`,
+      wkErrBefore: (n) => `${n}: lies before this week.`,
+      wkWarnEarly: (n, t) => `${n}: prep starts well before Monday (${t}).`,
+      wkWarnPastStart: (n, t) => `${n}: first step is already in the past (${t}).`,
+      wkWarnPastEnd: (n) => `${n}: already in the past this week.`,
+      wkErrOven: (a, b, t) => `Oven conflict: ${a} and ${b} need the oven at the same time (${t}).`,
+      wkErrOvenLive: (a, b, t) => `Oven conflict with active bake “${b}”: ${a} overlaps at ${t}.`,
+      wkWarnClose: (a, b, t) => `Tight timing: ${a} and ${b} have steps within 15 min (${t}).`,
+      wkTipStarter: (st, d) => `Tip: feed ${st} once in a larger batch for ${d} bake days.`,
+      // Pantry
+      floursSeeds: 'Flours & seeds', allIngs: 'All ingredients',
+      importFlours: 'Add flours from recipes', importFloursTip: 'Adds all flours & seeds from your recipes to the pantry',
+      pantryNoWeek: (kw) => `No bakes planned for W${kw} yet. Once you add bakes in the Week tab, your shopping list appears here automatically.`,
+      shopMissing: (kw, m, b) => `Shopping list W${kw}: ${m} ${m === 1 ? 'ingredient short' : 'ingredients short'} (${b} ${b === 1 ? 'bake' : 'bakes'})`,
+      shopOk: (kw, b) => `Pantry covers W${kw}! (${b} ${b === 1 ? 'bake' : 'bakes'} covered)`,
+      deductWeek: 'Deduct week need', deductTip: 'Subtracts the planned week amounts from your current pantry stock',
+      deductBakeBtn: 'Deduct from pantry', deductBakeSure: 'Deduct?', deductBakeDone: '✓ Deducted from pantry',
+      deductBakeTip: (s) => `Deducts from pantry: ${s}`, deductBakeNone: 'None of these ingredients are in your pantry yet',
+      shortBy: (g) => `short ${g}`,
+      needLine: (n, s, pk, pkG, recs) => `Need: ${n} · Stock: ${s} · Buy: ${pk}× ${pkG} (${recs})`,
+      boughtBtn: (g) => `Bought (+${g})`,
+      breakdownTitle: (kw) => `Weekly need check W${kw}`,
+      enoughLeft: (g) => `OK (${g} left)`,
+      needSub: (n, s, recs) => `Need: ${n} · In stock: ${s} · for ${recs}`,
+      pantrySecTitle: (n) => `Your flour & ingredient pantry (${n})`,
+      pantryNamePh: 'Flour / ingredient (e.g. Bread flour)',
+      gramsTip: 'Amount in grams', addStockBtn: '+ Stock',
+      noPantry: 'No pantry items added yet',
+      noPantrySub: 'Click “Add flours from recipes” above or enter your flours in grams.',
+      currentStock: (g) => `Current: ${g}`,
+      stockAria: (n) => `${n} stock in grams`, rmStockAria: (n) => `Remove ${n}`,
+    },
+    de: {
+      locale: 'de-DE',
+      tabs: { starters: 'Starter', week: 'Woche', bakes: 'Backplan', recipes: 'Rezepte', pantry: 'Vorrat' },
+      sectionsLabel: 'Bereiche',
+      soundOn: 'Ton an', soundOff: 'Ton aus', soundTitle: 'Signalton beim Ablauf eines Timers',
+      saveErr: 'Konnte nicht gespeichert werden. Bitte erneut versuchen.',
+      loading: 'Lade Sauerteig-Planer …',
+      today: 'Heute', tomorrow: 'Morgen', yesterday: 'Gestern',
+      nowWord: 'sofort', day1: 'Tag', days: 'Tage', hrShort: 'Std.', minShort: 'min', secShort: 's',
+      cancel: 'Abbrechen', save: 'Speichern', edit: 'Bearbeiten', del: 'Löschen', sureDel: 'Wirklich löschen?',
+      finish: 'Beenden',
+      duePrefix: 'Fällig:', startPrefix: 'Start', timerPrefix: 'Timer',
+      notLogged: 'Noch nicht protokolliert', invalidDate: 'Datum ungültig',
+      overdueBy: (t) => `Überfällig seit ${t}`, dueIn: (t) => `Fällig in ${t}`,
+      startersHint: 'Tippe auf „Kühlschrank“ oder „Aktiv“, um das Fütterungsintervall umzustellen.',
+      addStarter: '+ Starter',
+      noStarters: 'Noch kein Sauerteig angelegt', noStartersSub: 'Lege dein erstes Anstellgut an, um Fütterungen zu planen.',
+      editStarter: (n) => `${n} bearbeiten`, newStarter: 'Neuen Starter anlegen',
+      fName: 'Name', fNamePh: 'z. B. Haus-Sauerteig',
+      fGrain: 'Getreide / Art', fGrainPh: 'Dinkel, Weizen, Roggen …',
+      fRatio: 'Mischverhältnis', fRatioPh: 'z. B. 1:2:2',
+      fFridgeH: 'Intervall Kühlschrank (Std.)', fRoomH: 'Intervall Raumtemp. (Std.)',
+      fLastFed: 'Zuletzt gefüttert (optional)',
+      fFeedNote: 'Fütterungs-Anleitung (Menge, Mehl, Temperatur)', fFeedNotePh: 'z. B. 20 g Starter + 40 g Mehl 550 + 40 g Wasser (26 °C)',
+      delStarter: 'Starter löschen',
+      feedManualTitle: (n) => `${n}: Fütterung eintragen`, fWhen: 'Zeitpunkt', fFeedLogNote: 'Notiz / Verhältnis', fFeedLogPh: 'z. B. 1:3:3 mit Vollkorn',
+      saveFeed: 'Fütterung speichern',
+      fridge: 'Kühlschrank', active: 'Aktiv', roomTemp: 'Raumtemperatur',
+      nextFeed: (t) => `Nächste Fütterung: ${t}`, firstFeedHint: 'Starte mit der ersten Fütterung',
+      ratioLbl: (r) => `Verhältnis ${r}`,
+      lastFedLbl: (t) => `Zuletzt gefüttert: ${t}`,
+      hideHist: 'Verlauf ausblenden', showHist: (n) => `Verlauf (${n})`,
+      fedNow: 'Jetzt gefüttert', pickTime: 'Zeit wählen', calEvent: 'Kalender-Termin',
+      calFeedTitle: (n, r) => `${n} füttern (${r})`,
+      calFeedMode: (m, d) => `Modus: ${m} (alle ${d})`,
+      bakesHint: 'Live-Timer für laufende Backpläne. Über „Termin“ legst du Schritte direkt in Google Kalender an.',
+      startBakeBtn: '+ Backplan starten',
+      noBakes: 'Kein aktiver Backplan',
+      noBakesSub: 'Starte oben einen Backplan aus einem Rezept – ab jetzt oder rückwärts ab Zielzeit.',
+      noBakesNoRec: 'Lege zuerst unter „Rezepte“ ein Brotrezept an.',
+      startBakeTitle: 'Neuen Backplan mit Timern starten', fRecipe: 'Rezept', fPlanning: 'Planung',
+      modeNow: 'Jetzt starten', modeStart: 'Startzeit festlegen', modeFinish: 'Fertig um … (Rückwärts planen)',
+      fTime: 'Zeitpunkt', fFinishBy: 'Brot fertig um', fStartAt: 'Startzeit',
+      noStepsYet: 'Dieses Rezept hat noch keine Schritte.',
+      previewLine: (s, e, d, n) => `Start: ${s} → Fertig: ${e} (${d}, ${n} Schritte)`,
+      createBake: 'Backplan anlegen',
+      readyAround: (t) => `Fertig ca. ${t}`,
+      hideIng: 'Zutaten zu', showIng: (n) => `Zutaten (${n})`,
+      fullPlanCal: 'Gesamtplan-Termin', bakePlanTitle: (n) => `Backplan: ${n}`, scheduleHdr: 'Zeitplan:',
+      stepOf: (i, n, t) => `Schritt ${i}/${n}: ${t}`,
+      startsClock: (t) => `Start ${t}`, endsClock: (t) => `Ende ${t}`,
+      startsIn: (t) => `Startet in ${t}`, overdueStep: (t) => `Fällig seit ${t}`, remTime: (t) => `Noch ${t}`,
+      nextUp: (time, title) => `Danach (${time}): ${title}`,
+      doneNext: 'Erledigt → weiter', breadReady: 'Brot fertig!',
+      shiftTip: 'Alle offenen Schritte um 15 Minuten nach hinten schieben',
+      reanchorBtn: 'Ab jetzt takten', reanchorTip: 'Aktuellen Schritt auf jetzt setzen und alle folgenden Zeiten neu berechnen',
+      startEvent: 'Start-Termin', timerEvent: 'Timer-Termin', doneWord: 'Fertig!',
+      allDone: 'Alle Schritte erledigt – guten Appetit!',
+      markDoneAria: (t) => `${t} als erledigt markieren`, eventShort: 'Termin',
+      recipesHint: 'Speichere deine Lieblingsrezepte und starte direkt einen Backplan mit Timern.',
+      newRecipeBtn: '+ Neues Rezept',
+      noRecipes: 'Noch keine Rezepte gespeichert', noRecipesSub: 'Lege dein erstes Sauerteig-Rezept an.',
+      editRecipe: (n) => `Rezept bearbeiten: ${n}`, newRecipeTitle: 'Neues Rezept speichern',
+      fRecName: 'Rezeptname', fRecNamePh: 'z. B. Landbrot',
+      fStarter: 'Starter', fStarterPh: 'z. B. Haus-Sauerteig',
+      fNotes: 'Hinweis / Backtemperatur', fNotesPh: 'z. B. 250 °C im Topf, 1 Laib',
+      fIng: 'Zutaten (eine pro Zeile)', fIngPh: 'Eine Zutat pro Zeile, z. B.:\n400 g Brotmehl\n280 g Wasser\n80 g Starter\n8 g Meersalz',
+      fSteps: 'Schritte & Zeiten (Titel · Std. · Min. · ∥ Parallel = während vorigem Schritt · Hinweis)',
+      phStep: 'Schritt', phHrs: 'Std', phMin: 'Min', phNote: 'Zutaten & Anleitung (optional)',
+      addStep: '+ Schritt hinzufügen', saveRecipe: 'Rezept speichern',
+      stepGuideLbl: 'Anleitung & Zutaten für diesen Schritt',
+      parPill: '∥ parallel',
+      parTip: 'Läuft am Ende des vorigen Schritts mit (z. B. Ofen vorheizen) – verlängert nicht die Gehzeit',
+      parFirstTip: 'Erster Schritt kann nicht parallel laufen',
+      parNow: (a, b, title) => `∥ Jetzt parallel (${a}–${b}): ${title}`,
+      parUpcoming: (a, dur, title) => `∥ Parallel ab ${a} (${dur} vor Ende): ${title}`,
+      parDoneBtn: '✓ Erledigt',
+      defaultSteps: [
+        { title: 'Sauerteig auffrischen', min: 240, note: '', parallel: false },
+        { title: 'Teig mischen & Stockgare', min: 180, note: '', parallel: false },
+        { title: 'Formen & Stückgare', min: 720, note: 'Im Kühlschrank', parallel: false },
+        { title: 'Ofen vorheizen', min: 45, note: '250 °C', parallel: true },
+        { title: 'Backen', min: 45, note: '250 °C / 220 °C', parallel: false },
+      ],
+      approx: (d) => `ca. ${d}`, stepsCount: (n) => `${n} Schritte`, launchBake: 'Backplan starten',
+      // Weekly planner
+      wkPrefix: 'KW ', prevWeek: 'Vorherige Woche', nextWeek: 'Nächste Woche', thisWeek: 'Diese Woche',
+      activeHours: 'Aktivzeit:', selectRecAria: 'Rezept auswählen', pickDayAria: 'Wunschtag',
+      autoDistOpt: 'Automatisch verteilen', weekdays: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+      addToWeek: '+ Einplanen', preEve: 'Vorabend (So)', restDay: 'Ruhetag',
+      stepCount1: '1 Schritt', stepCountN: (n) => `${n} Schritte`,
+      noWeekItems: 'Noch keine Brote für diese Woche geplant',
+      noWeekSub: 'Wähle oben ein oder mehrere Rezepte aus – wir prüfen automatisch, ob alles ohne Nachtschichten und Ofen-Konflikte reinpasst.',
+      noWeekNoRec: 'Lege zuerst unter „Rezepte“ mindestens ein Rezept an.',
+      wkOk: (kw, n) => `Passt gut in KW ${kw}! (${n} ${n === 1 ? 'Brot' : 'Brote'} ohne Konflikte)`,
+      wkWarn: (kw, n) => `Passt in KW ${kw} – mit ${n} ${n === 1 ? 'Hinweis' : 'Hinweisen'}`,
+      wkBad: (kw, n) => `Konflikt in KW ${kw} (${n} ${n === 1 ? 'Problem' : 'Probleme'})`,
+      distBtn: 'Sinnvoll verteilen', distTip: 'Alle flexiblen Brote ohne Nacht- & Ofen-Konflikt über die Woche verteilen',
+      reDistAll: 'Alles neu verteilen', reDistAllTip: 'Auch fixierte Zeiten lösen und alles optimal auf die Woche verteilen',
+      moveNextWk: 'In nächste Woche', deletedRec: 'Gelöschtes Rezept',
+      startToEnd: (s, e) => `Start: ${s} → Fertig: ${e}`,
+      targetTimeTip: 'Zielzeit (wann das Brot fertig sein soll)',
+      fixedLbl: 'Fix', flexLbl: 'Flexibel',
+      fixedTip: 'Feste Zielzeit (klicken für flexibel)',
+      flexTip: 'Wird beim Verteilen optimiert (klicken zum Fixieren)',
+      toBakeBtn: '→ Backplan', toBakeTip: 'Dieses Brot mit genau diesen Zeiten in den Live-Backplan übernehmen',
+      rmWeekAria: 'Aus Wochenplan entfernen', ovenTag: 'Ofen', nightTag: 'Nacht!',
+      wkErrDeleted: 'Ein geplantes Rezept wurde gelöscht – bitte entfernen.',
+      wkErrInvalid: (n) => `${n}: kein gültiger Zeitpunkt.`,
+      wkErrNight: (n, hits, first) => `${n}: ${hits} ${hits === 1 ? 'Handgriff liegt' : 'Handgriffe liegen'} in der Nachtzeit – z. B. ${first}.`,
+      wkFinishWord: 'Fertigstellung',
+      wkErrAfter: (n, t) => `${n}: wird erst nach dieser Woche fertig (${t}).`,
+      wkErrBefore: (n) => `${n}: liegt vor dieser Woche.`,
+      wkWarnEarly: (n, t) => `${n}: Vorbereitung startet schon deutlich vor Wochenbeginn (${t}).`,
+      wkWarnPastStart: (n, t) => `${n}: erster Schritt liegt bereits in der Vergangenheit (${t}).`,
+      wkWarnPastEnd: (n) => `${n}: liegt in dieser Woche schon in der Vergangenheit.`,
+      wkErrOven: (a, b, t) => `Ofen-Konflikt: ${a} und ${b} brauchen den Ofen gleichzeitig (${t}).`,
+      wkErrOvenLive: (a, b, t) => `Ofen-Konflikt mit laufendem Backplan „${b}“: ${a} überschneidet sich um ${t}.`,
+      wkWarnClose: (a, b, t) => `Eng getaktet: ${a} und ${b} haben Handgriffe innerhalb von 15 Min. (${t}).`,
+      wkTipStarter: (st, d) => `Tipp: ${st} einmal größer auffrischen – reicht für ${d} Backtage.`,
+      // Pantry
+      floursSeeds: 'Mehle & Saaten', allIngs: 'Alle Zutaten',
+      importFlours: 'Mehle aus Rezepten anlegen', importFloursTip: 'Legt alle Mehle & Saaten aus deinen Rezepten im Vorrat an',
+      pantryNoWeek: (kw) => `Für KW ${kw} sind noch keine Brote im Wochenplan eingetragen. Sobald du dort Brote einplanst, entsteht hier automatisch deine Einkaufsliste.`,
+      shopMissing: (kw, m, b) => `Einkaufsliste KW ${kw}: ${m} ${m === 1 ? 'Zutat fehlt' : 'Zutaten fehlen'} (${b} ${b === 1 ? 'Brot' : 'Brote'})`,
+      shopOk: (kw, b) => `Vorrat reicht für KW ${kw}! (${b} ${b === 1 ? 'Brot' : 'Brote'} abgedeckt)`,
+      deductWeek: 'Wochenbedarf abbuchen', deductTip: 'Zieht die Mengen aus dem Wochenplan vom aktuellen Vorrat ab',
+      deductBakeBtn: 'Vom Vorrat abziehen', deductBakeSure: 'Abziehen?', deductBakeDone: '✓ Vom Vorrat abgezogen',
+      deductBakeTip: (s) => `Zieht vom Vorrat ab: ${s}`, deductBakeNone: 'Keine der Zutaten ist im Vorrat angelegt',
+      shortBy: (g) => `fehlt ${g}`,
+      needLine: (n, s, pk, pkG, recs) => `Bedarf: ${n} · Vorrat: ${s} · Tipp: ${pk}× ${pkG} (${recs})`,
+      boughtBtn: (g) => `Eingekauft (+${g})`,
+      breakdownTitle: (kw) => `Bedarfs-Abgleich KW ${kw}`,
+      enoughLeft: (g) => `reicht (${g} Rest)`,
+      needSub: (n, s, recs) => `Bedarf: ${n} · Im Vorrat: ${s} · für ${recs}`,
+      pantrySecTitle: (n) => `Dein Mehl- & Zutaten-Vorrat (${n})`,
+      pantryNamePh: 'Mehl oder Zutat (z. B. Brotmehl)',
+      gramsTip: 'Menge in Gramm', addStockBtn: '+ Vorrat',
+      noPantry: 'Noch kein Mehl-Vorrat eingetragen',
+      noPantrySub: 'Klicke oben auf „Mehle aus Rezepten anlegen“ oder trage deine Mehle mit Grammangabe ein.',
+      currentStock: (g) => `Aktuell: ${g}`,
+      stockAria: (n) => `${n} Vorrat in Gramm`, rmStockAria: (n) => `${n} entfernen`,
+    },
+  };
+
+  const detectLang = () => {
+    const raw =
+      (window.board && (board.lang || board.language || board.locale)) ||
+      (Array.isArray(navigator.languages) && navigator.languages[0]) ||
+      navigator.language ||
+      'en';
+    return String(raw).toLowerCase().startsWith('de') ? 'de' : 'en';
+  };
+  let lang = detectLang();
+  const T = () => I18N[lang] || I18N.en;
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const CHECK_SVG = '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  function mondayYmd(baseDate) {
+    const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+    const diff = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - diff);
+    return d.toLocaleDateString('en-CA');
+  }
+  function parseLocalYmd(ymd) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0, 0);
+  }
+  function addDaysYmd(ymd, days) {
+    const d = parseLocalYmd(ymd) || new Date();
+    d.setDate(d.getDate() + days);
+    return d.toLocaleDateString('en-CA');
+  }
+  function defaultWeekPlan() {
+    return { weekStart: mondayYmd(new Date()), awakeStart: 7, awakeEnd: 22, items: [] };
+  }
+
+  let state = { starters: [], recipes: [], bakes: [], weekPlan: defaultWeekPlan(), pantry: [] };
+  let stored = { starters: [], recipes: [], bakes: [], weekPlan: defaultWeekPlan(), pantry: [] };
+  let saving = 0;
+  let loaded = false;
+  let activeTab = 'starters';
+  let panel = null;
+  let openHist = new Set();
+  let openIng = new Set();
+  let pantryMode = 'flours';
+  let soundOn = false;
+  let audioCtx = null;
+  let chimedSteps = new Set();
+  let errTimer = 0;
+  let localLangOverride = null;
+
+  function normalize(raw) {
+    const d = raw && typeof raw === 'object' ? raw : {};
+    const outLang = d.lang === 'de' || d.lang === 'en' ? d.lang : undefined;
+    const starters = Array.isArray(d.starters) ? d.starters.filter((s) => s && typeof s.name === 'string').map((s) => ({
+      id: String(s.id ?? newId()),
+      name: s.name,
+      grain: String(s.grain ?? ''),
+      mode: s.mode === 'room' ? 'room' : 'fridge',
+      fridgeHours: Math.max(1, Number(s.fridgeHours) || 168),
+      roomHours: Math.max(1, Number(s.roomHours) || 12),
+      ratio: String(s.ratio ?? '1:2:2'),
+      feedNote: String(s.feedNote ?? ''),
+      lastFed: typeof s.lastFed === 'string' ? s.lastFed : null,
+      history: Array.isArray(s.history) ? s.history.filter((h) => h && typeof h.at === 'string').slice(0, 12) : [],
+    })) : [];
+    const recipes = Array.isArray(d.recipes) ? d.recipes.filter((r) => r && typeof r.name === 'string').map((r) => ({
+      id: String(r.id ?? newId()),
+      name: r.name,
+      starter: String(r.starter ?? ''),
+      notes: String(r.notes ?? ''),
+      ingredients: Array.isArray(r.ingredients) ? r.ingredients.map(String).filter(Boolean) : [],
+      steps: Array.isArray(r.steps) ? r.steps.filter((st) => st && typeof st.title === 'string').map((st) => ({
+        id: String(st.id ?? newId()),
+        title: st.title,
+        min: Math.max(0, Number(st.min) || 0),
+        note: String(st.note ?? ''),
+        parallel: st.parallel === true,
+      })) : [],
+    })) : [];
+    const bakes = Array.isArray(d.bakes) ? d.bakes.filter((b) => b && typeof b.recipeName === 'string').map((b) => ({
+      id: String(b.id ?? newId()),
+      recipeId: String(b.recipeId ?? ''),
+      recipeName: b.recipeName,
+      starter: String(b.starter ?? ''),
+      notes: String(b.notes ?? ''),
+      ingredients: Array.isArray(b.ingredients) ? b.ingredients.map(String).filter(Boolean) : [],
+      createdAt: String(b.createdAt ?? new Date().toISOString()),
+      pantryDeducted: b.pantryDeducted === true,
+      steps: Array.isArray(b.steps) ? b.steps.filter((st) => st && typeof st.title === 'string').map((st) => ({
+        id: String(st.id ?? newId()),
+        title: st.title,
+        min: Math.max(0, Number(st.min) || 0),
+        note: String(st.note ?? ''),
+        parallel: st.parallel === true,
+        at: String(st.at ?? ''),
+        endAt: String(st.endAt ?? ''),
+        done: st.done === true,
+      })) : [],
+    })) : [];
+    const wpRaw = d.weekPlan && typeof d.weekPlan === 'object' ? d.weekPlan : {};
+    const weekStart = parseLocalYmd(wpRaw.weekStart) ? wpRaw.weekStart : mondayYmd(new Date());
+    const awakeStart = Math.max(0, Math.min(22, Number.isFinite(Number(wpRaw.awakeStart)) ? Math.round(Number(wpRaw.awakeStart)) : 7));
+    const awakeEnd = Math.max(awakeStart + 1, Math.min(24, Number.isFinite(Number(wpRaw.awakeEnd)) ? Math.round(Number(wpRaw.awakeEnd)) : 22));
+    const wpItems = Array.isArray(wpRaw.items) ? wpRaw.items.filter((it) => it && typeof it.recipeId === 'string').map((it) => ({
+      id: String(it.id ?? newId()),
+      recipeId: String(it.recipeId),
+      locked: it.locked === true,
+      finishAt: typeof it.finishAt === 'string' ? it.finishAt : '',
+    })) : [];
+    const weekPlan = { weekStart, awakeStart, awakeEnd, items: wpItems };
+    const pantry = Array.isArray(d.pantry) ? d.pantry.filter((p) => p && typeof p.name === 'string' && p.name.trim()).map((p) => ({
+      id: String(p.id ?? newId()),
+      name: p.name.trim(),
+      grams: Math.max(0, Math.round(Number(p.grams) || 0)),
+      packGrams: Math.max(50, Math.round(Number(p.packGrams) || 1000)),
+    })) : [];
+    return outLang
+      ? { lang: outLang, starters, recipes, bakes, weekPlan, pantry }
+      : { starters, recipes, bakes, weekPlan, pantry };
+  }
+
+  function showError(msg) {
+    $('err').textContent = msg;
+    $('err').hidden = false;
+    clearTimeout(errTimer);
+    errTimer = setTimeout(() => { $('err').hidden = true; }, 5000);
+  }
+
+  function commit(mutator) {
+    if (board.readOnly) return;
+    state = mutator(state);
+    render();
+    saving++;
+    const p = board.update
+      ? board.update((cur) => mutator(normalize(cur)))
+      : board.setData(state);
+    p.then((res) => { if (res) stored = normalize(res); else stored = state; })
+      .catch(() => {
+        state = stored;
+        render();
+        showError(T().saveErr);
+      })
+      .finally(() => { saving--; });
+  }
+
+  const localDayKey = (d) => d.toLocaleDateString('en-CA');
+  function fmtClock(iso) {
+    if (!iso) return '–';
+    const d = new Date(iso);
+    if (isNaN(d)) return '–';
+    const t = T();
+    const today = localDayKey(new Date());
+    const tmr = localDayKey(new Date(Date.now() + 86400000));
+    const yst = localDayKey(new Date(Date.now() - 86400000));
+    const dk = localDayKey(d);
+    const hm = d.toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' });
+    if (dk === today) return `${t.today} ${hm}`;
+    if (dk === tmr) return `${t.tomorrow} ${hm}`;
+    if (dk === yst) return `${t.yesterday} ${hm}`;
+    return d.toLocaleDateString(t.locale, { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' ' + hm;
+  }
+  function fmtShortTime(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return '–';
+    const t = T();
+    const hm = d.toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' });
+    if (localDayKey(d) === localDayKey(new Date())) return hm;
+    return d.toLocaleDateString(t.locale, { weekday: 'short' }) + ' ' + hm;
+  }
+  function fmtDurationMin(min) {
+    const t = T();
+    if (!min || min <= 0) return t.nowWord;
+    const h = Math.floor(min / 60), m = min % 60;
+    if (h >= 24 && h % 24 === 0 && m === 0) return `${h / 24} ${h === 24 ? t.day1 : t.days}`;
+    if (h && m) return `${h} ${t.hrShort} ${m} ${t.minShort}`;
+    if (h) return `${h} ${t.hrShort}`;
+    return `${m} ${t.minShort}`;
+  }
+  function fmtCountdown(ms, withSeconds) {
+    const t = T();
+    const totalSec = Math.floor(Math.abs(ms) / 1000);
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (d >= 1) return `${d} ${d === 1 ? t.day1 : t.days}${h ? ` ${h} ${t.hrShort}` : ''}`;
+    if (withSeconds && h < 2) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+    if (h >= 1) return `${h} ${t.hrShort}${m ? ` ${m} ${t.minShort}` : ''}`;
+    if (m >= 1) return `${m} ${t.minShort}${withSeconds ? ` ${String(s).padStart(2, '0')} ${t.secShort}` : ''}`;
+    return withSeconds ? `${s} ${t.secShort}` : `< 1 ${t.minShort}`;
+  }
+  function toLocalInputValue(date) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+  function gcalUrl(title, startIso, durationMin, details) {
+    const ms = new Date(startIso).getTime();
+    if (isNaN(ms)) return 'https://calendar.google.com/calendar/render?action=TEMPLATE';
+    const fmt = (ts) => new Date(ts).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const dur = Math.max(10, Number(durationMin) || 15);
+    const p = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: title,
+      dates: `${fmt(ms)}/${fmt(ms + dur * 60000)}`,
+      details: details || '',
+    });
+    return 'https://calendar.google.com/calendar/render?' + p.toString();
+  }
+
+  function starterDueInfo(s, nowMs) {
+    const t = T();
+    const hrs = s.mode === 'room' ? s.roomHours : s.fridgeHours;
+    if (!s.lastFed) return { hrs, dueMs: null, state: 'soon', pct: 100, label: t.notLogged };
+    const fedMs = new Date(s.lastFed).getTime();
+    if (isNaN(fedMs)) return { hrs, dueMs: null, state: 'soon', pct: 100, label: t.invalidDate };
+    const span = hrs * 3600000;
+    const dueMs = fedMs + span;
+    const rem = dueMs - nowMs;
+    const pct = Math.max(0, Math.min(100, ((nowMs - fedMs) / span) * 100));
+    if (rem <= 0) return { hrs, dueMs, rem, state: 'due', pct: 100, label: t.overdueBy(fmtCountdown(rem, false)) };
+    const soonThreshold = Math.min(span * 0.2, 6 * 3600000);
+    return { hrs, dueMs, rem, state: rem <= soonThreshold ? 'soon' : 'ok', pct, label: t.dueIn(fmtCountdown(rem, false)) };
+  }
+
+  const bakeCurStep = (b) => b.steps.find((st) => !st.done) || null;
+
+  function chime() {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      [523.25, 659.25, 783.99].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.16 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.35);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.16); osc.stop(now + idx * 0.16 + 0.38);
+      });
+    } catch { /* audio unavailable */ }
+  }
+
+  function makeConfirmBtn(label, cls, onConfirmed, confirmLabel) {
+    const btn = el('button', cls, label);
+    btn.type = 'button';
+    let timer = 0;
+    btn.addEventListener('click', () => {
+      clearTimeout(timer);
+      if (btn.dataset.sure) {
+        delete btn.dataset.sure;
+        onConfirmed();
+        return;
+      }
+      btn.dataset.sure = '1';
+      btn.classList.add('sure');
+      btn.textContent = confirmLabel || T().sureDel;
+      timer = setTimeout(() => {
+        delete btn.dataset.sure;
+        btn.classList.remove('sure');
+        btn.textContent = label;
+      }, 4000);
+    });
+    return btn;
+  }
+
+  function computeStepOffsets(steps) {
+    let cursor = 0;
+    let prevStart = 0;
+    let prevEnd = 0;
+    const offsets = [];
+    for (let i = 0; i < (steps || []).length; i++) {
+      const dur = Math.max(0, Number(steps[i].min) || 0);
+      const isPar = steps[i].parallel === true && i > 0;
+      if (isPar) {
+        const end = Math.max(prevEnd, prevStart + dur);
+        const start = Math.max(0, end - dur);
+        offsets.push({ startMin: start, endMin: end, parallel: true });
+        cursor = Math.max(cursor, end);
+        prevEnd = end;
+      } else {
+        const start = cursor;
+        const end = start + dur;
+        offsets.push({ startMin: start, endMin: end, parallel: false });
+        prevStart = start;
+        prevEnd = end;
+        cursor = end;
+      }
+    }
+    return { totalMin: cursor, offsets };
+  }
+
+  function buildBakeSteps(recipe, anchorMs, mode) {
+    const { totalMin, offsets } = computeStepOffsets(recipe.steps || []);
+    const baseMs = mode === 'finish' ? anchorMs - totalMin * 60000 : anchorMs;
+    return (recipe.steps || []).map((st, idx) => {
+      const off = offsets[idx];
+      const at = new Date(baseMs + off.startMin * 60000).toISOString();
+      const end = new Date(baseMs + off.endMin * 60000).toISOString();
+      return {
+        id: newId(),
+        title: st.title,
+        min: Math.max(0, Number(st.min) || 0),
+        note: st.note || '',
+        parallel: off.parallel,
+        at,
+        endAt: end,
+        done: false,
+      };
+    });
+  }
+
+  function reanchorBake(bake, fromStepIndex, newStartMs) {
+    const tail = bake.steps.slice(fromStepIndex);
+    const { offsets } = computeStepOffsets(tail);
+    return {
+      ...bake,
+      steps: bake.steps.map((st, idx) => {
+        if (idx < fromStepIndex || st.done) return st;
+        const off = offsets[idx - fromStepIndex];
+        return {
+          ...st,
+          at: new Date(newStartMs + off.startMin * 60000).toISOString(),
+          endAt: new Date(newStartMs + off.endMin * 60000).toISOString(),
+        };
+      }),
+    };
+  }
+
+  function shiftBakeMinutes(bake, deltaMin) {
+    const deltaMs = deltaMin * 60000;
+    return {
+      ...bake,
+      steps: bake.steps.map((st) => st.done ? st : {
+        ...st,
+        at: new Date(new Date(st.at).getTime() + deltaMs).toISOString(),
+        endAt: new Date(new Date(st.endAt).getTime() + deltaMs).toISOString(),
+      }),
+    };
+  }
+
+  function renderHeaderChrome() {
+    const t = T();
+    document.documentElement.lang = lang;
+    $('tablist').setAttribute('aria-label', t.sectionsLabel);
+    $('lbl-starters').textContent = t.tabs.starters;
+    $('lbl-week').textContent = t.tabs.week;
+    $('lbl-bakes').textContent = t.tabs.bakes;
+    $('lbl-recipes').textContent = t.tabs.recipes;
+    $('lbl-pantry').textContent = t.tabs.pantry;
+    $('sound-btn').textContent = soundOn ? t.soundOn : t.soundOff;
+    $('sound-btn').title = t.soundTitle;
+    $('sound-btn').classList.toggle('on', soundOn);
+    $('lang-en').classList.toggle('on', lang === 'en');
+    $('lang-de').classList.toggle('on', lang === 'de');
+  }
+
+  function renderBadges() {
+    const t = T();
+    const now = Date.now();
+    const dueStarters = state.starters.filter((s) => starterDueInfo(s, now).state === 'due').length;
+    const soonStarters = state.starters.filter((s) => starterDueInfo(s, now).state === 'soon').length;
+    const bs = $('b-starters');
+    bs.hidden = state.starters.length === 0;
+    bs.textContent = dueStarters ? `${dueStarters}!` : String(state.starters.length);
+    bs.className = 'badge' + (dueStarters ? ' danger' : soonStarters ? ' warn' : '');
+
+    const activeBakes = state.bakes.filter((b) => bakeCurStep(b) !== null);
+    const dueBakes = activeBakes.filter((b) => {
+      const cur = bakeCurStep(b);
+      return cur && now >= new Date(cur.endAt).getTime();
+    }).length;
+    const bb = $('b-bakes');
+    bb.hidden = activeBakes.length === 0;
+    bb.textContent = dueBakes ? `${dueBakes}!` : String(activeBakes.length);
+    bb.className = 'badge' + (dueBakes ? ' danger' : '');
+
+    const br = $('b-recipes');
+    br.hidden = state.recipes.length === 0;
+    br.textContent = String(state.recipes.length);
+    br.className = 'badge';
+
+    const bw = $('b-week');
+    const wItems = state.weekPlan?.items || [];
+    bw.hidden = wItems.length === 0;
+    if (wItems.length) {
+      const analysis = analyzeWeekPlan(state.weekPlan, state.recipes, state.bakes, state.starters);
+      bw.textContent = analysis.level === 'bad' ? `${wItems.length}!` : String(wItems.length);
+      bw.className = 'badge' + (analysis.level === 'bad' ? ' danger' : analysis.level === 'warn' ? ' warn' : '');
+    }
+
+    const bp = $('b-pantry');
+    const missingCount = computeWeekNeeds(state.weekPlan, state.recipes, state.pantry, 'flours').filter((x) => x.missing > 0).length;
+    bp.hidden = missingCount === 0;
+    if (missingCount > 0) {
+      bp.textContent = `${missingCount}!`;
+      bp.className = 'badge danger';
+    }
+
+    const pill = $('pill-timer');
+    let nextTarget = null;
+    for (const b of activeBakes) {
+      const cur = bakeCurStep(b);
+      if (!cur) continue;
+      const startMs = new Date(cur.at).getTime();
+      const endMs = new Date(cur.endAt).getTime();
+      const targetMs = now < startMs ? startMs : endMs;
+      if (!nextTarget || targetMs < nextTarget.targetMs) nextTarget = { b, cur, startMs, endMs, targetMs };
+    }
+    if (!nextTarget) {
+      pill.hidden = true;
+    } else {
+      const isDue = now >= nextTarget.endMs;
+      const isPre = now < nextTarget.startMs;
+      pill.hidden = false;
+      pill.className = 'pill-timer' + (isDue ? ' due' : '');
+      pill.textContent = isDue
+        ? `${t.duePrefix} ${nextTarget.cur.title}`
+        : isPre
+          ? `${t.startPrefix} ${fmtShortTime(nextTarget.cur.at)}`
+          : `${t.timerPrefix} ${fmtCountdown(nextTarget.endMs - now, true)}`;
+    }
+  }
+
+  function renderStarterForm(existing) {
+    const t = T();
+    const form = el('form', 'panel');
+    form.autocomplete = 'off';
+    const head = el('div', 'panel-head');
+    head.append(el('strong', '', existing ? t.editStarter(existing.name) : t.newStarter));
+    const closeBtn = el('button', 'btn sm', t.cancel);
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => { panel = null; render(); });
+    head.append(closeBtn);
+    form.append(head);
+
+    const grid = el('div', 'form-grid');
+    const mkField = (label, inputEl) => {
+      const f = el('div', 'field');
+      f.append(el('label', '', label), inputEl);
+      return f;
+    };
+
+    const nameIn = el('input'); nameIn.required = true; nameIn.maxLength = 60; nameIn.placeholder = t.fNamePh; nameIn.value = existing?.name ?? '';
+    const grainIn = el('input'); grainIn.maxLength = 30; grainIn.placeholder = t.fGrainPh; grainIn.value = existing?.grain ?? '';
+    const ratioIn = el('input'); ratioIn.maxLength = 30; ratioIn.placeholder = t.fRatioPh; ratioIn.value = existing?.ratio ?? '1:2:2';
+    const fridgeIn = el('input'); fridgeIn.type = 'number'; fridgeIn.min = '1'; fridgeIn.max = '720'; fridgeIn.value = String(existing?.fridgeHours ?? 168);
+    const roomIn = el('input'); roomIn.type = 'number'; roomIn.min = '1'; roomIn.max = '72'; roomIn.value = String(existing?.roomHours ?? 12);
+    const fedIn = el('input'); fedIn.type = 'datetime-local';
+    if (existing?.lastFed && !isNaN(new Date(existing.lastFed))) fedIn.value = toLocalInputValue(new Date(existing.lastFed));
+    const noteIn = el('input'); noteIn.maxLength = 160; noteIn.placeholder = t.fFeedNotePh; noteIn.value = existing?.feedNote ?? '';
+
+    grid.append(
+      mkField(t.fName, nameIn),
+      mkField(t.fGrain, grainIn),
+      mkField(t.fRatio, ratioIn),
+      mkField(t.fFridgeH, fridgeIn),
+      mkField(t.fRoomH, roomIn),
+      mkField(t.fLastFed, fedIn),
+    );
+    form.append(grid, mkField(t.fFeedNote, noteIn));
+
+    const acts = el('div', 'actions');
+    const saveBtn = el('button', 'btn primary', t.save);
+    saveBtn.type = 'submit';
+    acts.append(saveBtn);
+    if (existing) {
+      acts.append(makeConfirmBtn(t.delStarter, 'btn danger', () => {
+        panel = null;
+        commit((d) => ({ ...d, starters: d.starters.filter((s) => s.id !== existing.id) }));
+      }));
+    }
+    form.append(acts);
+
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const name = nameIn.value.trim();
+      if (!name) return;
+      const lastFedIso = fedIn.value ? new Date(fedIn.value).toISOString() : (existing?.lastFed ?? null);
+      const id = existing ? existing.id : newId();
+      const nextStarter = {
+        id, name,
+        grain: grainIn.value.trim(),
+        mode: existing?.mode ?? 'fridge',
+        fridgeHours: Math.max(1, Number(fridgeIn.value) || 168),
+        roomHours: Math.max(1, Number(roomIn.value) || 12),
+        ratio: ratioIn.value.trim() || '1:2:2',
+        feedNote: noteIn.value.trim(),
+        lastFed: lastFedIso,
+        history: existing?.history ?? [],
+      };
+      panel = null;
+      commit((d) => ({
+        ...d,
+        starters: existing
+          ? d.starters.map((s) => (s.id === id ? nextStarter : s))
+          : [...d.starters, nextStarter],
+      }));
+    });
+    return form;
+  }
+
+  function renderFeedManualForm(starter) {
+    const t = T();
+    const form = el('form', 'panel');
+    form.autocomplete = 'off';
+    const head = el('div', 'panel-head');
+    head.append(el('strong', '', t.feedManualTitle(starter.name)));
+    const closeBtn = el('button', 'btn sm', t.cancel);
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => { panel = null; render(); });
+    head.append(closeBtn);
+    form.append(head);
+
+    const grid = el('div', 'form-grid');
+    const timeIn = el('input'); timeIn.type = 'datetime-local'; timeIn.required = true; timeIn.value = toLocalInputValue(new Date());
+    const noteIn = el('input'); noteIn.maxLength = 120; noteIn.placeholder = t.fFeedLogPh; noteIn.value = starter.ratio || '';
+    const f1 = el('div', 'field'); f1.append(el('label', '', t.fWhen), timeIn);
+    const f2 = el('div', 'field'); f2.append(el('label', '', t.fFeedLogNote), noteIn);
+    grid.append(f1, f2);
+    form.append(grid);
+
+    const acts = el('div', 'actions');
+    const btn = el('button', 'btn primary', t.saveFeed);
+    btn.type = 'submit';
+    acts.append(btn);
+    form.append(acts);
+
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const iso = timeIn.value ? new Date(timeIn.value).toISOString() : new Date().toISOString();
+      const note = noteIn.value.trim();
+      panel = null;
+      commit((d) => ({
+        ...d,
+        starters: d.starters.map((s) => s.id !== starter.id ? s : {
+          ...s,
+          lastFed: iso,
+          history: [{ at: iso, note }, ...(s.history || [])].slice(0, 12),
+        }),
+      }));
+    });
+    return form;
+  }
+
+  function renderStartersView(view) {
+    const t = T();
+    const bar = el('div', 'bar-row');
+    bar.append(el('span', 'muted', t.startersHint));
+    const addBtn = el('button', 'btn sm primary edit-only', t.addStarter);
+    addBtn.type = 'button';
+    addBtn.addEventListener('click', () => { panel = { kind: 'starter' }; render(); });
+    bar.append(addBtn);
+    view.append(bar);
+
+    if (panel?.kind === 'starter') {
+      const existing = panel.id ? state.starters.find((s) => s.id === panel.id) : null;
+      view.append(renderStarterForm(existing));
+    } else if (panel?.kind === 'feedManual') {
+      const st = state.starters.find((s) => s.id === panel.id);
+      if (st) view.append(renderFeedManualForm(st));
+    }
+
+    if (!state.starters.length) {
+      const emp = el('div', 'empty');
+      emp.append(el('strong', '', t.noStarters), el('span', '', t.noStartersSub));
+      view.append(emp);
+      return;
+    }
+
+    const now = Date.now();
+    const grid = el('div', 'grid');
+    for (const s of state.starters) {
+      const info = starterDueInfo(s, now);
+      const card = el('div', `card state-${info.state}`);
+      card.dataset.starterId = s.id;
+
+      const top = el('div', 'card-top');
+      const titleWrap = el('div');
+      titleWrap.append(el('div', 'card-title', s.name));
+      if (s.grain) titleWrap.append(el('span', 'tag', s.grain));
+      top.append(titleWrap);
+
+      const seg = el('div', 'seg');
+      const bFridge = el('button', s.mode === 'fridge' ? 'on' : '', `${t.fridge} (${fmtDurationMin(s.fridgeHours * 60)})`);
+      bFridge.type = 'button'; bFridge.disabled = board.readOnly === true;
+      bFridge.addEventListener('click', () => {
+        if (s.mode === 'fridge') return;
+        commit((d) => ({ ...d, starters: d.starters.map((x) => x.id === s.id ? { ...x, mode: 'fridge' } : x) }));
+      });
+      const bRoom = el('button', s.mode === 'room' ? 'on' : '', `${t.active} (${s.roomHours} ${t.hrShort})`);
+      bRoom.type = 'button'; bRoom.disabled = board.readOnly === true;
+      bRoom.addEventListener('click', () => {
+        if (s.mode === 'room') return;
+        commit((d) => ({ ...d, starters: d.starters.map((x) => x.id === s.id ? { ...x, mode: 'room' } : x) }));
+      });
+      seg.append(bFridge, bRoom);
+      top.append(seg);
+      card.append(top);
+
+      const statusLine = el('div', `status-big ${info.state}`, info.label);
+      statusLine.dataset.starterStatus = s.id;
+      const dueSub = el('div', 'muted', info.dueMs ? t.nextFeed(fmtClock(new Date(info.dueMs).toISOString())) : t.firstFeedHint);
+      const prog = el('div', `prog ${info.state}`);
+      const progBar = el('i');
+      progBar.style.width = `${info.pct.toFixed(1)}%`;
+      prog.append(progBar);
+      card.append(statusLine, dueSub, prog);
+
+      const formula = el('div', 'formula');
+      formula.append(el('strong', '', t.ratioLbl(s.ratio)), document.createTextNode(s.feedNote ? ` · ${s.feedNote}` : ''));
+      card.append(formula);
+
+      const lastRow = el('div', 'bar-row');
+      lastRow.append(el('span', 'muted', t.lastFedLbl(fmtClock(s.lastFed))));
+      if (s.history && s.history.length) {
+        const hBtn = el('button', 'link-btn', openHist.has(s.id) ? t.hideHist : t.showHist(s.history.length));
+        hBtn.type = 'button';
+        hBtn.addEventListener('click', () => {
+          if (openHist.has(s.id)) openHist.delete(s.id); else openHist.add(s.id);
+          render();
+        });
+        lastRow.append(hBtn);
+      }
+      card.append(lastRow);
+
+      if (openHist.has(s.id) && s.history?.length) {
+        const hist = el('div', 'hist');
+        for (const h of s.history.slice(0, 5)) {
+          const row = el('div', 'hist-row');
+          row.append(el('span', '', fmtClock(h.at)), el('span', '', h.note || s.ratio));
+          hist.append(row);
+        }
+        card.append(hist);
+      }
+
+      const acts = el('div', 'actions');
+      const feedBtn = el('button', 'btn primary edit-only', t.fedNow);
+      feedBtn.type = 'button';
+      feedBtn.addEventListener('click', () => {
+        const nowIso = new Date().toISOString();
+        const note = `${s.ratio} (${s.mode === 'room' ? t.active : t.fridge})`;
+        commit((d) => ({
+          ...d,
+          starters: d.starters.map((x) => x.id !== s.id ? x : {
+            ...x,
+            lastFed: nowIso,
+            history: [{ at: nowIso, note }, ...(x.history || [])].slice(0, 12),
+          }),
+        }));
+      });
+      acts.append(feedBtn);
+
+      const manBtn = el('button', 'btn sm edit-only', t.pickTime);
+      manBtn.type = 'button';
+      manBtn.addEventListener('click', () => { panel = { kind: 'feedManual', id: s.id }; render(); });
+      acts.append(manBtn);
+
+      if (info.dueMs) {
+        const calA = el('a', 'btn sm', t.calEvent);
+        calA.href = gcalUrl(
+          t.calFeedTitle(s.name, s.ratio),
+          new Date(info.dueMs).toISOString(),
+          15,
+          `${s.feedNote || s.ratio}\n${t.calFeedMode(s.mode === 'room' ? t.roomTemp : t.fridge, fmtDurationMin(info.hrs * 60))}`
+        );
+        calA.target = '_blank';
+        calA.rel = 'noopener';
+        acts.append(calA);
+      }
+
+      const editBtn = el('button', 'btn sm edit-only', t.edit);
+      editBtn.type = 'button';
+      editBtn.addEventListener('click', () => { panel = { kind: 'starter', id: s.id }; render(); });
+      acts.append(editBtn);
+
+      card.append(acts);
+      grid.append(card);
+    }
+    view.append(grid);
+  }
+
+  function renderStartBakePanel(preselectRecipeId) {
+    const t = T();
+    const form = el('form', 'panel');
+    form.autocomplete = 'off';
+    const head = el('div', 'panel-head');
+    head.append(el('strong', '', t.startBakeTitle));
+    const closeBtn = el('button', 'btn sm', t.cancel);
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => { panel = null; render(); });
+    head.append(closeBtn);
+    form.append(head);
+
+    const recSel = el('select');
+    for (const r of state.recipes) {
+      const opt = el('option', '', `${r.name}${r.starter ? ` (${r.starter})` : ''}`);
+      opt.value = r.id;
+      if (r.id === preselectRecipeId) opt.selected = true;
+      recSel.append(opt);
+    }
+    const modeSel = el('select');
+    modeSel.append(
+      Object.assign(el('option', '', t.modeNow), { value: 'now' }),
+      Object.assign(el('option', '', t.modeStart), { value: 'start' }),
+      Object.assign(el('option', '', t.modeFinish), { value: 'finish' }),
+    );
+    const timeIn = el('input');
+    timeIn.type = 'datetime-local';
+    timeIn.value = toLocalInputValue(new Date(Date.now() + 24 * 3600000));
+    const timeField = el('div', 'field');
+    const timeLbl = el('label', '', t.fTime);
+    timeField.append(timeLbl, timeIn);
+    timeField.hidden = true;
+
+    const grid = el('div', 'form-grid');
+    const fRec = el('div', 'field'); fRec.append(el('label', '', t.fRecipe), recSel);
+    const fMode = el('div', 'field'); fMode.append(el('label', '', t.fPlanning), modeSel);
+    grid.append(fRec, fMode, timeField);
+    form.append(grid);
+
+    const preview = el('div', 'summary-box');
+    form.append(preview);
+
+    function updatePreview() {
+      const r = state.recipes.find((x) => x.id === recSel.value) || state.recipes[0];
+      if (!r) { preview.textContent = ''; return; }
+      const m = modeSel.value;
+      timeField.hidden = m === 'now';
+      timeLbl.textContent = m === 'finish' ? t.fFinishBy : t.fStartAt;
+      const anchor = m === 'now' ? Date.now() : (timeIn.value ? new Date(timeIn.value).getTime() : Date.now());
+      const steps = buildBakeSteps(r, isNaN(anchor) ? Date.now() : anchor, m === 'finish' ? 'finish' : 'start');
+      if (!steps.length) { preview.textContent = t.noStepsYet; return; }
+      const totalMin = recipeTotalMin(r);
+      preview.textContent = t.previewLine(fmtClock(steps[0].at), fmtClock(steps[steps.length - 1].endAt), fmtDurationMin(totalMin), steps.length);
+    }
+    recSel.addEventListener('change', updatePreview);
+    modeSel.addEventListener('change', () => {
+      if (modeSel.value === 'start') timeIn.value = toLocalInputValue(new Date(Date.now() + 3600000));
+      if (modeSel.value === 'finish') {
+        const r = state.recipes.find((x) => x.id === recSel.value);
+        const totalMin = r ? recipeTotalMin(r) : 1080;
+        const d = new Date(Date.now() + Math.max(totalMin + 60, 12 * 60) * 60000);
+        d.setMinutes(0, 0, 0);
+        timeIn.value = toLocalInputValue(d);
+      }
+      updatePreview();
+    });
+    timeIn.addEventListener('input', updatePreview);
+    updatePreview();
+
+    const acts = el('div', 'actions');
+    const goBtn = el('button', 'btn primary', t.createBake);
+    goBtn.type = 'submit';
+    acts.append(goBtn);
+    form.append(acts);
+
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const r = state.recipes.find((x) => x.id === recSel.value);
+      if (!r || !r.steps.length) return;
+      const m = modeSel.value;
+      const anchor = m === 'now' ? Date.now() : new Date(timeIn.value).getTime();
+      const steps = buildBakeSteps(r, isNaN(anchor) ? Date.now() : anchor, m === 'finish' ? 'finish' : 'start');
+      const bake = {
+        id: newId(),
+        recipeId: r.id,
+        recipeName: r.name,
+        starter: r.starter,
+        notes: r.notes,
+        ingredients: [...r.ingredients],
+        createdAt: new Date().toISOString(),
+        steps,
+      };
+      panel = null;
+      activeTab = 'bakes';
+      commit((d) => ({ ...d, bakes: [bake, ...d.bakes] }));
+    });
+    return form;
+  }
+
+  function renderBakesView(view) {
+    const t = T();
+    const bar = el('div', 'bar-row');
+    bar.append(el('span', 'muted', t.bakesHint));
+    if (state.recipes.length) {
+      const startBtn = el('button', 'btn sm primary edit-only', t.startBakeBtn);
+      startBtn.type = 'button';
+      startBtn.addEventListener('click', () => { panel = { kind: 'startBake', recipeId: state.recipes[0].id }; render(); });
+      bar.append(startBtn);
+    }
+    view.append(bar);
+
+    if (panel?.kind === 'startBake' && state.recipes.length) {
+      view.append(renderStartBakePanel(panel.recipeId));
+    }
+
+    if (!state.bakes.length) {
+      const emp = el('div', 'empty');
+      emp.append(
+        el('strong', '', t.noBakes),
+        el('span', '', state.recipes.length ? t.noBakesSub : t.noBakesNoRec)
+      );
+      view.append(emp);
+      return;
+    }
+
+    const now = Date.now();
+    for (const b of state.bakes) {
+      const card = el('div', 'card');
+      const curIdx = b.steps.findIndex((st) => !st.done);
+      const cur = curIdx >= 0 ? b.steps[curIdx] : null;
+      const doneCount = b.steps.filter((st) => st.done).length;
+      const lastStep = b.steps[b.steps.length - 1];
+
+      const top = el('div', 'card-top');
+      const tw = el('div');
+      tw.append(el('div', 'card-title', b.recipeName));
+      const subParts = [];
+      if (b.starter) subParts.push(b.starter);
+      if (lastStep) subParts.push(t.readyAround(fmtClock(lastStep.endAt)));
+      tw.append(el('div', 'muted', subParts.join(' · ')));
+      top.append(tw);
+
+      const topActs = el('div', 'actions');
+      topActs.style.marginTop = '0';
+      if (b.ingredients.length) {
+        const iBtn = el('button', 'btn sm', openIng.has(b.id) ? t.hideIng : t.showIng(b.ingredients.length));
+        iBtn.type = 'button';
+        iBtn.addEventListener('click', () => {
+          if (openIng.has(b.id)) openIng.delete(b.id); else openIng.add(b.id);
+          render();
+        });
+        topActs.append(iBtn);
+
+        if (b.pantryDeducted) {
+          topActs.append(el('span', 'pill-ok', t.deductBakeDone));
+        } else if (!board.readOnly) {
+          const matches = bakePantryMatches(b.ingredients, state.pantry);
+          if (matches.size > 0) {
+            const summary = [...matches.values()].map((m) => `${m.name} (−${fmtGrams(m.grams)})`).join(', ');
+            const dedBtn = makeConfirmBtn(t.deductBakeBtn, 'btn sm edit-only', () => {
+              commit((d) => {
+                const liveMatches = bakePantryMatches(b.ingredients, d.pantry);
+                return {
+                  ...d,
+                  pantry: d.pantry.map((p) => {
+                    const hit = liveMatches.get(normIngKey(p.name));
+                    return hit ? { ...p, grams: Math.max(0, p.grams - hit.grams) } : p;
+                  }),
+                  bakes: d.bakes.map((x) => x.id === b.id ? { ...x, pantryDeducted: true } : x),
+                };
+              });
+            }, t.deductBakeSure);
+            dedBtn.title = t.deductBakeTip(summary);
+            topActs.append(dedBtn);
+          } else {
+            const noMatchBtn = el('button', 'btn sm edit-only', t.deductBakeBtn);
+            noMatchBtn.type = 'button';
+            noMatchBtn.disabled = true;
+            noMatchBtn.title = t.deductBakeNone;
+            topActs.append(noMatchBtn);
+          }
+        }
+      }
+      if (b.steps.length) {
+        const planSummary = b.steps.map((st) => `${fmtShortTime(st.at)} – ${st.title} (${fmtDurationMin(st.min)})`).join('\n');
+        const allCal = el('a', 'btn sm', t.fullPlanCal);
+        allCal.href = gcalUrl(
+          t.bakePlanTitle(b.recipeName),
+          b.steps[0].at,
+          Math.min(480, Math.max(30, b.steps.reduce((a, s) => a + s.min, 0))),
+          `${b.notes ? b.notes + '\n\n' : ''}${t.scheduleHdr}\n${planSummary}`
+        );
+        allCal.target = '_blank';
+        allCal.rel = 'noopener';
+        topActs.append(allCal);
+      }
+      topActs.append(makeConfirmBtn(t.finish, 'btn sm danger edit-only', () => {
+        commit((d) => ({ ...d, bakes: d.bakes.filter((x) => x.id !== b.id) }));
+      }));
+      top.append(topActs);
+      card.append(top);
+
+      if (openIng.has(b.id) && b.ingredients.length) {
+        const ul = el('ul', 'ing-list');
+        for (const ing of b.ingredients) ul.append(el('li', '', ing));
+        card.append(ul);
+      }
+
+      if (cur) {
+        const startMs = new Date(cur.at).getTime();
+        const endMs = new Date(cur.endAt).getTime();
+        const isPre = now < startMs;
+        const isDue = now >= endMs;
+        const hero = el('div', 'hero' + (isDue ? ' due' : ''));
+        hero.dataset.bakeHero = b.id;
+
+        const hTop = el('div', 'hero-top');
+        hTop.append(
+          el('strong', '', t.stepOf(curIdx + 1, b.steps.length, cur.title)),
+          el('span', 'muted', isPre ? t.startsClock(fmtClock(cur.at)) : t.endsClock(fmtClock(cur.endAt)))
+        );
+        const cd = el('div', 'countdown', isPre
+          ? t.startsIn(fmtCountdown(startMs - now, true))
+          : isDue
+            ? t.overdueStep(fmtCountdown(now - endMs, true))
+            : t.remTime(fmtCountdown(endMs - now, true)));
+        cd.dataset.bakeCd = b.id;
+        hero.append(hTop, cd);
+        if (cur.note) {
+          const det = el('div', 'step-detail');
+          det.append(el('span', 'step-detail-lbl', t.stepGuideLbl), document.createTextNode(cur.note));
+          hero.append(det);
+        }
+        const nextStep = b.steps[curIdx + 1];
+        const parSteps = b.steps
+          .map((st, idx) => ({ st, idx }))
+          .filter(({ st, idx }) => idx > curIdx && st.parallel && !st.done && new Date(st.at).getTime() < endMs);
+        for (const { st: ps, idx: pIdx } of parSteps) {
+          const pStart = new Date(ps.at).getTime();
+          const pEnd = new Date(ps.endAt).getTime();
+          if (now >= pStart) {
+            const pBan = el('div', 'par-banner');
+            const pLeft = el('div');
+            pLeft.append(
+              el('strong', '', t.parNow(fmtShortTime(ps.at), fmtShortTime(ps.endAt), ps.title)),
+              document.createTextNode(' · ')
+            );
+            const pCd = el('span', '', now >= pEnd ? t.overdueStep(fmtCountdown(now - pEnd, true)) : t.remTime(fmtCountdown(pEnd - now, true)));
+            pCd.dataset.bakeParCd = `${b.id}:${ps.id}`;
+            pLeft.append(pCd);
+            const pDone = el('button', 'btn sm edit-only', t.parDoneBtn);
+            pDone.type = 'button';
+            pDone.addEventListener('click', () => {
+              commit((d) => ({
+                ...d,
+                bakes: d.bakes.map((x) => x.id !== b.id ? x : {
+                  ...x,
+                  steps: x.steps.map((s2, i2) => i2 === pIdx ? { ...s2, done: true } : s2),
+                }),
+              }));
+            });
+            pBan.append(pLeft, pDone);
+            hero.append(pBan);
+          } else {
+            hero.append(el('div', 'muted', t.parUpcoming(fmtShortTime(ps.at), fmtDurationMin(ps.min), ps.title)));
+          }
+        }
+        const nextSeq = b.steps.slice(curIdx + 1).find((st) => !st.done && !st.parallel);
+        if (nextSeq) hero.append(el('div', 'muted', t.nextUp(fmtShortTime(nextSeq.at), nextSeq.title)));
+
+        const hActs = el('div', 'actions');
+        const doneBtn = el('button', 'btn primary edit-only', nextStep ? t.doneNext : t.breadReady);
+        doneBtn.type = 'button';
+        doneBtn.addEventListener('click', () => {
+          commit((d) => ({
+            ...d,
+            bakes: d.bakes.map((x) => x.id !== b.id ? x : {
+              ...x,
+              steps: x.steps.map((st, idx) => idx === curIdx ? { ...st, done: true } : st),
+            }),
+          }));
+        });
+        hActs.append(doneBtn);
+
+        const plusBtn = el('button', 'btn sm edit-only', '+15 min');
+        plusBtn.type = 'button';
+        plusBtn.title = t.shiftTip;
+        plusBtn.addEventListener('click', () => {
+          commit((d) => ({ ...d, bakes: d.bakes.map((x) => x.id === b.id ? shiftBakeMinutes(x, 15) : x) }));
+        });
+        hActs.append(plusBtn);
+
+        const nowBtn = el('button', 'btn sm edit-only', t.reanchorBtn);
+        nowBtn.type = 'button';
+        nowBtn.title = t.reanchorTip;
+        nowBtn.addEventListener('click', () => {
+          const anchor = Date.now();
+          commit((d) => ({ ...d, bakes: d.bakes.map((x) => x.id === b.id ? reanchorBake(x, curIdx, anchor) : x) }));
+        });
+        hActs.append(nowBtn);
+
+        const stepCal = el('a', 'btn sm', isPre ? t.startEvent : t.timerEvent);
+        const reminderIso = isPre ? cur.at : cur.endAt;
+        const reminderTitle = isPre
+          ? `${b.recipeName}: ${cur.title}`
+          : (nextStep ? `${b.recipeName}: ${nextStep.title}` : `${b.recipeName}: ${t.doneWord}`);
+        stepCal.href = gcalUrl(reminderTitle, reminderIso, 15, cur.note || b.notes);
+        stepCal.target = '_blank';
+        stepCal.rel = 'noopener';
+        hActs.append(stepCal);
+
+        hero.append(hActs);
+        card.append(hero);
+      } else {
+        const doneHero = el('div', 'hero');
+        doneHero.append(el('strong', '', t.allDone));
+        card.append(doneHero);
+      }
+
+      const prog = el('div', 'prog' + (doneCount === b.steps.length ? ' ok' : ''));
+      const pi = el('i');
+      pi.style.width = `${b.steps.length ? (doneCount / b.steps.length) * 100 : 0}%`;
+      prog.append(pi);
+      card.append(prog);
+
+      const tl = el('div', 'timeline');
+      b.steps.forEach((st, idx) => {
+        const row = el('div', 'tstep' + (st.done ? ' done' : idx === curIdx ? ' cur' : '') + (st.parallel ? ' par' : ''));
+        const chk = el('button', 'chk');
+        chk.type = 'button';
+        chk.disabled = board.readOnly === true;
+        chk.setAttribute('aria-label', t.markDoneAria(st.title));
+        if (st.done) chk.innerHTML = CHECK_SVG;
+        chk.addEventListener('click', () => {
+          commit((d) => ({
+            ...d,
+            bakes: d.bakes.map((x) => x.id !== b.id ? x : {
+              ...x,
+              steps: x.steps.map((s2, i2) => i2 === idx ? { ...s2, done: !s2.done } : s2),
+            }),
+          }));
+        });
+
+        const rangeLabel = st.endAt ? `${fmtShortTime(st.at)}–${fmtShortTime(st.endAt)}` : fmtShortTime(st.at);
+        const tTime = el('div', 'tstep-time', rangeLabel);
+        const body = el('div');
+        const titleEl = el('div', 'tstep-title', `${st.title} (${fmtDurationMin(st.min)})`);
+        if (st.parallel) {
+          const pill = el('span', 'par-pill', t.parPill);
+          pill.title = t.parTip;
+          titleEl.append(pill);
+        }
+        body.append(titleEl);
+        if (st.note) body.append(el('div', 'tstep-meta', st.note));
+
+        row.append(chk, tTime, body);
+        if (!st.done) {
+          const cal = el('a', 'btn sm tstep-cal', t.eventShort);
+          cal.href = gcalUrl(`${b.recipeName}: ${st.title}`, st.at, Math.min(60, Math.max(15, st.min)), st.note || '');
+          cal.target = '_blank';
+          cal.rel = 'noopener';
+          row.append(cal);
+        }
+        tl.append(row);
+      });
+      card.append(tl);
+      view.append(card);
+    }
+  }
+
+  function renderRecipeForm(existing) {
+    const t = T();
+    const form = el('form', 'panel');
+    form.autocomplete = 'off';
+    const head = el('div', 'panel-head');
+    head.append(el('strong', '', existing ? t.editRecipe(existing.name) : t.newRecipeTitle));
+    const closeBtn = el('button', 'btn sm', t.cancel);
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => { panel = null; render(); });
+    head.append(closeBtn);
+    form.append(head);
+
+    const grid = el('div', 'form-grid');
+    const nameIn = el('input'); nameIn.required = true; nameIn.maxLength = 80; nameIn.placeholder = t.fRecNamePh; nameIn.value = existing?.name ?? '';
+    const starterIn = el('input'); starterIn.maxLength = 50; starterIn.placeholder = t.fStarterPh; starterIn.value = existing?.starter ?? (state.starters[0]?.name ?? '');
+    starterIn.setAttribute('list', 'starter-names');
+    const dl = el('datalist'); dl.id = 'starter-names';
+    for (const s of state.starters) dl.append(Object.assign(el('option'), { value: s.name }));
+    const notesIn = el('input'); notesIn.maxLength = 180; notesIn.placeholder = t.fNotesPh; notesIn.value = existing?.notes ?? '';
+
+    const f1 = el('div', 'field'); f1.append(el('label', '', t.fRecName), nameIn);
+    const f2 = el('div', 'field'); f2.append(el('label', '', t.fStarter), starterIn, dl);
+    const f3 = el('div', 'field'); f3.append(el('label', '', t.fNotes), notesIn);
+    grid.append(f1, f2, f3);
+    form.append(grid);
+
+    const ingIn = el('textarea');
+    ingIn.placeholder = t.fIngPh;
+    ingIn.value = (existing?.ingredients || []).join('\n');
+    const fIng = el('div', 'field'); fIng.append(el('label', '', t.fIng), ingIn);
+    form.append(fIng);
+
+    const stepsWrap = el('div', 'field');
+    stepsWrap.append(el('label', '', t.fSteps));
+    const stepsList = el('div');
+    stepsList.style.display = 'flex';
+    stepsList.style.flexDirection = 'column';
+    stepsList.style.gap = '6px';
+
+    let draftSteps = existing?.steps?.length
+      ? existing.steps.map((st) => ({ ...st, parallel: st.parallel === true }))
+      : t.defaultSteps.map((st) => ({ id: newId(), ...st }));
+
+    function syncDraftFromDom() {
+      const rows = [...stepsList.querySelectorAll('.step-row')];
+      draftSteps = rows.map((r, idx) => {
+        const ins = r.querySelectorAll('input');
+        const h = Math.max(0, Number(ins[1].value) || 0);
+        const m = Math.max(0, Number(ins[2].value) || 0);
+        return {
+          id: draftSteps[idx]?.id || newId(),
+          title: ins[0].value,
+          min: h * 60 + m,
+          parallel: idx > 0 && ins[3].checked,
+          note: ins[4].value,
+        };
+      });
+    }
+
+    function drawSteps() {
+      stepsList.replaceChildren();
+      draftSteps.forEach((st, idx) => {
+        const row = el('div', 'step-row');
+        const tIn = el('input'); tIn.placeholder = t.phStep; tIn.required = true; tIn.value = st.title;
+        const hIn = el('input'); hIn.type = 'number'; hIn.min = '0'; hIn.max = '96'; hIn.placeholder = t.phHrs; hIn.title = t.phHrs; hIn.value = String(Math.floor(st.min / 60));
+        const mIn = el('input'); mIn.type = 'number'; mIn.min = '0'; mIn.max = '59'; mIn.placeholder = t.phMin; mIn.title = t.phMin; mIn.value = String(st.min % 60);
+        const parLbl = el('label', 'par-chk' + (idx > 0 && st.parallel ? ' on' : ''));
+        parLbl.title = idx === 0 ? t.parFirstTip : t.parTip;
+        const parIn = el('input'); parIn.type = 'checkbox'; parIn.checked = idx > 0 && st.parallel === true; parIn.disabled = idx === 0;
+        parIn.addEventListener('change', () => parLbl.classList.toggle('on', parIn.checked));
+        parLbl.append(parIn, document.createTextNode('∥'));
+        const nIn = el('input'); nIn.placeholder = t.phNote; nIn.value = st.note || '';
+
+        const acts = el('div', 'step-row-acts');
+        const up = el('button', 'mini-btn', '↑'); up.type = 'button'; up.disabled = idx === 0;
+        up.addEventListener('click', () => {
+          syncDraftFromDom();
+          [draftSteps[idx - 1], draftSteps[idx]] = [draftSteps[idx], draftSteps[idx - 1]];
+          if (draftSteps[0]) draftSteps[0].parallel = false;
+          drawSteps();
+        });
+        const dn = el('button', 'mini-btn', '↓'); dn.type = 'button'; dn.disabled = idx === draftSteps.length - 1;
+        dn.addEventListener('click', () => {
+          syncDraftFromDom();
+          [draftSteps[idx + 1], draftSteps[idx]] = [draftSteps[idx], draftSteps[idx + 1]];
+          if (draftSteps[0]) draftSteps[0].parallel = false;
+          drawSteps();
+        });
+        const rm = el('button', 'mini-btn', '×'); rm.type = 'button'; rm.disabled = draftSteps.length <= 1;
+        rm.addEventListener('click', () => {
+          syncDraftFromDom();
+          draftSteps.splice(idx, 1);
+          if (draftSteps[0]) draftSteps[0].parallel = false;
+          drawSteps();
+        });
+        acts.append(up, dn, rm);
+        row.append(tIn, hIn, mIn, parLbl, nIn, acts);
+        stepsList.append(row);
+      });
+    }
+    drawSteps();
+
+    const addStepBtn = el('button', 'btn sm', t.addStep);
+    addStepBtn.type = 'button';
+    addStepBtn.style.alignSelf = 'flex-start';
+    addStepBtn.addEventListener('click', () => {
+      syncDraftFromDom();
+      draftSteps.push({ id: newId(), title: '', min: 30, note: '', parallel: false });
+      drawSteps();
+    });
+    stepsWrap.append(stepsList, addStepBtn);
+    form.append(stepsWrap);
+
+    const acts = el('div', 'actions');
+    const saveBtn = el('button', 'btn primary', t.saveRecipe);
+    saveBtn.type = 'submit';
+    acts.append(saveBtn);
+    form.append(acts);
+
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      syncDraftFromDom();
+      const name = nameIn.value.trim();
+      const cleanSteps = draftSteps.map((st, idx) => ({
+        id: st.id || newId(),
+        title: st.title.trim(),
+        min: Math.max(0, Number(st.min) || 0),
+        note: st.note.trim(),
+        parallel: idx > 0 && st.parallel === true,
+      })).filter((st) => st.title);
+      if (!name || !cleanSteps.length) return;
+      const id = existing ? existing.id : newId();
+      const nextRecipe = {
+        id, name,
+        starter: starterIn.value.trim(),
+        notes: notesIn.value.trim(),
+        ingredients: ingIn.value.split('\n').map((l) => l.trim()).filter(Boolean),
+        steps: cleanSteps,
+      };
+      panel = null;
+      commit((d) => ({
+        ...d,
+        recipes: existing
+          ? d.recipes.map((r) => r.id === id ? nextRecipe : r)
+          : [...d.recipes, nextRecipe],
+      }));
+    });
+    return form;
+  }
+
+  function renderRecipesView(view) {
+    const t = T();
+    const bar = el('div', 'bar-row');
+    bar.append(el('span', 'muted', t.recipesHint));
+    const addBtn = el('button', 'btn sm primary edit-only', t.newRecipeBtn);
+    addBtn.type = 'button';
+    addBtn.addEventListener('click', () => { panel = { kind: 'recipe' }; render(); });
+    bar.append(addBtn);
+    view.append(bar);
+
+    if (panel?.kind === 'recipe') {
+      const existing = panel.id ? state.recipes.find((r) => r.id === panel.id) : null;
+      view.append(renderRecipeForm(existing));
+    } else if (panel?.kind === 'startBake' && state.recipes.length) {
+      view.append(renderStartBakePanel(panel.recipeId));
+    }
+
+    if (!state.recipes.length) {
+      const emp = el('div', 'empty');
+      emp.append(el('strong', '', t.noRecipes), el('span', '', t.noRecipesSub));
+      view.append(emp);
+      return;
+    }
+
+    const grid = el('div', 'grid');
+    for (const r of state.recipes) {
+      const card = el('div', 'card');
+      const totalMin = recipeTotalMin(r);
+
+      const top = el('div', 'card-top');
+      const tw = el('div');
+      tw.append(el('div', 'card-title', r.name));
+      const meta = [r.starter, t.approx(fmtDurationMin(totalMin)), t.stepsCount(r.steps.length)].filter(Boolean).join(' · ');
+      tw.append(el('div', 'muted', meta));
+      top.append(tw);
+      if (r.starter) top.append(el('span', 'tag', r.starter));
+      card.append(top);
+
+      if (r.notes) card.append(el('div', 'muted', r.notes));
+
+      if (r.ingredients.length) {
+        const ul = el('ul', 'ing-list');
+        for (const ing of r.ingredients) ul.append(el('li', '', ing));
+        card.append(ul);
+      }
+
+      if (r.steps.length) {
+        const ol = el('ol', 'step-preview');
+        for (const st of r.steps) {
+          const li = el('li');
+          li.append(el('strong', '', st.title), document.createTextNode(` · ${fmtDurationMin(st.min)}`));
+          if (st.parallel) {
+            const pp = el('span', 'par-pill', t.parPill);
+            pp.title = t.parTip;
+            li.append(pp);
+          }
+          if (st.note) li.append(document.createTextNode(` (${st.note})`));
+          ol.append(li);
+        }
+        card.append(ol);
+      }
+
+      const acts = el('div', 'actions');
+      const startBtn = el('button', 'btn primary edit-only', t.launchBake);
+      startBtn.type = 'button';
+      startBtn.addEventListener('click', () => {
+        activeTab = 'bakes';
+        panel = { kind: 'startBake', recipeId: r.id };
+        render();
+      });
+      const editBtn = el('button', 'btn sm edit-only', t.edit);
+      editBtn.type = 'button';
+      editBtn.addEventListener('click', () => { panel = { kind: 'recipe', id: r.id }; render(); });
+      acts.append(startBtn, editBtn, makeConfirmBtn(t.del, 'btn sm danger edit-only', () => {
+        commit((d) => ({ ...d, recipes: d.recipes.filter((x) => x.id !== r.id) }));
+      }));
+      card.append(acts);
+      grid.append(card);
+    }
+    view.append(grid);
+  }
+
+  // ===== WEEKLY PLANNER ENGINE =====
+
+  const OVEN_RE = /ofen|vorheiz|backen|anbacken|ausbacken|schwaden|pizzastein|oven|preheat|bake|steam|dutch/i;
+  const MORNING_RE = /brötchen|frühstück|semmel|baguette|roll|bun|breakfast|brioche/i;
+  const EVENING_RE = /pizza|focaccia|fladen|flatbread/i;
+  const isOvenStep = (st) => OVEN_RE.test((st.title || '') + ' ' + (st.note || ''));
+
+  function isoWeekNumber(ymd) {
+    const d = parseLocalYmd(ymd) || new Date();
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil((((t - yearStart) / 86400000) + 1) / 7);
+  }
+
+  function hourFloat(ms) {
+    const d = new Date(ms);
+    return d.getHours() + d.getMinutes() / 60;
+  }
+
+  function isAwakeMs(ms, awakeStart, awakeEnd) {
+    const h = hourFloat(ms);
+    return h >= awakeStart && h <= awakeEnd;
+  }
+
+  function recipeTotalMin(r) {
+    return computeStepOffsets(r?.steps || []).totalMin;
+  }
+
+  function simulatePlanItem(item, recipe) {
+    if (!recipe || !recipe.steps.length) return null;
+    const finMs = new Date(item.finishAt).getTime();
+    if (isNaN(finMs)) return null;
+    const steps = buildBakeSteps(recipe, finMs, 'finish');
+    const startMs = new Date(steps[0].at).getTime();
+    const endMs = new Date(steps[steps.length - 1].endAt).getTime();
+    const ovenBlocks = [];
+    for (const st of steps) {
+      if (!isOvenStep(st)) continue;
+      const a = new Date(st.at).getTime(), b = new Date(st.endAt).getTime();
+      const prev = ovenBlocks[ovenBlocks.length - 1];
+      if (prev && a <= prev[1] + 5 * 60000) prev[1] = Math.max(prev[1], b);
+      else ovenBlocks.push([a, b]);
+    }
+    return { item, recipe, steps, startMs, endMs, ovenBlocks };
+  }
+
+  function analyzeWeekPlan(wp, recipes, activeBakes, starters) {
+    const t = T();
+    const startDay = parseLocalYmd(wp.weekStart) || parseLocalYmd(mondayYmd(new Date()));
+    const weekStartMs = startDay.getTime();
+    const weekEndMs = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + 7, 0, 0, 0, 0).getTime();
+    const nowMs = Date.now();
+    const errors = [];
+    const warnings = [];
+    const tips = [];
+    const itemStatus = new Map();
+    const plans = [];
+
+    const recById = new Map(recipes.map((r) => [r.id, r]));
+    for (const it of wp.items || []) {
+      const r = recById.get(it.recipeId);
+      if (!r) {
+        errors.push(t.wkErrDeleted);
+        itemStatus.set(it.id, 'bad');
+        continue;
+      }
+      const sim = simulatePlanItem(it, r);
+      if (!sim) {
+        errors.push(t.wkErrInvalid(r.name));
+        itemStatus.set(it.id, 'bad');
+        continue;
+      }
+      plans.push(sim);
+      itemStatus.set(it.id, 'ok');
+    }
+
+    const mark = (id, level) => {
+      const cur = itemStatus.get(id) || 'ok';
+      if (level === 'bad' || (level === 'warn' && cur === 'ok')) itemStatus.set(id, level);
+    };
+
+    const runningSims = [];
+    for (const b of activeBakes || []) {
+      const open = b.steps.filter((st) => !st.done);
+      if (!open.length) continue;
+      const ovenBlocks = [];
+      for (const st of open) {
+        if (!isOvenStep(st)) continue;
+        const a = new Date(st.at).getTime(), e = new Date(st.endAt).getTime();
+        if (e < weekStartMs || a > weekEndMs) continue;
+        const prev = ovenBlocks[ovenBlocks.length - 1];
+        if (prev && a <= prev[1] + 5 * 60000) prev[1] = Math.max(prev[1], e);
+        else ovenBlocks.push([a, e]);
+      }
+      if (ovenBlocks.length) runningSims.push({ name: b.recipeName, ovenBlocks });
+    }
+
+    const starterDays = new Map();
+    const nightStepKeys = new Set();
+
+    for (const p of plans) {
+      let nightHits = 0;
+      let firstNight = null;
+      for (const st of p.steps) {
+        const atMs = new Date(st.at).getTime();
+        if (!isAwakeMs(atMs, wp.awakeStart, wp.awakeEnd)) {
+          nightHits++;
+          nightStepKeys.add(`${p.item.id}:${st.at}`);
+          if (!firstNight) firstNight = `${st.title} (${fmtShortTime(st.at)})`;
+        }
+      }
+      if (!isAwakeMs(p.endMs, wp.awakeStart, wp.awakeEnd)) {
+        nightHits++;
+        if (!firstNight) firstNight = `${t.wkFinishWord} (${fmtShortTime(new Date(p.endMs).toISOString())})`;
+      }
+      if (nightHits > 0) {
+        errors.push(t.wkErrNight(p.recipe.name, nightHits, firstNight));
+        mark(p.item.id, 'bad');
+      }
+
+      if (p.endMs > weekEndMs) {
+        errors.push(t.wkErrAfter(p.recipe.name, fmtClock(new Date(p.endMs).toISOString())));
+        mark(p.item.id, 'bad');
+      } else if (p.endMs < weekStartMs) {
+        errors.push(t.wkErrBefore(p.recipe.name));
+        mark(p.item.id, 'bad');
+      } else if (p.startMs < weekStartMs - 18 * 3600000) {
+        warnings.push(t.wkWarnEarly(p.recipe.name, fmtClock(new Date(p.startMs).toISOString())));
+        mark(p.item.id, 'warn');
+      }
+
+      if (p.startMs < nowMs - 10 * 60000 && p.endMs >= nowMs) {
+        warnings.push(t.wkWarnPastStart(p.recipe.name, fmtClock(new Date(p.startMs).toISOString())));
+        mark(p.item.id, 'warn');
+      } else if (p.endMs < nowMs && weekEndMs > nowMs) {
+        warnings.push(t.wkWarnPastEnd(p.recipe.name));
+        mark(p.item.id, 'warn');
+      }
+
+      if (p.recipe.starter) {
+        const sDay = localDayKey(new Date(p.startMs));
+        const list = starterDays.get(p.recipe.starter) || [];
+        if (!list.includes(sDay)) list.push(sDay);
+        starterDays.set(p.recipe.starter, list);
+      }
+    }
+
+    for (let i = 0; i < plans.length; i++) {
+      for (let j = i + 1; j < plans.length; j++) {
+        const a = plans[i], b = plans[j];
+        let ovenHit = false;
+        for (const [a0, a1] of a.ovenBlocks) {
+          for (const [b0, b1] of b.ovenBlocks) {
+            if (a0 < b1 && b0 < a1) {
+              ovenHit = true;
+              errors.push(t.wkErrOven(a.recipe.name, b.recipe.name, fmtShortTime(new Date(Math.max(a0, b0)).toISOString())));
+              mark(a.item.id, 'bad');
+              mark(b.item.id, 'bad');
+              break;
+            }
+          }
+          if (ovenHit) break;
+        }
+        let closeHit = null;
+        for (const sa of a.steps) {
+          const ta = new Date(sa.at).getTime();
+          for (const sb of b.steps) {
+            const tb = new Date(sb.at).getTime();
+            if (Math.abs(ta - tb) < 15 * 60000) {
+              closeHit = fmtShortTime(sa.at);
+              break;
+            }
+          }
+          if (closeHit) break;
+        }
+        if (closeHit && !ovenHit) {
+          warnings.push(t.wkWarnClose(a.recipe.name, b.recipe.name, closeHit));
+          mark(a.item.id, 'warn');
+          mark(b.item.id, 'warn');
+        }
+      }
+      for (const live of runningSims) {
+        for (const [a0, a1] of plans[i].ovenBlocks) {
+          for (const [b0, b1] of live.ovenBlocks) {
+            if (a0 < b1 && b0 < a1) {
+              errors.push(t.wkErrOvenLive(plans[i].recipe.name, live.name, fmtShortTime(new Date(Math.max(a0, b0)).toISOString())));
+              mark(plans[i].item.id, 'bad');
+            }
+          }
+        }
+      }
+    }
+
+    for (const [stName, days] of starterDays.entries()) {
+      if (days.length >= 2) tips.push(t.wkTipStarter(stName, days.length));
+    }
+
+    const level = errors.length ? 'bad' : warnings.length ? 'warn' : 'ok';
+    return { level, errors, warnings, tips, plans, itemStatus, nightStepKeys };
+  }
+
+  function distributeWeekItems(wp, recipes, activeBakes, preferredDayByItemId) {
+    const startDay = parseLocalYmd(wp.weekStart) || parseLocalYmd(mondayYmd(new Date()));
+    const weekStartMs = startDay.getTime();
+    const weekEndMs = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + 7, 0, 0, 0, 0).getTime();
+    const recById = new Map(recipes.map((r) => [r.id, r]));
+    const nowMs = Date.now();
+    const minStartMs = weekEndMs > nowMs ? Math.max(weekStartMs - 14 * 3600000, nowMs + 15 * 60000) : weekStartMs - 14 * 3600000;
+
+    const placed = [];
+    for (const b of activeBakes || []) {
+      const open = b.steps.filter((st) => !st.done);
+      if (!open.length) continue;
+      const ovenBlocks = [];
+      for (const st of open) {
+        if (!isOvenStep(st)) continue;
+        const a = new Date(st.at).getTime(), e = new Date(st.endAt).getTime();
+        const prev = ovenBlocks[ovenBlocks.length - 1];
+        if (prev && a <= prev[1] + 5 * 60000) prev[1] = Math.max(prev[1], e);
+        else ovenBlocks.push([a, e]);
+      }
+      placed.push({ steps: open, ovenBlocks, finishDay: localDayKey(new Date(open[open.length - 1].endAt)) });
+    }
+    for (const it of wp.items) {
+      if (!it.locked) continue;
+      const r = recById.get(it.recipeId);
+      const sim = r ? simulatePlanItem(it, r) : null;
+      if (sim) placed.push({ steps: sim.steps, ovenBlocks: sim.ovenBlocks, finishDay: localDayKey(new Date(sim.endMs)) });
+    }
+
+    const flex = wp.items.filter((it) => !it.locked && recById.has(it.recipeId));
+    const orderedFlex = [...flex].sort((a, b) => recipeTotalMin(recById.get(b.recipeId)) - recipeTotalMin(recById.get(a.recipeId)));
+    const assignedFinish = new Map();
+
+    const idealDayForPos = (idx, total) => {
+      if (total <= 1) return 3;
+      const span = [1, 2, 3, 4, 5, 6];
+      return span[Math.min(span.length - 1, Math.round((idx / (total - 1)) * (span.length - 1)))];
+    };
+
+    orderedFlex.forEach((it, orderIdx) => {
+      const r = recById.get(it.recipeId);
+      const prefDay = preferredDayByItemId?.get(it.id);
+      const targetDay = prefDay != null ? prefDay : idealDayForPos(orderIdx, orderedFlex.length);
+      const isMorning = MORNING_RE.test(r.name);
+      const isEvening = EVENING_RE.test(r.name);
+
+      let bestScore = Infinity;
+      let bestIso = it.finishAt || new Date(weekStartMs + 3 * 86400000 + 18 * 3600000).toISOString();
+
+      for (let day = 0; day < 7; day++) {
+        for (let half = wp.awakeStart * 2; half <= wp.awakeEnd * 2; half++) {
+          const hr = Math.floor(half / 2), mn = (half % 2) * 30;
+          const candDate = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + day, hr, mn, 0, 0);
+          const candMs = candDate.getTime();
+          if (candMs > weekEndMs - 60000) continue;
+
+          const steps = buildBakeSteps(r, candMs, 'finish');
+          const s0Ms = new Date(steps[0].at).getTime();
+          const eMs = new Date(steps[steps.length - 1].endAt).getTime();
+
+          let score = 0;
+          if (s0Ms < minStartMs) score += 25000 + Math.min(5000, (minStartMs - s0Ms) / 60000);
+          if (s0Ms < weekStartMs - 18 * 3600000) score += 8000;
+          for (const st of steps) {
+            if (!isAwakeMs(new Date(st.at).getTime(), wp.awakeStart, wp.awakeEnd)) score += 10000;
+          }
+          if (!isAwakeMs(eMs, wp.awakeStart, wp.awakeEnd)) score += 10000;
+
+          const candOven = [];
+          for (const st of steps) {
+            if (!isOvenStep(st)) continue;
+            const a = new Date(st.at).getTime(), b = new Date(st.endAt).getTime();
+            const prev = candOven[candOven.length - 1];
+            if (prev && a <= prev[1] + 5 * 60000) prev[1] = Math.max(prev[1], b);
+            else candOven.push([a, b]);
+          }
+
+          const candDayKey = localDayKey(candDate);
+          for (const pl of placed) {
+            for (const [a0, a1] of candOven) {
+              if (pl.ovenBlocks.some(([b0, b1]) => a0 < b1 && b0 < a1)) score += 12000;
+            }
+            for (const sa of steps) {
+              const ta = new Date(sa.at).getTime();
+              for (const sb of pl.steps) {
+                if (Math.abs(ta - new Date(sb.at).getTime()) < 20 * 60000) score += 250;
+              }
+            }
+            if (pl.finishDay === candDayKey) score += 180;
+          }
+
+          score += Math.abs(day - targetDay) * (prefDay != null ? 180 : 35);
+          const h = hr + mn / 60;
+          if (isMorning) score += Math.abs(h - 9) * 14;
+          else if (isEvening) score += Math.abs(h - 18.5) * 14;
+          else if (h < 9 || h > 20) score += 25;
+
+          if (score < bestScore) {
+            bestScore = score;
+            bestIso = candDate.toISOString();
+          }
+        }
+      }
+
+      assignedFinish.set(it.id, bestIso);
+      const chosenSim = simulatePlanItem({ ...it, finishAt: bestIso }, r);
+      if (chosenSim) placed.push({ steps: chosenSim.steps, ovenBlocks: chosenSim.ovenBlocks, finishDay: localDayKey(new Date(chosenSim.endMs)) });
+    });
+
+    return {
+      ...wp,
+      items: wp.items.map((it) => it.locked ? it : { ...it, finishAt: assignedFinish.get(it.id) || it.finishAt }),
+    };
+  }
+
+  function renderWeekView(view) {
+    const t = T();
+    const wp = state.weekPlan || defaultWeekPlan();
+    const startDay = parseLocalYmd(wp.weekStart) || parseLocalYmd(mondayYmd(new Date()));
+    const endDay = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + 6);
+    const fmtD = (d) => d.toLocaleDateString(t.locale, { day: '2-digit', month: '2-digit' });
+    const kw = isoWeekNumber(wp.weekStart);
+
+    const topBar = el('div', 'wbar');
+    const nav = el('div', 'wnav');
+    const prevBtn = el('button', 'mini-btn edit-only', '‹');
+    prevBtn.type = 'button'; prevBtn.title = t.prevWeek;
+    prevBtn.addEventListener('click', () => {
+      const nextStart = addDaysYmd(wp.weekStart, -7);
+      commit((d) => ({ ...d, weekPlan: { ...d.weekPlan, weekStart: nextStart } }));
+    });
+    const nextBtn = el('button', 'mini-btn edit-only', '›');
+    nextBtn.type = 'button'; nextBtn.title = t.nextWeek;
+    nextBtn.addEventListener('click', () => {
+      const nextStart = addDaysYmd(wp.weekStart, 7);
+      commit((d) => {
+        const moved = { ...d.weekPlan, weekStart: nextStart };
+        const shifted = moved.items.length ? distributeWeekItems(moved, d.recipes, d.bakes) : moved;
+        return { ...d, weekPlan: shifted };
+      });
+    });
+    nav.append(prevBtn, el('strong', '', `${t.wkPrefix}${kw} · ${fmtD(startDay)} – ${fmtD(endDay)}`), nextBtn);
+    topBar.append(nav);
+
+    const todayMon = mondayYmd(new Date());
+    if (wp.weekStart !== todayMon) {
+      const curBtn = el('button', 'btn sm edit-only', t.thisWeek);
+      curBtn.type = 'button';
+      curBtn.addEventListener('click', () => {
+        commit((d) => ({ ...d, weekPlan: { ...d.weekPlan, weekStart: todayMon } }));
+      });
+      topBar.append(curBtn);
+    }
+
+    const wake = el('div', 'wake-wrap');
+    wake.append(el('span', '', t.activeHours));
+    const mkHourSel = (val, onCh) => {
+      const sel = el('select');
+      sel.disabled = board.readOnly === true;
+      for (let h = 5; h <= 23; h++) {
+        const opt = el('option', '', `${String(h).padStart(2, '0')}:00`);
+        opt.value = String(h);
+        if (h === val) opt.selected = true;
+        sel.append(opt);
+      }
+      sel.addEventListener('change', () => onCh(Number(sel.value)));
+      return sel;
+    };
+    wake.append(
+      mkHourSel(wp.awakeStart, (v) => commit((d) => ({ ...d, weekPlan: { ...d.weekPlan, awakeStart: Math.min(v, d.weekPlan.awakeEnd - 1) } }))),
+      el('span', '', '–'),
+      mkHourSel(wp.awakeEnd, (v) => commit((d) => ({ ...d, weekPlan: { ...d.weekPlan, awakeEnd: Math.max(v, d.weekPlan.awakeStart + 1) } }))),
+    );
+    topBar.append(wake);
+    view.append(topBar);
+
+    if (state.recipes.length && !board.readOnly) {
+      const addForm = el('form', 'wadd');
+      const recSel = el('select');
+      recSel.setAttribute('aria-label', t.selectRecAria);
+      for (const r of state.recipes) {
+        const opt = el('option', '', `${r.name} (${fmtDurationMin(recipeTotalMin(r))})`);
+        opt.value = r.id;
+        recSel.append(opt);
+      }
+      const daySel = el('select');
+      daySel.setAttribute('aria-label', t.pickDayAria);
+      daySel.append(Object.assign(el('option', '', t.autoDistOpt), { value: 'auto' }));
+      t.weekdays.forEach((name, idx) => {
+        const d = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + idx);
+        daySel.append(Object.assign(el('option', '', `${name} (${fmtD(d)})`), { value: String(idx) }));
+      });
+      const addBtn = el('button', 'btn primary sm', t.addToWeek);
+      addBtn.type = 'submit';
+      addForm.append(recSel, daySel, addBtn);
+      addForm.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const r = state.recipes.find((x) => x.id === recSel.value);
+        if (!r) return;
+        const id = newId();
+        const pref = daySel.value === 'auto' ? null : Number(daySel.value);
+        commit((d) => {
+          const nextWp = { ...d.weekPlan, items: [...d.weekPlan.items, { id, recipeId: r.id, locked: false, finishAt: '' }] };
+          const prefMap = pref != null ? new Map([[id, pref]]) : null;
+          const planned = distributeWeekItems(nextWp, d.recipes, d.bakes, prefMap);
+          if (pref != null) planned.items = planned.items.map((it) => it.id === id ? { ...it, locked: true } : it);
+          return { ...d, weekPlan: planned };
+        });
+      });
+      view.append(addForm);
+    }
+
+    if (!wp.items.length) {
+      const emp = el('div', 'empty');
+      emp.append(el('strong', '', t.noWeekItems), el('span', '', state.recipes.length ? t.noWeekSub : t.noWeekNoRec));
+      view.append(emp);
+      return;
+    }
+
+    const analysis = analyzeWeekPlan(wp, state.recipes, state.bakes, state.starters);
+
+    const checkBox = el('div', `wcheck ${analysis.level}`);
+    const chHead = el('div', 'wcheck-head');
+    const titleText = analysis.level === 'ok'
+      ? t.wkOk(kw, analysis.plans.length)
+      : analysis.level === 'warn'
+        ? t.wkWarn(kw, analysis.warnings.length)
+        : t.wkBad(kw, analysis.errors.length);
+    chHead.append(el('span', 'wcheck-title', titleText));
+
+    const chActs = el('div', 'actions');
+    chActs.style.marginTop = '0';
+    const distBtn = el('button', 'btn sm primary edit-only', t.distBtn);
+    distBtn.type = 'button'; distBtn.title = t.distTip;
+    distBtn.addEventListener('click', () => {
+      commit((d) => ({ ...d, weekPlan: distributeWeekItems(d.weekPlan, d.recipes, d.bakes) }));
+    });
+    chActs.append(distBtn);
+    if (analysis.level === 'bad') {
+      const solveBtn = el('button', 'btn sm edit-only', t.reDistAll);
+      solveBtn.type = 'button'; solveBtn.title = t.reDistAllTip;
+      solveBtn.addEventListener('click', () => {
+        commit((d) => {
+          const unlocked = { ...d.weekPlan, items: d.weekPlan.items.map((it) => ({ ...it, locked: false })) };
+          return { ...d, weekPlan: distributeWeekItems(unlocked, d.recipes, d.bakes) };
+        });
+      });
+      chActs.append(solveBtn);
+      const nextWkBtn = el('button', 'btn sm edit-only', t.moveNextWk);
+      nextWkBtn.type = 'button';
+      nextWkBtn.addEventListener('click', () => {
+        const nextStart = addDaysYmd(wp.weekStart, 7);
+        commit((d) => {
+          const moved = { ...d.weekPlan, weekStart: nextStart, items: d.weekPlan.items.map((it) => ({ ...it, locked: false })) };
+          return { ...d, weekPlan: distributeWeekItems(moved, d.recipes, d.bakes) };
+        });
+      });
+      chActs.append(nextWkBtn);
+    }
+    chHead.append(chActs);
+    checkBox.append(chHead);
+
+    const msgs = [...analysis.errors, ...analysis.warnings, ...analysis.tips];
+    if (msgs.length) {
+      const ul = el('ul', 'wcheck-list');
+      for (const m of msgs) ul.append(el('li', '', m));
+      checkBox.append(ul);
+    }
+    view.append(checkBox);
+
+    const colorByItem = new Map();
+    const itemsWrap = el('div', 'witems');
+    wp.items.forEach((it, idx) => {
+      const cCls = idx % 4 === 0 ? '' : `c${idx % 4}`;
+      colorByItem.set(it.id, cCls);
+      const r = state.recipes.find((x) => x.id === it.recipeId);
+      const sim = analysis.plans.find((p) => p.item.id === it.id);
+      const stLevel = analysis.itemStatus.get(it.id) || 'ok';
+
+      const row = el('div', `witem ${stLevel}`);
+      const main = el('div', 'witem-main');
+      const title = el('div', 'witem-title');
+      title.append(el('span', `wdot ${cCls}`), el('span', '', r ? r.name : t.deletedRec));
+      if (r?.starter) title.append(el('span', 'tag', r.starter));
+      main.append(title);
+      if (sim) main.append(el('div', 'muted', t.startToEnd(fmtClock(new Date(sim.startMs).toISOString()), fmtClock(new Date(sim.endMs).toISOString()))));
+      row.append(main);
+
+      if (!board.readOnly && r) {
+        const dtIn = el('input', 'witem-time');
+        dtIn.type = 'datetime-local'; dtIn.title = t.targetTimeTip;
+        if (it.finishAt && !isNaN(new Date(it.finishAt))) dtIn.value = toLocalInputValue(new Date(it.finishAt));
+        dtIn.addEventListener('change', () => {
+          if (!dtIn.value) return;
+          const iso = new Date(dtIn.value).toISOString();
+          commit((d) => ({
+            ...d,
+            weekPlan: { ...d.weekPlan, items: d.weekPlan.items.map((x) => x.id === it.id ? { ...x, finishAt: iso, locked: true } : x) },
+          }));
+        });
+        row.append(dtIn);
+
+        const lockBtn = el('button', 'btn sm', it.locked ? t.fixedLbl : t.flexLbl);
+        lockBtn.type = 'button'; lockBtn.title = it.locked ? t.fixedTip : t.flexTip;
+        lockBtn.addEventListener('click', () => {
+          commit((d) => ({
+            ...d,
+            weekPlan: { ...d.weekPlan, items: d.weekPlan.items.map((x) => x.id === it.id ? { ...x, locked: !x.locked } : x) },
+          }));
+        });
+        row.append(lockBtn);
+
+        if (sim) {
+          const toBakeBtn = el('button', 'btn sm', t.toBakeBtn);
+          toBakeBtn.type = 'button'; toBakeBtn.title = t.toBakeTip;
+          toBakeBtn.addEventListener('click', () => {
+            const bake = {
+              id: newId(),
+              recipeId: r.id,
+              recipeName: r.name,
+              starter: r.starter,
+              notes: r.notes,
+              ingredients: [...r.ingredients],
+              createdAt: new Date().toISOString(),
+              steps: buildBakeSteps(r, sim.endMs, 'finish'),
+            };
+            activeTab = 'bakes';
+            commit((d) => ({ ...d, bakes: [bake, ...d.bakes] }));
+          });
+          row.append(toBakeBtn);
+        }
+      }
+
+      const delBtn = el('button', 'mini-btn edit-only', '×');
+      delBtn.type = 'button'; delBtn.setAttribute('aria-label', t.rmWeekAria);
+      delBtn.addEventListener('click', () => {
+        commit((d) => ({ ...d, weekPlan: { ...d.weekPlan, items: d.weekPlan.items.filter((x) => x.id !== it.id) } }));
+      });
+      row.append(delBtn);
+      itemsWrap.append(row);
+    });
+    view.append(itemsWrap);
+
+    const eventsByDay = new Map();
+    const pushEvt = (ymd, ev) => {
+      const list = eventsByDay.get(ymd) || [];
+      list.push(ev);
+      eventsByDay.set(ymd, list);
+    };
+    for (const p of analysis.plans) {
+      const cCls = colorByItem.get(p.item.id) || '';
+      p.steps.forEach((st) => {
+        const atDate = new Date(st.at);
+        const ymd = localDayKey(atDate);
+        pushEvt(ymd, {
+          ms: atDate.getTime(),
+          hm: atDate.toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' }),
+          recipeName: p.recipe.name,
+          title: st.title,
+          dur: fmtDurationMin(st.min),
+          parallel: st.parallel === true,
+          note: st.note,
+          cCls,
+          oven: isOvenStep(st),
+          night: analysis.nightStepKeys.has(`${p.item.id}:${st.at}`),
+          atIso: st.at,
+          min: st.min,
+        });
+      });
+    }
+
+    const dayList = [];
+    const preYmd = addDaysYmd(wp.weekStart, -1);
+    if (eventsByDay.has(preYmd)) dayList.push({ ymd: preYmd, label: t.preEve });
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(startDay.getFullYear(), startDay.getMonth(), startDay.getDate() + i);
+      const ymd = d.toLocaleDateString('en-CA');
+      dayList.push({ ymd, label: d.toLocaleDateString(t.locale, { weekday: 'short', day: '2-digit', month: '2-digit' }) });
+    }
+
+    const todayKey = localDayKey(new Date());
+    const grid = el('div', 'wgrid');
+    for (const dayInfo of dayList) {
+      const evts = (eventsByDay.get(dayInfo.ymd) || []).sort((a, b) => a.ms - b.ms);
+      const card = el('div', 'wday' + (dayInfo.ymd === todayKey ? ' today' : '') + (evts.length ? '' : ' empty-day'));
+      const dh = el('div', 'wday-head');
+      dh.append(el('strong', '', dayInfo.label), el('span', 'muted', evts.length ? (evts.length === 1 ? t.stepCount1 : t.stepCountN(evts.length)) : t.restDay));
+      card.append(dh);
+
+      for (const ev of evts) {
+        const er = el('div', 'wevent' + (ev.night ? ' night' : ev.oven ? ' oven' : ''));
+        er.append(el('div', 'wevent-t', ev.hm));
+        const body = el('div');
+        const nm = el('div', 'wevent-name');
+        nm.append(el('span', `wdot ${ev.cCls}`), el('span', '', ev.title));
+        const subText = `${ev.recipeName} · ${ev.dur}` + (ev.parallel ? ` · ${t.parPill}` : '') + (ev.oven ? ` · ${t.ovenTag}` : '') + (ev.night ? ` · ${t.nightTag}` : '');
+        body.append(nm, el('div', 'wevent-sub', subText));
+        er.append(body);
+
+        const cal = el('a', 'link-btn', t.eventShort);
+        cal.href = gcalUrl(`${ev.recipeName}: ${ev.title}`, ev.atIso, Math.min(60, Math.max(15, ev.min)), ev.note || '');
+        cal.target = '_blank';
+        cal.rel = 'noopener';
+        er.append(cal);
+        card.append(er);
+      }
+      grid.append(card);
+    }
+    view.append(grid);
+  }
+
+  // ===== PANTRY & SHOPPING LIST ENGINE =====
+
+  const FLOUR_SEED_RE = /mehl|schrot|grieß|griess|flocken|saat|körner|kerne|leinsamen|sesam|kleie|tipo|flour|rye|spelt|wheat|wholemeal|semolina|oat|seed|flax|sesame|bran|kernel/i;
+  const SKIP_ING_RE = /\b(wasser|water|starter|anstellgut|sauerteig|vorteig|brühstück|quellstück|levain|culture|poolish|biga)\b/i;
+
+  function cleanIngName(raw) {
+    return String(raw || '')
+      .replace(/\([^)]*\)/g, '')
+      .replace(/\b(?:type|typ)\s+/gi, '')
+      .replace(/^(?:lauwarmes|kaltes|warmes|kochendes|heißes|aktiver|aktives|reifer|reifes|frischer|frisches|weiche|grobes|feines|gutes|hochwertiges|warm|lukewarm|cold|filtered|unbleached|stoneground|bubbly|mature|active|fresh|fine|toasted|organic)\s+/i, '')
+      .replace(/[,;:.]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function normIngKey(name) {
+    return cleanIngName(name).toLowerCase();
+  }
+
+  function fmtGrams(g) {
+    const n = Math.round(Number(g) || 0);
+    if (n >= 1000) return `${(n / 1000).toLocaleString(T().locale, { maximumFractionDigits: 2 })} kg`;
+    return `${n} g`;
+  }
+
+  function defaultPackGrams(name) {
+    return /mehl|tipo|grieß|griess|schrot|flour|rye|spelt|wheat|semolina/i.test(name) ? 1000 : 500;
+  }
+
+  function parseIngredientEntries(ingredients) {
+    const out = [];
+    for (const line of ingredients || []) {
+      const stripped = String(line || '')
+        .replace(/\([^)]*\)/g, '')
+        .replace(/^[^:]{2,25}:\s*/, '');
+      for (const seg of stripped.split('+')) {
+        const s = seg.trim();
+        const m = /^(?:ca\.?\s*)?(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?\s*(kg|g|ml|l)\b\s*(.+)$/i.exec(s);
+        if (!m) continue;
+        const val = parseFloat((m[2] || m[1]).replace(',', '.'));
+        const unit = m[3].toLowerCase();
+        const grams = Math.round(unit === 'kg' || unit === 'l' ? val * 1000 : val);
+        const name = cleanIngName(m[4]);
+        if (!name || !grams || SKIP_ING_RE.test(name)) continue;
+        out.push({ key: normIngKey(name), name, grams, isFlour: FLOUR_SEED_RE.test(name) });
+      }
+    }
+    return out;
+  }
+
+  function bakePantryMatches(ingredients, pantry) {
+    const pantryKeys = new Map((pantry || []).map((p) => [normIngKey(p.name), p]));
+    const agg = new Map();
+    for (const ent of parseIngredientEntries(ingredients)) {
+      const p = pantryKeys.get(ent.key);
+      if (!p) continue;
+      agg.set(ent.key, { name: p.name, grams: (agg.get(ent.key)?.grams || 0) + ent.grams });
+    }
+    return agg;
+  }
+
+  function computeWeekNeeds(wp, recipes, pantry, mode) {
+    const recById = new Map((recipes || []).map((r) => [r.id, r]));
+    const totals = new Map();
+    for (const it of wp?.items || []) {
+      const r = recById.get(it.recipeId);
+      if (!r) continue;
+      for (const ent of parseIngredientEntries(r.ingredients)) {
+        if (mode === 'flours' && !ent.isFlour) continue;
+        const prev = totals.get(ent.key);
+        if (prev) {
+          prev.needed += ent.grams;
+          if (!prev.recipes.includes(r.name)) prev.recipes.push(r.name);
+        } else {
+          totals.set(ent.key, { key: ent.key, name: ent.name, needed: ent.grams, isFlour: ent.isFlour, recipes: [r.name] });
+        }
+      }
+    }
+    const pantryByKey = new Map((pantry || []).map((p) => [normIngKey(p.name), p]));
+    return [...totals.values()]
+      .map((row) => {
+        const p = pantryByKey.get(row.key);
+        const stock = p ? p.grams : 0;
+        const missing = Math.max(0, row.needed - stock);
+        const pack = p ? p.packGrams : defaultPackGrams(row.name);
+        const packs = missing > 0 ? Math.ceil(missing / pack) : 0;
+        return { ...row, stock, missing, left: stock - row.needed, pack, packs, pantryId: p?.id || null };
+      })
+      .sort((a, b) => (b.missing > 0 ? 1 : 0) - (a.missing > 0 ? 1 : 0) || b.needed - a.needed);
+  }
+
+  function allRecipeFlours(recipes) {
+    const map = new Map();
+    for (const r of recipes || []) {
+      for (const ent of parseIngredientEntries(r.ingredients)) {
+        if (!ent.isFlour) continue;
+        if (!map.has(ent.key)) map.set(ent.key, ent.name);
+      }
+    }
+    return [...map.values()].sort((a, b) => a.localeCompare(b, T().locale));
+  }
+
+  function renderPantryView(view) {
+    const t = T();
+    const wp = state.weekPlan || defaultWeekPlan();
+    const kw = isoWeekNumber(wp.weekStart);
+    const needs = computeWeekNeeds(wp, state.recipes, state.pantry, pantryMode);
+    const missing = needs.filter((n) => n.missing > 0);
+
+    const bar = el('div', 'bar-row');
+    const seg = el('div', 'seg');
+    const bFlours = el('button', pantryMode === 'flours' ? 'on' : '', t.floursSeeds);
+    bFlours.type = 'button';
+    bFlours.addEventListener('click', () => { pantryMode = 'flours'; render(); });
+    const bAll = el('button', pantryMode === 'all' ? 'on' : '', t.allIngs);
+    bAll.type = 'button';
+    bAll.addEventListener('click', () => { pantryMode = 'all'; render(); });
+    seg.append(bFlours, bAll);
+    bar.append(seg);
+
+    const barActs = el('div', 'actions');
+    barActs.style.marginTop = '0';
+    if (state.recipes.length && !board.readOnly) {
+      const impBtn = el('button', 'btn sm', t.importFlours);
+      impBtn.type = 'button'; impBtn.title = t.importFloursTip;
+      impBtn.addEventListener('click', () => {
+        const flours = allRecipeFlours(state.recipes);
+        const ids = flours.map(() => newId());
+        commit((d) => {
+          const have = new Set(d.pantry.map((p) => normIngKey(p.name)));
+          const added = [];
+          flours.forEach((name, idx) => {
+            if (!have.has(normIngKey(name))) added.push({ id: ids[idx], name, grams: 0, packGrams: defaultPackGrams(name) });
+          });
+          return added.length ? { ...d, pantry: [...d.pantry, ...added] } : d;
+        });
+      });
+      barActs.append(impBtn);
+    }
+    bar.append(barActs);
+    view.append(bar);
+
+    if (!wp.items.length) {
+      view.append(el('div', 'summary-box', t.pantryNoWeek(kw)));
+    } else {
+      const statusBox = el('div', `wcheck ${missing.length ? 'bad' : 'ok'}`);
+      const sh = el('div', 'wcheck-head');
+      const title = missing.length ? t.shopMissing(kw, missing.length, wp.items.length) : t.shopOk(kw, wp.items.length);
+      sh.append(el('span', 'wcheck-title', title));
+
+      if (!board.readOnly && needs.length) {
+        const deductBtn = makeConfirmBtn(t.deductWeek, 'btn sm', () => {
+          commit((d) => {
+            const needByKey = new Map(computeWeekNeeds(d.weekPlan, d.recipes, d.pantry, pantryMode).map((n) => [n.key, n.needed]));
+            return {
+              ...d,
+              pantry: d.pantry.map((p) => {
+                const used = needByKey.get(normIngKey(p.name)) || 0;
+                return used ? { ...p, grams: Math.max(0, p.grams - used) } : p;
+              }),
+            };
+          });
+        }, t.deductBakeSure);
+        deductBtn.title = t.deductTip;
+        sh.append(deductBtn);
+      }
+      statusBox.append(sh);
+
+      if (missing.length) {
+        const shopList = el('div', 'plist');
+        for (const item of missing) {
+          const row = el('div', 'prow miss');
+          const main = el('div', 'prow-main');
+          const nm = el('div', 'prow-name');
+          nm.append(el('span', '', item.name), el('span', 'pill-miss', t.shortBy(fmtGrams(item.missing))));
+          main.append(nm, el('div', 'muted', t.needLine(fmtGrams(item.needed), fmtGrams(item.stock), item.packs, fmtGrams(item.pack), item.recipes.join(', '))));
+          row.append(main);
+
+          if (!board.readOnly) {
+            const addAmt = item.packs * item.pack;
+            const buyBtn = el('button', 'btn sm primary', t.boughtBtn(fmtGrams(addAmt)));
+            buyBtn.type = 'button';
+            buyBtn.addEventListener('click', () => {
+              const newItemId = newId();
+              commit((d) => {
+                const idx = d.pantry.findIndex((p) => normIngKey(p.name) === item.key);
+                if (idx >= 0) {
+                  return { ...d, pantry: d.pantry.map((p, i) => i === idx ? { ...p, grams: p.grams + addAmt } : p) };
+                }
+                return { ...d, pantry: [...d.pantry, { id: newItemId, name: item.name, grams: addAmt, packGrams: item.pack }] };
+              });
+            });
+            row.append(buyBtn);
+          }
+          shopList.append(row);
+        }
+        statusBox.append(shopList);
+      }
+      view.append(statusBox);
+
+      if (needs.length) {
+        view.append(el('div', 'psec-title', t.breakdownTitle(kw)));
+        const nList = el('div', 'plist');
+        for (const item of needs) {
+          const row = el('div', `prow ${item.missing > 0 ? 'miss' : 'ok'}`);
+          const main = el('div', 'prow-main');
+          const nm = el('div', 'prow-name');
+          nm.append(
+            el('span', '', item.name),
+            item.missing > 0 ? el('span', 'pill-miss', `-${fmtGrams(item.missing)}`) : el('span', 'pill-ok', t.enoughLeft(fmtGrams(item.left)))
+          );
+          main.append(nm, el('div', 'muted', t.needSub(fmtGrams(item.needed), fmtGrams(item.stock), item.recipes.join(', '))));
+          row.append(main);
+          nList.append(row);
+        }
+        view.append(nList);
+      }
+    }
+
+    view.append(el('div', 'psec-title', t.pantrySecTitle(state.pantry.length)));
+
+    if (!board.readOnly) {
+      const addForm = el('form', 'wadd');
+      addForm.autocomplete = 'off';
+      const nameIn = el('input');
+      nameIn.required = true; nameIn.maxLength = 60; nameIn.placeholder = t.pantryNamePh;
+      nameIn.style.flex = '1 1 180px'; nameIn.style.minWidth = '0'; nameIn.style.padding = '6px 8px';
+      nameIn.style.background = 'var(--board-surface)'; nameIn.style.border = '1px solid var(--board-border)';
+      nameIn.style.borderRadius = 'calc(var(--board-radius, 12px) * 0.45)';
+      nameIn.setAttribute('list', 'recipe-flour-list');
+      const dl = el('datalist'); dl.id = 'recipe-flour-list';
+      for (const fn of allRecipeFlours(state.recipes)) dl.append(Object.assign(el('option'), { value: fn }));
+
+      const gramIn = el('input', 'gram-in');
+      gramIn.type = 'number'; gramIn.min = '0'; gramIn.max = '50000'; gramIn.step = '50';
+      gramIn.value = '1000'; gramIn.title = t.gramsTip;
+      const gLbl = el('span', 'muted', 'g');
+      const addBtn = el('button', 'btn sm primary', t.addStockBtn);
+      addBtn.type = 'submit';
+      addForm.append(nameIn, dl, gramIn, gLbl, addBtn);
+      addForm.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const name = cleanIngName(nameIn.value);
+        if (!name) return;
+        const grams = Math.max(0, Math.round(Number(gramIn.value) || 0));
+        const key = normIngKey(name);
+        const id = newId();
+        nameIn.value = '';
+        commit((d) => {
+          const idx = d.pantry.findIndex((p) => normIngKey(p.name) === key);
+          if (idx >= 0) {
+            return { ...d, pantry: d.pantry.map((p, i) => i === idx ? { ...p, grams: p.grams + grams } : p) };
+          }
+          return { ...d, pantry: [...d.pantry, { id, name, grams, packGrams: defaultPackGrams(name) }] };
+        });
+      });
+      view.append(addForm);
+    }
+
+    if (!state.pantry.length) {
+      const emp = el('div', 'empty');
+      emp.append(el('strong', '', t.noPantry), el('span', '', t.noPantrySub));
+      view.append(emp);
+      return;
+    }
+
+    const pList = el('div', 'plist');
+    const sortedPantry = [...state.pantry].sort((a, b) => a.name.localeCompare(b.name, t.locale));
+    for (const p of sortedPantry) {
+      const row = el('div', 'prow');
+      const main = el('div', 'prow-main');
+      main.append(el('div', 'prow-name', p.name), el('div', 'muted', t.currentStock(fmtGrams(p.grams))));
+      row.append(main);
+
+      if (!board.readOnly) {
+        const nums = el('div', 'prow-nums');
+        const mkDelta = (delta, lbl) => {
+          const b = el('button', 'mini-btn', lbl);
+          b.type = 'button';
+          b.addEventListener('click', () => {
+            commit((d) => ({
+              ...d,
+              pantry: d.pantry.map((x) => x.id === p.id ? { ...x, grams: Math.max(0, x.grams + delta) } : x),
+            }));
+          });
+          return b;
+        };
+        const gIn = el('input', 'gram-in');
+        gIn.type = 'number'; gIn.min = '0'; gIn.max = '50000'; gIn.step = '50';
+        gIn.value = String(p.grams);
+        gIn.setAttribute('aria-label', t.stockAria(p.name));
+        gIn.addEventListener('change', () => {
+          const nextG = Math.max(0, Math.round(Number(gIn.value) || 0));
+          commit((d) => ({
+            ...d,
+            pantry: d.pantry.map((x) => x.id === p.id ? { ...x, grams: nextG } : x),
+          }));
+        });
+        const del = el('button', 'mini-btn', '×');
+        del.type = 'button'; del.setAttribute('aria-label', t.rmStockAria(p.name));
+        del.addEventListener('click', () => {
+          commit((d) => ({ ...d, pantry: d.pantry.filter((x) => x.id !== p.id) }));
+        });
+        nums.append(mkDelta(-250, '-250'), gIn, el('span', 'muted', 'g'), mkDelta(500, '+500'), mkDelta(1000, '+1 kg'), del);
+        row.append(nums);
+      }
+      pList.append(row);
+    }
+    view.append(pList);
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    renderHeaderChrome();
+    ['starters', 'week', 'bakes', 'recipes', 'pantry'].forEach((tabId) => {
+      const btn = $('tab-' + tabId);
+      btn.classList.toggle('on', activeTab === tabId);
+      btn.setAttribute('aria-selected', String(activeTab === tabId));
+    });
+    renderBadges();
+
+    const view = $('view');
+    view.replaceChildren();
+    if (!loaded) {
+      const emp = el('div', 'empty');
+      emp.append(el('strong', '', T().loading));
+      view.append(emp);
+      return;
+    }
+    if (activeTab === 'starters') renderStartersView(view);
+    else if (activeTab === 'week') renderWeekView(view);
+    else if (activeTab === 'bakes') renderBakesView(view);
+    else if (activeTab === 'pantry') renderPantryView(view);
+    else renderRecipesView(view);
+  }
+
+  function tick() {
+    if (!loaded) return;
+    const t = T();
+    const now = Date.now();
+    renderBadges();
+
+    for (const s of state.starters) {
+      const elSt = document.querySelector(`[data-starter-status="${CSS.escape(s.id)}"]`);
+      if (!elSt) continue;
+      const info = starterDueInfo(s, now);
+      elSt.textContent = info.label;
+      elSt.className = `status-big ${info.state}`;
+    }
+
+    for (const b of state.bakes) {
+      const cur = bakeCurStep(b);
+      if (!cur) continue;
+      const startMs = new Date(cur.at).getTime();
+      const endMs = new Date(cur.endAt).getTime();
+      const isPre = now < startMs;
+      const isDue = now >= endMs;
+      const key = `${b.id}:${cur.id}`;
+      if (isDue && !chimedSteps.has(key)) {
+        chimedSteps.add(key);
+        if (now - endMs < 15000) chime();
+      }
+      const cd = document.querySelector(`[data-bake-cd="${CSS.escape(b.id)}"]`);
+      const hero = document.querySelector(`[data-bake-hero="${CSS.escape(b.id)}"]`);
+      if (cd) {
+        cd.textContent = isPre
+          ? t.startsIn(fmtCountdown(startMs - now, true))
+          : isDue
+            ? t.overdueStep(fmtCountdown(now - endMs, true))
+            : t.remTime(fmtCountdown(endMs - now, true));
+      }
+      if (hero) hero.classList.toggle('due', isDue);
+
+      let needParRender = false;
+      for (const st of b.steps) {
+        if (!st.parallel || st.done) continue;
+        const pStart = new Date(st.at).getTime();
+        const pEnd = new Date(st.endAt).getTime();
+        const pStartKey = `${b.id}:${st.id}:start`;
+        if (now >= pStart && now - pStart < 15000 && !chimedSteps.has(pStartKey)) {
+          chimedSteps.add(pStartKey);
+          chime();
+          needParRender = true;
+        }
+        const pCd = document.querySelector(`[data-bake-par-cd="${CSS.escape(`${b.id}:${st.id}`)}"]`);
+        if (pCd) {
+          pCd.textContent = now >= pEnd
+            ? t.overdueStep(fmtCountdown(now - pEnd, true))
+            : t.remTime(fmtCountdown(pEnd - now, true));
+        } else if (now >= pStart && now < pEnd && activeTab === 'bakes') {
+          needParRender = true;
+        }
+      }
+      if (needParRender) render();
+    }
+  }
+
+  function setLang(next) {
+    if (lang === next) return;
+    lang = next;
+    localLangOverride = next;
+    if (!board.readOnly) {
+      commit((d) => ({ ...d, lang: next }));
+    } else {
+      render();
+    }
+  }
+
+  ['starters', 'week', 'bakes', 'recipes', 'pantry'].forEach((tabId) => {
+    $('tab-' + tabId).addEventListener('click', () => {
+      activeTab = tabId;
+      panel = null;
+      render();
+    });
+  });
+  $('pill-timer').addEventListener('click', () => {
+    activeTab = 'bakes';
+    panel = null;
+    render();
+  });
+  $('sound-btn').addEventListener('click', () => {
+    soundOn = !soundOn;
+    renderHeaderChrome();
+    if (soundOn) chime();
+  });
+  $('lang-en').addEventListener('click', () => setLang('en'));
+  $('lang-de').addEventListener('click', () => setLang('de'));
+
+  setInterval(tick, 1000);
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    if (saving === 0) {
+      state = stored;
+      lang = localLangOverride || state.lang || detectLang();
+      render();
+    }
+  });
+</script>
+</body>
+</html>

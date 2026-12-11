@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "title": "Sourdough Planner · Sauerteig-Planer",
+  "description": "Track sourdough starters, plan weekly bakes with feasibility & oven-conflict checks, run live timers with parallel steps (e.g. oven preheating), manage recipes, flour pantry & shopping list, and create Google Calendar reminders (EN/DE). / Sauerteig-Starter, Wochenplan mit Machbarkeitsprüfung, Live-Backtimer mit parallelen Schritten, Rezepte, Mehl-Vorrat & Einkaufsliste.",
+  "size": { "w": 8, "h": 6 },
+  "dataVersion": 1
+}

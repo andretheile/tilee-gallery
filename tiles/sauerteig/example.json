@@ -1,0 +1,123 @@
+{
+  "starters": [
+    {
+      "id": "demo-st-1",
+      "name": "Levain Blanc",
+      "grain": "Bread flour",
+      "mode": "fridge",
+      "fridgeHours": 168,
+      "roomHours": 12,
+      "ratio": "1:3:3",
+      "feedNote": "15 g culture + 45 g white bread flour + 45 g lukewarm water",
+      "lastFed": "2026-12-08T08:15:00Z",
+      "history": [
+        { "at": "2026-12-08T08:15:00Z", "note": "1:3:3 (Fridge)" },
+        { "at": "2026-12-01T18:30:00Z", "note": "1:3:3 (Fridge)" }
+      ]
+    },
+    {
+      "id": "demo-st-2",
+      "name": "Dark Rye Culture",
+      "grain": "Whole rye",
+      "mode": "room",
+      "fridgeHours": 168,
+      "roomHours": 10,
+      "ratio": "1:2:2",
+      "feedNote": "25 g culture + 50 g dark rye flour + 50 g warm water",
+      "lastFed": "2026-12-10T12:00:00Z",
+      "history": [
+        { "at": "2026-12-10T12:00:00Z", "note": "1:2:2 (Active)" }
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "demo-rec-1",
+      "name": "Rustic Country Boule",
+      "starter": "Levain Blanc",
+      "notes": "Dutch oven at 245 °C covered, then 215 °C uncovered, yields 1 boule",
+      "ingredients": [
+        "90 g bubbly Levain Blanc",
+        "420 g bread flour",
+        "80 g whole wheat flour",
+        "360 g water",
+        "10 g fine sea salt"
+      ],
+      "steps": [
+        { "id": "ds1", "title": "Build levain", "min": 240, "note": "Let double in volume at room temperature", "parallel": false },
+        { "id": "ds2", "title": "Autolyse flour & water", "min": 40, "note": "Mix roughly and rest covered", "parallel": false },
+        { "id": "ds3", "title": "Mix levain & salt", "min": 30, "note": "Incorporate thoroughly", "parallel": false },
+        { "id": "ds4", "title": "Coil fold 1", "min": 45, "note": "Gentle fold on all four sides", "parallel": false },
+        { "id": "ds5", "title": "Coil fold 2 & bulk rise", "min": 180, "note": "Ferment until airy and domed", "parallel": false },
+        { "id": "ds6", "title": "Shape & cold retard", "min": 720, "note": "Proof overnight in banneton at 5 °C", "parallel": false },
+        { "id": "ds7", "title": "Preheat oven & pot", "min": 45, "note": "Heat to 245 °C during the last 45 min of cold proof", "parallel": true },
+        { "id": "ds8", "title": "Bake covered", "min": 20, "note": "Score deep and bake with lid on", "parallel": false },
+        { "id": "ds9", "title": "Bake uncovered", "min": 22, "note": "Lower to 215 °C until deep golden", "parallel": false }
+      ]
+    },
+    {
+      "id": "demo-rec-2",
+      "name": "Seeded Tin Loaf",
+      "starter": "Dark Rye Culture",
+      "notes": "Loaf pan, bake with steam tray for a crisp top",
+      "ingredients": [
+        "200 g mature rye levain",
+        "320 g whole rye flour",
+        "140 g spelt flour",
+        "120 g sunflower & flax seeds",
+        "340 g warm water",
+        "12 g salt"
+      ],
+      "steps": [
+        { "id": "dt1", "title": "Ferment rye levain & soak seeds", "min": 720, "note": "Leave covered overnight", "parallel": false },
+        { "id": "dt2", "title": "Combine dough & fill pan", "min": 20, "note": "Smooth surface with a wet spatula", "parallel": false },
+        { "id": "dt3", "title": "Proof in tin", "min": 110, "note": "Wait until small cracks appear on top", "parallel": false },
+        { "id": "dt4", "title": "Preheat oven", "min": 30, "note": "245 °C with steam dish during final 30 min of proofing", "parallel": true },
+        { "id": "dt5", "title": "Bake with steam", "min": 15, "note": "Initial oven spring", "parallel": false },
+        { "id": "dt6", "title": "Finish baking", "min": 50, "note": "Vent steam, lower to 195 °C", "parallel": false }
+      ]
+    }
+  ],
+  "bakes": [
+    {
+      "id": "demo-bake-1",
+      "recipeId": "demo-rec-1",
+      "recipeName": "Rustic Country Boule",
+      "starter": "Levain Blanc",
+      "notes": "Dutch oven at 245 °C covered, then 215 °C uncovered",
+      "ingredients": [
+        "90 g bubbly Levain Blanc",
+        "420 g bread flour",
+        "80 g whole wheat flour",
+        "360 g water",
+        "10 g fine sea salt"
+      ],
+      "createdAt": "2026-12-09T14:00:00Z",
+      "steps": [
+        { "id": "db1", "title": "Build levain", "min": 240, "note": "Let double in volume", "parallel": false, "at": "2026-12-09T14:00:00Z", "endAt": "2026-12-09T18:00:00Z", "done": true },
+        { "id": "db2", "title": "Autolyse flour & water", "min": 40, "note": "Mix roughly and rest covered", "parallel": false, "at": "2026-12-09T18:00:00Z", "endAt": "2026-12-09T18:40:00Z", "done": true },
+        { "id": "db3", "title": "Mix levain & salt", "min": 30, "note": "Incorporate thoroughly", "parallel": false, "at": "2026-12-09T18:40:00Z", "endAt": "2026-12-09T19:10:00Z", "done": true },
+        { "id": "db4", "title": "Coil fold 1 & bulk rise", "min": 180, "note": "Ferment until airy and domed", "parallel": false, "at": "2026-12-09T19:10:00Z", "endAt": "2026-12-09T22:10:00Z", "done": true },
+        { "id": "db5", "title": "Shape & cold retard", "min": 720, "note": "Proof overnight at 5 °C", "parallel": false, "at": "2026-12-09T22:10:00Z", "endAt": "2026-12-10T10:10:00Z", "done": false },
+        { "id": "db6", "title": "Preheat oven & pot", "min": 45, "note": "Heat to 245 °C during the last 45 min of cold proof", "parallel": true, "at": "2026-12-10T09:25:00Z", "endAt": "2026-12-10T10:10:00Z", "done": false },
+        { "id": "db7", "title": "Bake covered", "min": 20, "note": "Score deep and bake with lid on", "parallel": false, "at": "2026-12-10T10:10:00Z", "endAt": "2026-12-10T10:30:00Z", "done": false },
+        { "id": "db8", "title": "Bake uncovered", "min": 22, "note": "Lower to 215 °C until deep golden", "parallel": false, "at": "2026-12-10T10:30:00Z", "endAt": "2026-12-10T10:52:00Z", "done": false }
+      ]
+    }
+  ],
+  "weekPlan": {
+    "weekStart": "2026-12-07",
+    "awakeStart": 7,
+    "awakeEnd": 22,
+    "items": [
+      { "id": "demo-wp-1", "recipeId": "demo-rec-1", "locked": false, "finishAt": "2026-12-10T11:00:00Z" },
+      { "id": "demo-wp-2", "recipeId": "demo-rec-2", "locked": false, "finishAt": "2026-12-12T10:30:00Z" }
+    ]
+  },
+  "pantry": [
+    { "id": "demo-p-1", "name": "Bread flour", "grams": 1200, "packGrams": 1000 },
+    { "id": "demo-p-2", "name": "Whole wheat flour", "grams": 500, "packGrams": 1000 },
+    { "id": "demo-p-3", "name": "Whole rye flour", "grams": 150, "packGrams": 1000 },
+    { "id": "demo-p-4", "name": "Spelt flour", "grams": 600, "packGrams": 1000 }
+  ]
+}
