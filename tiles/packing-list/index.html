@@ -15,7 +15,7 @@
   button, input { font: inherit; color: inherit; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 1px; }
 
-  .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .top { display: flex; flex: none; align-items: baseline; gap: 8px; min-width: 0; }
   .count { font-size: clamp(22px, 9vmin, 34px); font-weight: 650; line-height: 1.05; white-space: nowrap; }
   .label { color: var(--board-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar { height: 4px; border-radius: 2px; background: var(--board-border); overflow: hidden; flex: none; }
@@ -44,12 +44,17 @@
   .reset.armed { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
   .error { color: var(--board-danger); font-size: 12px; }
 
+  /* The cover: how much is packed, the first three still to pack, each ticked with a press, and how many more;
+     opened, the whole list with its remove buttons, the field to add and "Unpack all". */
+  :root[data-view='cover'] .del { display: none; }
+  :root[data-view='cover'] ul { overflow: hidden; flex: none; }
+  .more { flex: none; margin: 0; font-size: 12px; }
   .empty { flex: 1; display: grid; place-content: center; gap: 4px; text-align: center; color: var(--board-muted); }
   .empty strong { color: var(--board-fg); font-weight: 600; }
 
   body.read-only form, body.read-only .reset, body.read-only .del { display: none; }
   @media (max-height: 200px) { .reset { display: none; } }
-  @media (max-height: 150px) { ul, .empty span, form { display: none; } }
+  @media (max-height: 150px) { ul, .more, .empty span, form { display: none; } }
   @media (max-height: 100px) { body { justify-content: center; gap: 4px; } .bar { display: none; } }
 </style>
 </head>
@@ -57,13 +62,14 @@
 <header class="top"><span class="count" id="count">–</span><span class="label" id="label"></span></header>
 <div class="bar" aria-hidden="true"><i id="bar"></i></div>
 <ul id="list"></ul>
+<p class="more t-cover t-muted" id="more" hidden></p>
 <div class="empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
 <div class="error" id="error" role="status" hidden></div>
-<form id="add" autocomplete="off">
+<form class="t-detail" id="add" autocomplete="off">
   <input id="new" maxlength="80" aria-label="">
   <button class="pill" type="submit" id="add-button"></button>
 </form>
-<button class="pill reset" type="button" id="reset" hidden></button>
+<button class="pill reset t-detail" type="button" id="reset" hidden></button>
 
 <script>
   // Data (dataVersion 1):
@@ -75,14 +81,14 @@
       emptyTitle: 'Nothing on the list yet', emptyText: 'Add what you always take along.',
       newItem: 'Something to pack', add: 'Add', remove: 'Remove {item}',
       reset: 'Unpack all for the next trip', confirmReset: 'Press again to untick everything',
-      couldNotSave: 'Could not save: {reason}',
+      couldNotSave: 'Could not save: {reason}', more: '+ {n} more to pack',
     },
     de: {
       packed: 'gepackt', of: '{packed} von {total}', allPacked: 'alles gepackt',
       emptyTitle: 'Noch nichts auf der Liste', emptyText: 'Füg hinzu, was du immer mitnimmst.',
       newItem: 'Etwas zum Einpacken', add: 'Hinzufügen', remove: '{item} entfernen',
       reset: 'Alles auspacken für die nächste Reise', confirmReset: 'Noch einmal drücken, um alles abzuhaken',
-      couldNotSave: 'Konnte nicht speichern: {reason}',
+      couldNotSave: 'Konnte nicht speichern: {reason}', more: '+ {n} weitere zum Einpacken',
     },
   };
   const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
@@ -106,6 +112,8 @@
       .map((i, n) => ({ id: String(i.id ?? `item-${n}`), text: i.text, packed: i.packed === true }));
     return { items };
   }
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const FIRST = 3;   // items still to pack that the cover shows; the opened tile shows the whole list
   const newId = () => `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
   // Every change is a function of the list; board.update runs it again on newer data when someone
@@ -186,8 +194,11 @@
     $('bar').style.width = items.length ? `${Math.round((packed / items.length) * 100)}%` : '0';
     // Still to pack first, then what is in the bag; each in the order it was added.
     const list = $('list');
-    list.replaceChildren(...[...items.filter((i) => !i.packed), ...items.filter((i) => i.packed)].map(row));
-    list.hidden = items.length === 0;
+    const toPack = items.filter((i) => !i.packed);
+    list.replaceChildren(...(COVER ? toPack.slice(0, FIRST) : [...toPack, ...items.filter((i) => i.packed)]).map(row));
+    list.hidden = items.length === 0 || (COVER && toPack.length === 0);
+    $('more').hidden = !COVER || toPack.length <= FIRST;
+    $('more').textContent = fill(T.more, { n: toPack.length - FIRST });
     $('empty').hidden = items.length > 0;
     $('reset').hidden = packed === 0;
     if (packed === 0) disarm();
