@@ -437,10 +437,26 @@
   @media (max-height: 220px) {
     .formula, .hist, .ing-list, .step-preview { display: none; }
   }
+
+  /* The cover: the step of a running bake with its timer, then the starters with when they are due, three in all;
+     opened, the tabs (starters, week, bake plan, recipes, pantry), sound and language. */
+  .cover { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px; }
+  .cv-row { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .cv-row > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cv-state { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cv-state.ok { color: var(--board-success); }
+  .cv-state.soon { color: var(--board-warning); }
+  .cv-state.due { color: var(--board-danger); }
+  .line { display: none; flex: none; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .cover { display: none; }
+    .line { display: block; }
+  }
 </style>
 </head>
 <body>
-<div class="head">
+<div class="head t-detail">
   <div class="tabs" role="tablist" id="tablist">
     <button class="tab on" id="tab-starters" type="button" role="tab" aria-selected="true"><span id="lbl-starters">Starters</span> <span class="badge" id="b-starters" hidden></span></button>
     <button class="tab" id="tab-week" type="button" role="tab" aria-selected="false"><span id="lbl-week">Week</span> <span class="badge" id="b-week" hidden></span></button>
@@ -458,7 +474,9 @@
   </div>
 </div>
 <div class="err" id="err" role="status" hidden></div>
-<div class="view" id="view"></div>
+<div class="view t-detail" id="view"></div>
+<div class="cover t-cover" id="cover"></div>
+<p class="line t-cover" id="line"></p>
 
 <script>
   // Data (dataVersion 1):
@@ -538,7 +556,7 @@
       stepOf: (i, n, t) => `Step ${i}/${n}: ${t}`,
       startsClock: (t) => `Starts ${t}`, endsClock: (t) => `Ends ${t}`,
       startsIn: (t) => `Starts in ${t}`, overdueStep: (t) => `Overdue by ${t}`, remTime: (t) => `${t} left`,
-      nextUp: (time, title) => `Next (${time}): ${title}`,
+      nextUp: (time, title) => `Next (${time}): ${title}`, moreItems: (n) => `+ ${n} more`,
       doneNext: 'Done → next', breadReady: 'Bread done!',
       shiftTip: 'Push all remaining steps back by 15 minutes',
       reanchorBtn: 'Re-anchor to now', reanchorTip: 'Set current step to now and recalculate all remaining times',
@@ -689,7 +707,7 @@
       stepOf: (i, n, t) => `Schritt ${i}/${n}: ${t}`,
       startsClock: (t) => `Start ${t}`, endsClock: (t) => `Ende ${t}`,
       startsIn: (t) => `Startet in ${t}`, overdueStep: (t) => `Fällig seit ${t}`, remTime: (t) => `Noch ${t}`,
-      nextUp: (time, title) => `Danach (${time}): ${title}`,
+      nextUp: (time, title) => `Danach (${time}): ${title}`, moreItems: (n) => `+ ${n} weitere`,
       doneNext: 'Erledigt → weiter', breadReady: 'Brot fertig!',
       shiftTip: 'Alle offenen Schritte um 15 Minuten nach hinten schieben',
       reanchorBtn: 'Ab jetzt takten', reanchorTip: 'Aktuellen Schritt auf jetzt setzen und alle folgenden Zeiten neu berechnen',
@@ -3104,9 +3122,80 @@
     view.append(pList);
   }
 
+  // The cover: a running bake's step first, then the starters by when they are due; three items at most.
+  const COVER = document.documentElement.dataset.view === 'cover';
+  function coverItems(now) {
+    const t = T();
+    const items = [];
+    for (const b of state.bakes) {
+      const cur = bakeCurStep(b);
+      if (!cur) continue;
+      const startMs = new Date(cur.at).getTime();
+      const endMs = new Date(cur.endAt).getTime();
+      const state_ = now >= endMs ? 'due' : now < startMs ? 'ok' : 'soon';
+      items.push({
+        name: b.recipeName,
+        what: t.stepOf(b.steps.indexOf(cur) + 1, b.steps.length, cur.title),
+        state: state_,
+        label: now < startMs ? t.startsIn(fmtCountdown(startMs - now, false)) : now >= endMs ? t.overdueStep(fmtCountdown(now - endMs, false)) : t.remTime(fmtCountdown(endMs - now, false)),
+        order: 0,
+      });
+    }
+    const starters = state.starters
+      .map((s) => ({ s, info: starterDueInfo(s, now) }))
+      .sort((a, b) => (a.info.dueMs ?? 0) - (b.info.dueMs ?? 0));
+    for (const { s, info } of starters) items.push({ name: s.name, what: '', state: info.state, label: info.label, order: 1 });
+    return items;
+  }
+  function renderCover() {
+    const t = T();
+    const items = coverItems(Date.now());
+    const shown = items.slice(0, 3);
+    const box = $('cover');
+    box.replaceChildren(...shown.map((it) => {
+      const row = el('div', 'cv-row');
+      row.append(el('div', 'muted', it.name));
+      if (it.what) row.append(el('strong', '', it.what));
+      row.append(el('div', `cv-state ${it.state}`, it.label));
+      return row;
+    }));
+    if (items.length > shown.length) box.append(el('div', 'muted', t.moreItems(items.length - shown.length)));
+    if (!items.length) box.append(el('div', 'empty', T().noStarters));
+    const first = items[0];
+    $('line').textContent = first ? [first.name, first.what, first.label].filter(Boolean).join(' · ') : t.noStarters;
+  }
+
+  // Today: the step of each running bake, from its start to its end, and each starter's next feeding, from
+  // when it is due; three lines at most, each with the time it is about, so that the text stays true.
+  function sayNow() {
+    if (!board.setNow) return;
+    const t = T();
+    const now = Date.now();
+    const limit = now + 29 * 86400000;
+    const cut = (text) => (text.length > 80 ? `${text.slice(0, 79)}…` : text);
+    const lines = [];
+    for (const b of state.bakes) {
+      const cur = bakeCurStep(b);
+      if (!cur) continue;
+      const from = new Date(cur.at).getTime();
+      const until = Math.max(new Date(cur.endAt).getTime(), from + 30 * 60000);
+      if (until <= now || from > limit) continue;
+      const hm = new Date(from).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' });
+      lines.push({ text: cut(`${hm} ${b.recipeName}: ${cur.title}`), from: new Date(from), until: new Date(Math.min(until, limit)) });
+    }
+    for (const s of state.starters) {
+      const info = starterDueInfo(s, now);
+      if (!info.dueMs || info.dueMs > limit) continue;
+      lines.push({ text: cut(t.calFeedTitle(s.name, s.ratio)), from: new Date(info.dueMs), until: new Date(Math.min(Math.max(info.dueMs, now) + 12 * 3600000, limit)) });
+    }
+    lines.sort((a, b) => a.from - b.from);
+    board.setNow(lines.slice(0, 3)).catch((error) => console.error(error.message));
+  }
+
   function render() {
     document.body.classList.toggle('read-only', board.readOnly === true);
     renderHeaderChrome();
+    renderCover();
     ['starters', 'week', 'bakes', 'recipes', 'pantry'].forEach((tabId) => {
       const btn = $('tab-' + tabId);
       btn.classList.toggle('on', activeTab === tabId);
@@ -3134,6 +3223,7 @@
     const t = T();
     const now = Date.now();
     renderBadges();
+    renderCover();
 
     for (const s of state.starters) {
       const elSt = document.querySelector(`[data-starter-status="${CSS.escape(s.id)}"]`);
@@ -3231,6 +3321,7 @@
       lang = localLangOverride || state.lang || detectLang();
       render();
     }
+    sayNow();
   });
 </script>
 </body>
