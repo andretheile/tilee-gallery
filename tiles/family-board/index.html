@@ -39,20 +39,28 @@
   .error { color: var(--board-danger); font-size: 12px; }
   .empty { flex: 1; display: grid; place-content: center; gap: 4px; text-align: center; color: var(--board-muted); }
   .empty strong { color: var(--board-fg); font-weight: 600; }
-  .latest { display: none; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .latest { display: none; flex: none; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The cover: the newest three notes and how many more; opened, all of them, the field to pin one and the buttons to take one down. */
+  .more { flex: none; margin: 0; font-size: 12px; }
+  :root[data-view='cover'] .del { display: none; }
+  :root[data-view='cover'] .notes { overflow: hidden; }
+  :root[data-view='cover'] .note { gap: 2px; padding: 6px 10px; }
+  :root[data-view='cover'] .text { padding-right: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+  :root[data-view='cover'] .note:first-child .text { -webkit-line-clamp: 2; }
 
   body.read-only form, body.read-only .del { display: none; }
-  @media (max-height: 180px) { form, .notes, .empty span { display: none; } body:not(.is-empty) .latest { display: block; } }
+  @media (max-height: 180px) { form, .notes, .more, .empty span { display: none; } body:not(.is-empty) .latest { display: block; } }
   @media (max-height: 100px) { body { justify-content: center; } }
 </style>
 </head>
 <body>
-<form id="add" autocomplete="off">
+<form class="t-detail" id="add" autocomplete="off">
   <textarea id="new" maxlength="280" rows="1"></textarea>
   <button class="pill" type="submit" id="pin"></button>
 </form>
 <p class="latest" id="latest"></p>
 <ul class="notes" id="notes"></ul>
+<p class="more t-cover t-muted" id="more" hidden></p>
 <div class="empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
 <div class="error" id="error" role="status" hidden></div>
 
@@ -64,12 +72,12 @@
     en: {
       placeholder: 'A note for everyone', pin: 'Pin it', remove: 'Take down the note “{text}”', confirm: 'Press again to take it down',
       emptyTitle: 'The board is empty', emptyText: 'Pin a note: a message, a reminder, a list for the weekend.',
-      today: 'today', yesterday: 'yesterday', couldNotSave: 'Could not save: {reason}', locale: 'en-GB',
+      today: 'today', yesterday: 'yesterday', more: '+ {n} more', couldNotSave: 'Could not save: {reason}', locale: 'en-GB',
     },
     de: {
       placeholder: 'Eine Notiz für alle', pin: 'Anpinnen', remove: 'Notiz „{text}“ abnehmen', confirm: 'Noch einmal drücken zum Abnehmen',
       emptyTitle: 'Die Pinnwand ist leer', emptyText: 'Pinn eine Notiz an: eine Nachricht, eine Erinnerung, eine Liste fürs Wochenende.',
-      today: 'heute', yesterday: 'gestern', couldNotSave: 'Konnte nicht speichern: {reason}', locale: 'de-DE',
+      today: 'heute', yesterday: 'gestern', more: '+ {n} weitere', couldNotSave: 'Konnte nicht speichern: {reason}', locale: 'de-DE',
     },
   };
   const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
@@ -84,6 +92,8 @@
   $('empty-text').textContent = T.emptyText;
 
   const MAX_NOTES = 60;
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const FIRST = 3;   // notes the cover shows; the opened tile shows them all
   const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   // Never changes `data`. A note without an id gets one from its place.
@@ -184,7 +194,9 @@
     document.body.classList.toggle('read-only', !!board.readOnly);
     const notes = view.notes;
     document.body.classList.toggle('is-empty', notes.length === 0);
-    $('notes').replaceChildren(...notes.map(card));
+    $('notes').replaceChildren(...(COVER ? notes.slice(0, FIRST) : notes).map(card));
+    $('more').hidden = !COVER || notes.length <= FIRST;
+    $('more').textContent = fill(T.more, { n: notes.length - FIRST });
     $('notes').hidden = notes.length === 0;
     $('empty').hidden = notes.length > 0;
     $('latest').textContent = notes[0] ? notes[0].text : '';
