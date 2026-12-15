@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "size": {
+    "w": 12,
+    "h": 8
+  },
+  "tags": [],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "EKG-Trainer",
+    "description": "Multiple-Choice-Quiz mit echten EKGs aus offenen Datenbanken: Auflösung mit Markierungen im EKG, Folgefrage zur Therapie, Zirkel zum Messen und Lernfortschritt"
+  }
+}
