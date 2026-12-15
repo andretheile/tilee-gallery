@@ -794,11 +794,26 @@
   @media (max-height: 220px) {
     .method-bar { display: none; }
   }
+
+  /* The cover: the bean and the method, the target, how the last brew came out and the next step to take;
+     opened, the bean and method switches, the tabs, the whole recommendation and the form to log a brew. */
+  .cover-head { flex: 0 0 auto; margin: 0; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root[data-view='cover'] .method-pills,
+  :root[data-view='cover'] #shotForm,
+  :root[data-view='cover'] #recPanel :is(.bean-meta-strip, .last-shot-strip, .rec-summary, .action-detail, .action-item:not(:first-child), .age-hint, .rec-status .btn) { display: none !important; }
+  :root[data-view='cover'] .dialin-grid { display: flex; flex-direction: column; }
+  :root[data-view='cover'] .fav-pill { margin-left: 0; }
+  .line { display: none; flex: none; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    body > :not(.line):not(script) { display: none !important; }
+    .line { display: block; }
+  }
 </style>
 </head>
 <body>
 
-<div class="topbar">
+<div class="topbar t-detail">
   <select class="bean-select" id="beanSelect" aria-label="Select coffee bean"></select>
   <button class="btn" id="addBeanBtn" type="button">+ Bean</button>
   <div class="tabs" role="tablist">
@@ -808,6 +823,9 @@
     <button class="tab" type="button" data-tab="grinder" id="tabGrinder">Grinder</button>
   </div>
 </div>
+
+<p class="cover-head t-cover" id="coverHead"></p>
+<p class="line" id="line"></p>
 
 <div class="method-bar" id="methodBar">
   <div class="method-pills" id="methodPills"></div>
@@ -821,14 +839,14 @@
   <div class="empty-state" id="emptyNoBeans" style="display:none">
     <strong id="emptyBeansTitle">No coffee beans yet</strong>
     <div id="emptyBeansText">Add your first bean to dial in grind size, RPM and extraction across Espresso, AeroPress &amp; Filter.</div>
-    <button class="btn btn-primary" id="firstBeanBtn" type="button">+ Add first bean</button>
+    <button class="btn btn-primary t-detail" id="firstBeanBtn" type="button">+ Add first bean</button>
   </div>
 
   <!-- Tab 1: Dial-In -->
   <div class="view active" id="view-dialin">
     <div class="dialin-grid">
       <div class="panel" id="recPanel"></div>
-      <form class="panel" id="shotForm" novalidate>
+      <form class="panel t-detail" id="shotForm" novalidate>
         <div class="panel-title">
           <span id="logShotTitle">Log a brew</span>
           <span class="ratio-badge" id="ratioBadge">Ratio –</span>
@@ -917,7 +935,7 @@
   </div>
 
   <!-- Tab 2: History -->
-  <div class="view" id="view-history">
+  <div class="view t-detail" id="view-history">
     <div class="history-layout">
       <div class="compass-card">
         <div class="panel-title" style="width:100%"><span id="compassTitle">Coffee Compass</span></div>
@@ -929,12 +947,12 @@
   </div>
 
   <!-- Tab 3: Beans -->
-  <div class="view" id="view-beans">
+  <div class="view t-detail" id="view-beans">
     <div class="scroll-list" id="beansList"></div>
   </div>
 
   <!-- Tab 4: Grinder -->
-  <div class="view" id="view-grinder">
+  <div class="view t-detail" id="view-grinder">
     <form class="grinder-scroll" id="grinderForm" novalidate>
       <div class="panel">
         <div class="panel-title">
@@ -1028,7 +1046,7 @@
 </div>
 
 <!-- Inline Bean Editor Modal -->
-<div class="modal-backdrop" id="beanModal" aria-hidden="true">
+<div class="modal-backdrop t-detail" id="beanModal" aria-hidden="true">
   <form class="modal" id="beanForm" novalidate>
     <h3 id="beanModalTitle">Add new bean</h3>
 
@@ -2904,6 +2922,9 @@
       panel.appendChild(strip);
     }
 
+    const next = rec.actions[0];   // the first step, as the cover shows it
+    $('line').textContent = `${$('coverHead').textContent}: ${next ? next.head : rec.badge}`;
+
     const sum = document.createElement('p');
     sum.className = 'rec-summary';
     sum.textContent = rec.summary;
@@ -3292,6 +3313,11 @@
       const show = (v === viewTab) && (hasBeans || v === 'beans' || v === 'grinder');
       $('view-' + v).classList.toggle('active', show);
     }
+
+    // The cover's head and the one line: the bean, the method and the next step.
+    $('coverHead').textContent = bean ? `${bean.name} · ${methodLabel(storedData.activeMethod)}` : '';
+    $('coverHead').hidden = !bean;
+    $('line').textContent = bean ? $('coverHead').textContent : $('emptyBeansTitle').textContent;
 
     if (hasBeans && bean) {
       if (viewTab === 'dialin') renderDialIn(bean);
