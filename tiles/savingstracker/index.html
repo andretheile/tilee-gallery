@@ -419,11 +419,27 @@
   @media (max-height: 230px) {
     .chart-card, .strip { display: none; }
   }
+
+  /* The cover: the savings rate, the month's net and the balance over the chart of the last months;
+     opened, the tabs (cash flow, accounts and categories, KPIs), the chart's title and legend and the count of bookings. */
+  :root[data-view='cover'] .top { justify-content: flex-end; }
+  :root[data-view='cover'] .strip, :root[data-view='cover'] .chart-head { display: none; }
+  :root[data-view='cover'] .chart-card { min-height: 0; }
+  :root[data-view='cover'] .hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  :root[data-view='cover'] .hero-grid .kpi:nth-child(3) { grid-column: auto; }
+  :root[data-view='cover'] .kpi { padding: 7px 8px; }
+  .line { display: none; flex: none; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line b { font-weight: 700; }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    body > :not(.line):not(script) { display: none !important; }
+    .line { display: block; }
+  }
 </style>
 </head>
 <body>
   <div class="top" id="topBar" style="display:none;">
-    <div class="tabs" role="tablist">
+    <div class="tabs t-detail" role="tablist">
       <button class="tab active" data-tab="overview" type="button">Übersicht</button>
       <button class="tab" data-tab="cashflow" type="button">Cashflow</button>
       <button class="tab" data-tab="accounts" type="button">Konten &amp; Kat.</button>
@@ -433,6 +449,8 @@
   </div>
 
   <div class="banner" id="syncBanner"></div>
+
+  <p class="line" id="line">Noch keine Bankdaten vorhanden</p>
 
   <div class="empty" id="emptyState">
     <div class="empty-title">Noch keine Bankdaten vorhanden</div>
@@ -461,7 +479,7 @@
     <div class="chart-card">
       <div class="chart-head">
         <span>Einnahmen vs. Ausgaben (letzte Monate)</span>
-        <span class="legend">
+        <span class="legend t-detail">
           <span class="leg-item"><span class="dot inc"></span>Ein</span>
           <span class="leg-item"><span class="dot exp"></span>Aus</span>
           <span class="leg-item"><span class="dot rate"></span>Sparquote</span>
@@ -975,6 +993,7 @@
       banner.classList.remove('show');
     }
 
+    $('line').textContent = 'Noch keine Bankdaten vorhanden';
     if (!hasContent) {
       $('topBar').style.display = 'none';
       $('emptyState').style.display = 'flex';
@@ -1018,6 +1037,12 @@
     $('subBal').textContent = balParts.join(' · ');
 
     renderOverviewChart(months, cur);
+
+    // The one line of a frame at most 100 px high: the savings rate and the balance.
+    $('line').replaceChildren(
+      el('b', {}, latest ? fmtPct(latest.savingsRate) : '–'),
+      document.createTextNode(` ${$('lblRate').textContent} · Gesamtsaldo ${fmtMoney(sum.totalBalance, cur)}`)
+    );
 
     const strip = $('overviewStrip');
     strip.textContent = '';
