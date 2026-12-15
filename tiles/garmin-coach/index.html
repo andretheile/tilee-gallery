@@ -379,12 +379,26 @@
     .footer-strip { display: none; }
     .years-chart-wrap { display: none; }
   }
+
+  /* The cover: this year's kilometres, then last night, HRV and the last run, with the state of the sync;
+     opened, the tabs (night, runs, trends, shoes, years) and the most used shoe. */
+  :root[data-view='cover'] .sync-pill { margin-left: auto; }
+  :root[data-view='cover'] .footer-strip { display: none; }
+  :root[data-view='cover'] .tiles-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  :root[data-view='cover'] .tile { padding: 7px 8px; }
+  .line { display: none; flex: none; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line b { font-weight: 700; }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .nav, .stage { display: none; }
+    .line { display: block; }
+  }
 </style>
 </head>
 <body>
 
 <div class="nav">
-  <div class="tabs" id="mainTabs" role="tablist">
+  <div class="tabs t-detail" id="mainTabs" role="tablist">
     <button type="button" class="tab active" data-tab="overview">Übersicht</button>
     <button type="button" class="tab" data-tab="night">Nacht</button>
     <button type="button" class="tab" data-tab="runs">Läufe</button>
@@ -397,6 +411,8 @@
     <span id="syncText">Warte auf Sync</span>
   </div>
 </div>
+
+<p class="line" id="line"></p>
 
 <div class="stage">
   <div class="empty" id="emptyState">
@@ -1160,6 +1176,22 @@
     }
   }
 
+  // The one line of a frame at most 100 px high: this year's kilometres, and the last run.
+  function renderLine(d) {
+    const line = $('line');
+    if (!d) {
+      line.textContent = 'Noch keine Garmin-Daten';
+      return;
+    }
+    const s = d.summary || {};
+    const lastRun = Array.isArray(d.runs) && d.runs[0] ? d.runs[0] : null;
+    line.replaceChildren(
+      el('b', '', `${fmtNum(s.yearKm ?? 0, 0)} km`),
+      document.createTextNode(` ${s.year || new Date().getFullYear()}`
+        + (lastRun ? ` · Letzter Lauf ${fmtNum(lastRun.km, 1)} km, ${fmtDateShort(lastRun.date)}` : ''))
+    );
+  }
+
   function render() {
     for (const btn of $('mainTabs').querySelectorAll('.tab')) {
       btn.classList.toggle('active', btn.dataset.tab === activeTab);
@@ -1178,6 +1210,8 @@
       dot.className = 'dot';
       txt.textContent = 'Warte auf Sync';
     }
+
+    renderLine(ready ? currentData : null);
 
     for (const p of ['overview', 'night', 'runs', 'trends', 'shoes', 'years']) {
       $('pane-' + p).classList.toggle('active', ready && activeTab === p);
