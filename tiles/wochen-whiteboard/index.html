@@ -418,6 +418,21 @@
   @media (max-height: 220px) {
     .pages-hud, .zoom-hud, .sub-hud { display: none; }
   }
+
+  /* The cover: the current page as a picture, fitted, with its name and how many notes it holds; a press opens it.
+     Opened, the whiteboard to work on: the tools, the pages, zoom and everything else. */
+  :root[data-view='cover'] .stage, :root[data-view='cover'] .stage * { pointer-events: none !important; }
+  .caption {
+    position: absolute; left: 8px; bottom: 8px; z-index: 6; max-width: calc(100% - 16px);
+    padding: 3px 9px; border-radius: 999px; border: 1px solid var(--board-border); background: var(--board-surface);
+    font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .line { display: none; flex: none; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-height: 100px) {
+    body { display: flex; flex-direction: column; justify-content: center; padding: var(--board-gap, 16px); }
+    .stage, .caption, .empty-state { display: none !important; }
+    .line { display: block; }
+  }
 </style>
 </head>
 <body>
@@ -445,16 +460,19 @@
   <div class="cards-layer" id="cardsLayer"></div>
 </div>
 
+<p class="caption t-cover" id="caption" hidden></p>
+<p class="line" id="line">Noch kein Whiteboard angelegt</p>
+
 <!-- Pages HUD -->
-<div class="hud pages-hud" id="pagesHud"></div>
-<form class="page-pop" id="pagePop" hidden>
+<div class="hud pages-hud t-detail" id="pagesHud"></div>
+<form class="page-pop t-detail" id="pagePop" hidden>
   <input id="pageInput" type="text" maxlength="32" placeholder="z. B. KW 51" autocomplete="off">
   <button type="submit" class="tbtn on">Anlegen</button>
   <button type="button" class="tbtn" id="pageCancel">✕</button>
 </form>
 
 <!-- Main Tools HUD -->
-<div class="hud tools-hud" id="toolsHud">
+<div class="hud tools-hud t-detail" id="toolsHud">
   <button type="button" class="tbtn on" data-tool="select" title="Auswählen & Bewegen (V)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 8-7 2-3 7z"/></svg>
     <span class="lbl">Auswahl</span>
@@ -498,10 +516,10 @@
 </div>
 
 <!-- Style / Selection sub-bar -->
-<div class="hud sub-hud" id="subHud" hidden></div>
+<div class="hud sub-hud t-detail" id="subHud" hidden></div>
 
 <!-- Grid Preset Popover -->
-<div class="popover" id="gridPop" hidden>
+<div class="popover t-detail" id="gridPop" hidden>
   <button type="button" class="pop-item" data-preset="week3">
     <strong>Wochenplan (Mo–So · 3 Tageszeiten)</strong>
     <span>Vormittag, Nachmittag, Abend</span>
@@ -525,7 +543,7 @@
 </div>
 
 <!-- Zoom HUD -->
-<div class="hud zoom-hud">
+<div class="hud zoom-hud t-detail">
   <button type="button" class="tbtn" id="zoomOutBtn" title="Verkleinern">−</button>
   <span class="zoom-val" id="zoomVal">100%</span>
   <button type="button" class="tbtn" id="zoomInBtn" title="Vergrößern">+</button>
@@ -537,7 +555,7 @@
 <div class="empty-state" id="emptyState" hidden>
   <div class="empty-title">Noch kein Whiteboard angelegt</div>
   <div class="empty-sub">Startet mit einem fertigen Wochenplan-Raster für eure Woche oder legt direkt Sticky Notes und Linien an.</div>
-  <button type="button" class="primary-btn" id="initBtn">Wochenplan anlegen</button>
+  <button type="button" class="primary-btn t-detail" id="initBtn">Wochenplan anlegen</button>
 </div>
 
 <script>
@@ -589,6 +607,7 @@
 
   // Viewport transform (world -> screen: sx = wx * scale + tx)
   let tx = 40, ty = 70, scale = 0.85, viewInitialized = false;
+  const COVER = document.documentElement.dataset.view === 'cover';   // at rest: a fitted picture, no tools
   let spaceDown = false;
   let undoStack = [];
   let toastTimer = 0;
@@ -776,12 +795,12 @@
       }
     }
     if (!Number.isFinite(minX)) { scale = 0.9; tx = 40; ty = 70; applyTransform(); return; }
-    const padX = 48, padTop = 76, padBot = 52;
-    const availW = Math.max(100, rect.width - padX * 2);
-    const availH = Math.max(100, rect.height - padTop - padBot);
+    const padX = COVER ? 10 : 48, padTop = COVER ? 10 : 76, padBot = COVER ? 40 : 52;
+    const availW = Math.max(COVER ? 20 : 100, rect.width - padX * 2);
+    const availH = Math.max(COVER ? 20 : 100, rect.height - padTop - padBot);
     const bw = Math.max(120, maxX - minX);
     const bh = Math.max(120, maxY - minY);
-    scale = Math.min(1.25, Math.max(0.28, Math.min(availW / bw, availH / bh)));
+    scale = Math.min(1.25, Math.max(COVER ? 0.05 : 0.28, Math.min(availW / bw, availH / bh)));
     tx = padX + (availW - bw * scale) / 2 - minX * scale;
     ty = padTop + (availH - bh * scale) / 2 - minY * scale;
     applyTransform();
@@ -1323,6 +1342,12 @@
   function render() {
     const b = currentBoard();
     const empty = !b;
+    // The cover's caption and the one line: the page, how many notes, how many pages.
+    const notes = b ? b.items.filter((i) => i.type === 'sticky' || i.type === 'text').length : 0;
+    const said = b ? [b.name, `${notes} ${notes === 1 ? 'Notiz' : 'Notizen'}`, ...(doc.boards.length > 1 ? [`${doc.boards.length} Seiten`] : [])].join(' · ') : '';
+    $('caption').textContent = said;
+    $('caption').hidden = empty || !COVER;   // without a view (a preview) the pages show instead
+    $('line').textContent = empty ? 'Noch kein Whiteboard angelegt' : said;
     $('emptyState').hidden = !empty;
     $('toolsHud').hidden = board.readOnly || empty;
     $('pagesHud').hidden = empty;
