@@ -52,9 +52,15 @@
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .actions .primary { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
 
+  /* The cover: the books you are reading with how far you are, then the pile up to three books in all, and how many more;
+     opened, the page fields, "Start" and "Finished", the count of finished books and "Add a book". */
+  .more { flex: none; margin: 0; color: var(--board-muted); font-size: 12px; }
+  .line { display: none; flex: none; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root[data-view='cover'] .scroll { overflow: hidden; }
   body.read-only .foot, body.read-only .small, body.read-only .sheet { display: none !important; }
   @media (max-height: 220px) { .next-part, .finished { display: none; } }
   @media (max-height: 150px) { .foot, .progress, .author { display: none; } }
+  @media (max-height: 100px) { body { justify-content: center; } .scroll, .more, .empty span { display: none; } body:not(.is-empty) .line { display: block; } }
 </style>
 </head>
 <body>
@@ -64,13 +70,15 @@
     <h2 id="next-heading"></h2>
     <ul id="next"></ul>
   </section>
-  <p class="finished" id="finished"></p>
+  <p class="finished t-detail" id="finished"></p>
 </div>
+<p class="more t-cover" id="more" hidden></p>
+<p class="line" id="line"></p>
 <div class="empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
 <div class="error" id="error" role="status" hidden></div>
-<div class="foot"><button class="pill" type="button" id="open-add"></button></div>
+<div class="foot t-detail"><button class="pill" type="button" id="open-add"></button></div>
 
-<form class="sheet" id="sheet" hidden autocomplete="off" novalidate>
+<form class="sheet t-detail" id="sheet" hidden autocomplete="off" novalidate>
   <label class="field"><span id="l-title"></span><input id="f-title" maxlength="120" required></label>
   <label class="field"><span id="l-author"></span><input id="f-author" maxlength="80"></label>
   <label class="field"><span id="l-pages"></span><input id="f-pages" type="number" min="1" max="20000" inputmode="numeric"></label>
@@ -94,7 +102,7 @@
       finishedOne: 'One book finished', finishedMany: '{n} books finished',
       emptyTitle: 'No books yet', emptyText: 'Add what you are reading, and the pile of what comes next.',
       add: 'Add a book', title: 'Title', author: 'Author', pages: 'Pages', save: 'Add to the pile', cancel: 'Cancel',
-      couldNotSave: 'Could not save: {reason}',
+      couldNotSave: 'Could not save: {reason}', more: '+ {n} more', nextUp: 'Next up: {title}',
     },
     de: {
       next: 'Als Nächstes', start: 'Anfangen', finish: 'Fertig', pagePrefix: 'S.', ofPages: 'von {pages}',
@@ -102,7 +110,7 @@
       finishedOne: 'Ein Buch gelesen', finishedMany: '{n} Bücher gelesen',
       emptyTitle: 'Noch keine Bücher', emptyText: 'Füg hinzu, was du gerade liest, und den Stapel für danach.',
       add: 'Buch hinzufügen', title: 'Titel', author: 'Autorin oder Autor', pages: 'Seiten', save: 'Auf den Stapel', cancel: 'Abbrechen',
-      couldNotSave: 'Konnte nicht speichern: {reason}',
+      couldNotSave: 'Konnte nicht speichern: {reason}', more: '+ {n} weitere', nextUp: 'Als Nächstes: {title}',
     },
   };
   const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
@@ -128,6 +136,8 @@
       }));
     return { books };
   }
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const FIRST = 3;   // books the cover shows, those you are reading first; the opened tile shows them all
   const newId = () => `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const edit = (id, fields) => (s) => ({ books: s.books.map((b) => (b.id === id ? { ...b, ...fields } : b)) });
   const add = (book) => (s) => (s.books.some((b) => b.id === book.id) ? s : { books: [...s.books, book] });
@@ -199,14 +209,17 @@
     });
     const of = document.createElement('span');
     of.textContent = book.pages ? fill(T.ofPages, { pages: book.pages }) : '';
-    page.append(document.createTextNode(T.pagePrefix), input, of);
+    // At rest the page is read, not typed: the field is in the opened tile.
+    if (COVER) page.textContent = `${T.pagePrefix} ${book.page ?? 0} ${of.textContent}`.trim();
+    else page.append(document.createTextNode(T.pagePrefix), input, of);
     const finish = document.createElement('button');
     finish.type = 'button';
     finish.className = 'small';
     finish.textContent = T.finish;
     finish.setAttribute('aria-label', fill(T.finishBook, { title: book.title }));
     finish.addEventListener('click', () => change(edit(book.id, { state: 'done', page: book.pages ?? book.page })));
-    progress.append(bar, page, finish);
+    progress.append(bar, page);
+    if (!COVER) progress.append(finish);
     el.append(progress);
     return el;
   }
@@ -227,7 +240,8 @@
     start.textContent = T.start;
     start.setAttribute('aria-label', fill(T.startBook, { title: book.title }));
     start.addEventListener('click', () => change(edit(book.id, { state: 'reading', page: 0 })));
-    li.append(what, start);
+    li.append(what);
+    if (!COVER) li.append(start);
     return li;
   }
 
@@ -237,10 +251,19 @@
     const now = books.filter((b) => b.state === 'reading');
     const next = books.filter((b) => b.state === 'next');
     const done = books.filter((b) => b.state === 'done').length;
-    $('now').replaceChildren(...now.map(reading));
-    $('now').hidden = now.length === 0;
-    $('next').replaceChildren(...next.map(upNext));
-    $('next-part').hidden = next.length === 0;
+    const nowShown = COVER ? now.slice(0, FIRST) : now;
+    const nextShown = COVER ? next.slice(0, FIRST - nowShown.length) : next;
+    $('now').replaceChildren(...nowShown.map(reading));
+    $('now').hidden = nowShown.length === 0;
+    $('next').replaceChildren(...nextShown.map(upNext));
+    $('next-part').hidden = nextShown.length === 0;
+    const hidden = now.length + next.length - nowShown.length - nextShown.length;
+    $('more').hidden = !COVER || hidden === 0;
+    $('more').textContent = fill(T.more, { n: hidden });
+    document.body.classList.toggle('is-empty', now.length + next.length === 0);
+    $('line').textContent = now.length
+      ? now.map((b) => `${b.title} · ${T.pagePrefix} ${b.page ?? 0}${b.pages ? ` ${fill(T.ofPages, { pages: b.pages })}` : ''}`).join(', ')
+      : next.length ? fill(T.nextUp, { title: next[0].title }) : '';
     $('finished').textContent = done === 0 ? '' : done === 1 ? T.finishedOne : fill(T.finishedMany, { n: done });
     $('finished').hidden = done === 0;
     $('scroll').hidden = now.length + next.length === 0 && done === 0;
