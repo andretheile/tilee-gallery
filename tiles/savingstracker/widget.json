@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "title": "SavingsTracker",
+  "description": "FinTS-Bank-Sync und Haushalts-Sparquoten-Cockpit über savingstracker: Kontostände, monatlicher Cashflow, Sparquote und Ausgabenkategorien.",
+  "size": {
+    "w": 6,
+    "h": 5
+  },
+  "dataVersion": 1,
+  "project": "savingstracker",
+  "refresh": {
+    "command": "./refresh.py",
+    "every": "6h",
+    "secrets": [
+      "SAVINGSTRACKER_BANK_BLZ",
+      "SAVINGSTRACKER_BANK_LOGIN",
+      "SAVINGSTRACKER_BANK_PIN",
+      "SAVINGSTRACKER_SESSION"
+    ],
+    "database": true
+  },
+  "connect": {
+    "command": "./connect.py",
+    "title": "Mit Bank anmelden (FinTS)",
+    "secrets": [
+      "SAVINGSTRACKER_BANK_BLZ",
+      "SAVINGSTRACKER_BANK_LOGIN",
+      "SAVINGSTRACKER_BANK_PIN",
+      "SAVINGSTRACKER_SESSION"
+    ],
+    "database": true
+  },
+  "jobs": {
+    "import": {
+      "command": "./job.py import",
+      "title": "Umsatzverlauf importieren",
+      "secrets": [
+        "SAVINGSTRACKER_BANK_BLZ",
+        "SAVINGSTRACKER_BANK_LOGIN",
+        "SAVINGSTRACKER_BANK_PIN",
+        "SAVINGSTRACKER_SESSION"
+      ],
+      "limit": "2h",
+      "database": true,
+      "ask": {
+        "label": "Wie weit zurück importieren?",
+        "type": "choice",
+        "default": "365",
+        "choices": [
+          { "value": "90", "label": "Letzte 3 Monate" },
+          { "value": "180", "label": "Letzte 6 Monate" },
+          { "value": "365", "label": "Letztes Jahr" },
+          { "value": "730", "label": "Letzte 2 Jahre" }
+        ]
+      }
+    },
+    "sync": {
+      "command": "./job.py sync",
+      "title": "Bank jetzt synchronisieren",
+      "secrets": [
+        "SAVINGSTRACKER_BANK_BLZ",
+        "SAVINGSTRACKER_BANK_LOGIN",
+        "SAVINGSTRACKER_BANK_PIN",
+        "SAVINGSTRACKER_SESSION"
+      ],
+      "limit": "15m",
+      "database": true
+    }
+  },
+  "setup": [
+    { "id": "blz", "title": "8-stellige Bankleitzahl (BLZ) deiner Bank eingeben", "does": "secret:SAVINGSTRACKER_BANK_BLZ" },
+    { "id": "login", "title": "Online-Banking-Anmeldenamen eingeben", "does": "secret:SAVINGSTRACKER_BANK_LOGIN" },
+    { "id": "pin", "title": "Online-Banking-PIN eingeben", "does": "secret:SAVINGSTRACKER_BANK_PIN" },
+    { "id": "signin", "title": "Mit Bank anmelden (App-Freigabe / TAN)", "does": "connect" },
+    { "id": "import", "title": "Umsatzverlauf importieren", "does": "job:import" }
+  ]
+}

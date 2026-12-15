@@ -1,0 +1,119 @@
+{
+  "updatedAt": "2026-11-30T08:15:00Z",
+  "currency": "EUR",
+  "summary": {
+    "totalBalance": 38420.5,
+    "householdBalance": 16920.5,
+    "depotBalance": 21500.0,
+    "accountCount": 3,
+    "txTotal": 612,
+    "firstTxDate": "2025-12-01",
+    "lastTxDate": "2026-11-29",
+    "latestMonth": "2026-11",
+    "avgSavingsRate6m": 26.8
+  },
+  "accounts": [
+    {
+      "id": "demo-giro",
+      "name": "Girokonto Haushalt",
+      "currency": "EUR",
+      "household": true,
+      "depot": false,
+      "balance": 4420.5,
+      "txCount": 548,
+      "lastDate": "2026-11-29"
+    },
+    {
+      "id": "demo-tagesgeld",
+      "name": "Tagesgeld Rücklage",
+      "currency": "EUR",
+      "household": true,
+      "depot": false,
+      "balance": 12500.0,
+      "txCount": 40,
+      "lastDate": "2026-11-15"
+    },
+    {
+      "id": "demo-depot",
+      "name": "ETF-Depot",
+      "currency": "EUR",
+      "household": false,
+      "depot": true,
+      "balance": 21500.0,
+      "txCount": 24,
+      "lastDate": "2026-11-02"
+    }
+  ],
+  "months": [
+    { "month": "2026-04", "income": 4150.0, "expense": 2980.0, "net": 1170.0, "savingsRate": 28.2, "txCount": 54 },
+    { "month": "2026-05", "income": 4150.0, "expense": 3240.0, "net": 910.0, "savingsRate": 21.9, "txCount": 61 },
+    { "month": "2026-06", "income": 4200.0, "expense": 2890.0, "net": 1310.0, "savingsRate": 31.2, "txCount": 52 },
+    { "month": "2026-07", "income": 4200.0, "expense": 3450.0, "net": 750.0, "savingsRate": 17.9, "txCount": 66 },
+    { "month": "2026-08", "income": 4200.0, "expense": 3020.0, "net": 1180.0, "savingsRate": 28.1, "txCount": 55 },
+    { "month": "2026-09", "income": 4250.0, "expense": 2960.0, "net": 1290.0, "savingsRate": 30.4, "txCount": 57 },
+    { "month": "2026-10", "income": 4250.0, "expense": 3180.0, "net": 1070.0, "savingsRate": 25.2, "txCount": 59 },
+    { "month": "2026-11", "income": 4300.0, "expense": 3090.0, "net": 1210.0, "savingsRate": 28.1, "txCount": 53 }
+  ],
+  "categoriesMonth": [
+    { "name": "Wohnen & Nebenkosten", "icon": "🏠", "amount": 1280.0, "sharePct": 41.4, "count": 4 },
+    { "name": "Lebensmittel", "icon": "🛒", "amount": 620.0, "sharePct": 20.1, "count": 18 },
+    { "name": "Freizeit & Gastronomie", "icon": "🍽️", "amount": 390.0, "sharePct": 12.6, "count": 11 },
+    { "name": "Mobilität", "icon": "🚆", "amount": 280.0, "sharePct": 9.1, "count": 6 },
+    { "name": "Versicherungen & Abos", "icon": "🛡️", "amount": 270.0, "sharePct": 8.7, "count": 7 },
+    { "name": "Sonstiges", "icon": "📦", "amount": 250.0, "sharePct": 8.1, "count": 7 }
+  ],
+  "incomeCategoriesMonth": [
+    { "name": "Gehalt", "icon": "💼", "amount": 4180.0, "sharePct": 97.2, "count": 2 },
+    { "name": "Zinsen & Dividenden", "icon": "📈", "amount": 120.0, "sharePct": 2.8, "count": 2 }
+  ],
+  "categories90d": [
+    { "name": "Wohnen & Nebenkosten", "icon": "🏠", "amount": 3840.0, "sharePct": 41.6, "count": 12 },
+    { "name": "Lebensmittel", "icon": "🛒", "amount": 1890.0, "sharePct": 20.5, "count": 56 },
+    { "name": "Freizeit & Gastronomie", "icon": "🍽️", "amount": 1210.0, "sharePct": 13.1, "count": 34 },
+    { "name": "Mobilität", "icon": "🚆", "amount": 860.0, "sharePct": 9.3, "count": 19 },
+    { "name": "Versicherungen & Abos", "icon": "🛡️", "amount": 810.0, "sharePct": 8.8, "count": 21 },
+    { "name": "Sonstiges", "icon": "📦", "amount": 620.0, "sharePct": 6.7, "count": 19 }
+  ],
+  "kpis": [
+    {
+      "id": "kpi-savings-rate",
+      "name": "Sparquote",
+      "description": "Anteil des Netto-Überschusses am monatlichen Einkommen",
+      "unit": "%",
+      "period": "month",
+      "periodStart": "2026-11-01",
+      "periodEnd": "2026-11-30",
+      "value": 28.1
+    },
+    {
+      "id": "kpi-emergency-fund",
+      "name": "Notgroschen-Reichweite",
+      "description": "Liquide Haushaltsrücklage geteilt durch Ø Monatsausgaben",
+      "unit": "Monate",
+      "period": "rolling_6m",
+      "periodStart": "2026-06-01",
+      "periodEnd": "2026-11-30",
+      "value": 5.4
+    },
+    {
+      "id": "kpi-fixed-share",
+      "name": "Fixkosten-Anteil",
+      "description": "Wohnen, Versicherungen & Abos im Verhältnis zu den Einnahmen",
+      "unit": "%",
+      "period": "month",
+      "periodStart": "2026-11-01",
+      "periodEnd": "2026-11-30",
+      "value": 36.0
+    },
+    {
+      "id": "kpi-avg-surplus",
+      "name": "Ø Monatsüberschuss",
+      "description": "Durchschnittlicher Netto-Cashflow der letzten 6 Monate",
+      "unit": "EUR",
+      "period": "rolling_6m",
+      "periodStart": "2026-06-01",
+      "periodEnd": "2026-11-30",
+      "value": 1135.0
+    }
+  ]
+}
