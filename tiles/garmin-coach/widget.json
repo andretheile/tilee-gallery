@@ -3,8 +3,8 @@
   "title": "Garmin Lauf-Coach",
   "description": "Garmin-Sync und Lauf-Cockpit über Thresy: Übersicht, letzte Nacht, letzte Läufe, Trends (Umfang, HRV, Schlaf), Laufschuhe und Jahresvergleich.",
   "size": {
-    "w": 6,
-    "h": 5
+    "w": 4,
+    "h": 3
   },
   "dataVersion": 1,
   "project": "thresy",
