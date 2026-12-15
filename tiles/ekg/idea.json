@@ -1,8 +1,8 @@
 {
-  "version": 1,
+  "version": 2,
   "size": {
-    "w": 12,
-    "h": 8
+    "w": 4,
+    "h": 3
   },
   "tags": [],
   "licence": "Apache-2.0",

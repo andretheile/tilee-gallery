@@ -2,6 +2,6 @@
   "version": 1,
   "title": "EKG-Trainer",
   "description": "Multiple-Choice-Quiz mit echten EKGs aus offenen Datenbanken: Auflösung mit Markierungen im EKG, Folgefrage zur Therapie, Zirkel zum Messen und Lernfortschritt",
-  "size": { "w": 12, "h": 8 },
+  "size": { "w": 4, "h": 3 },
   "dataVersion": 2
 }

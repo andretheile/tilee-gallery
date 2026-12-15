@@ -66,33 +66,44 @@
     .step, .who, .story { order: 3; } .verdict { order: 4; } .opts { order: 5; } .next, .skip { order: 6; } .explain { order: 7; overflow: visible; } .err { order: 8; } .foot { order: 9; }
   }
   @media (max-width: 420px) { .hint { display: none; } }
+  /* The cover: how much is answered right, and the ECG of the next case to read; opened, the quiz, the caliper and the explanations. */
+  :root[data-view='cover'] body { overflow: hidden; }
+  :root[data-view='cover'] .app { height: 100%; }
+  :root[data-view='cover'] .paper svg { pointer-events: none; cursor: inherit; }
+  :root[data-view='cover'] .score { color: var(--board-fg); font-size: 14px; font-weight: 650; }
+  .line { display: none; flex: none; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-height: 100px) {
+    body { display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+    .app { display: none; }
+    .line { display: block; }
+  }
 </style>
 </head>
 <body>
 <div class="app">
   <div class="left">
     <div class="paper"><svg id="ecg" role="img" aria-label="EKG des aktuellen Falls"></svg></div>
-    <div class="hint" id="hint"></div>
-    <div class="explain" id="explain" hidden></div>
+    <div class="hint t-detail" id="hint"></div>
+    <div class="explain t-detail" id="explain" hidden></div>
   </div>
   <div class="right">
     <div class="top">
-      <select id="filter" aria-label="Thema">
+      <select class="t-detail" id="filter" aria-label="Thema">
         <option value="">Alle Themen</option><option value="r">Rhythmus</option>
         <option value="b">Überleitung &amp; QRS</option><option value="i">Infarkt &amp; Hypertrophie</option>
       </select>
       <span class="score" id="score"></span>
     </div>
     <div class="bar"><i id="bar"></i></div>
-    <div class="step" id="step"></div>
-    <div class="who" id="who"></div>
-    <div class="story" id="story"></div>
-    <div class="verdict" id="verdict" role="status" hidden></div>
-    <div class="opts" id="opts"></div>
-    <button class="next" id="next" type="button" hidden>Nächstes EKG</button>
-    <button class="link skip" id="skip" type="button" hidden>Therapie überspringen</button>
+    <div class="step t-detail" id="step"></div>
+    <div class="who t-detail" id="who"></div>
+    <div class="story t-detail" id="story"></div>
+    <div class="verdict t-detail" id="verdict" role="status" hidden></div>
+    <div class="opts t-detail" id="opts"></div>
+    <button class="next t-detail" id="next" type="button" hidden>Nächstes EKG</button>
+    <button class="link skip t-detail" id="skip" type="button" hidden>Therapie überspringen</button>
     <div class="err" id="err" hidden></div>
-    <div class="foot">
+    <div class="foot t-detail">
       EKGs echt, Fallgeschichten erfunden. Nur zum Lernen, nicht ärztlich geprüft und nicht für Diagnosen oder Behandlungen. Es gelten die aktuellen Leitlinien und die Vorgaben vor Ort.
       Quellen, für die Anzeige bearbeitet: <a href="https://physionet.org/content/ptb-xl/1.0.3/">PTB-XL</a> (Wagner et al., <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),
       <a href="https://physionet.org/content/vfdb/1.0.0/">MIT-BIH VFDB</a> (<a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a>).
@@ -100,6 +111,7 @@
     </div>
   </div>
 </div>
+<p class="line" id="line"></p>
 <script>
   // Data (dataVersion 2), only the learning progress; null means nothing answered yet. Every field is optional:
   // { "results": { [caseId]: Score }, "therapy": { [caseId]: Score } }   // diagnosis and follow-up question
@@ -267,6 +279,7 @@
     const tList = list.filter(hasTherapy), tGood = tList.filter((c) => therapy[c.id]?.last);
     $('score').textContent = `EKG ${good.length}/${list.length} · Therapie ${tGood.length}/${tList.length}`;
     $('score').title = 'Zuletzt richtig beantwortet';
+    $('line').textContent = `${$('score').textContent} zuletzt richtig`;   // the one line of a frame at most 100 px high
     const total = list.length + tList.length;
     $('bar').style.width = (total ? (good.length + tGood.length) / total * 100 : 0) + '%';
     $('reset').hidden = board.readOnly === true || !(Object.keys(results).length || Object.keys(therapy).length);
