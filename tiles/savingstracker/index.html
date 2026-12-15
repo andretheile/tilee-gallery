@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    box-sizing: border-box;
+    padding: var(--board-gap, 16px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--board-surface);
+    color: var(--board-fg);
+    font: 13px/1.4 var(--board-font);
+  }
+  * { box-sizing: border-box; }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+    background: color-mix(in srgb, var(--board-fg) 6%, var(--board-surface));
+    border: 1px solid var(--board-border);
+  }
+  .tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--board-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    padding: 4px 10px;
+    border-radius: calc(var(--board-radius, 12px) * 0.45);
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .tab:hover { color: var(--board-fg); }
+  .tab.active {
+    background: var(--board-accent);
+    color: var(--board-accent-fg);
+  }
+  .meta {
+    font-size: 11px;
+    color: var(--board-muted);
+    white-space: nowrap;
+  }
+
+  .banner {
+    display: none;
+    padding: 7px 10px;
+    border-radius: calc(var(--board-radius, 12px) * 0.6);
+    background: color-mix(in srgb, var(--board-warning) 14%, var(--board-surface));
+    border: 1px solid color-mix(in srgb, var(--board-warning) 40%, var(--board-border));
+    color: var(--board-fg);
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .banner.show { display: block; }
+
+  .panel {
+    display: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+  .panel.active { display: flex; }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .kpi {
+    padding: 10px 12px;
+    border-radius: calc(var(--board-radius, 12px) * 0.7);
+    border: 1px solid var(--board-border);
+    background: color-mix(in srgb, var(--board-fg) 3%, var(--board-surface));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .kpi.lead {
+    background: color-mix(in srgb, var(--board-accent) 10%, var(--board-surface));
+    border-color: color-mix(in srgb, var(--board-accent) 32%, var(--board-border));
+    box-shadow: var(--board-glow);
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--board-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kpi-val {
+    font-size: clamp(17px, 3.2vw, 24px);
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--board-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pos { color: var(--board-success); }
+  .neg { color: var(--board-danger); }
+
+  .chart-card {
+    flex: 1 1 auto;
+    min-height: 110px;
+    padding: 10px 12px 8px;
+    border-radius: calc(var(--board-radius, 12px) * 0.7);
+    border: 1px solid var(--board-border);
+    background: color-mix(in srgb, var(--board-fg) 2%, var(--board-surface));
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--board-muted);
+  }
+  .legend {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .leg-item { display: inline-flex; align-items: center; gap: 4px; }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 99px;
+    display: inline-block;
+  }
+  .dot.inc { background: var(--board-success); }
+  .dot.exp { background: var(--board-danger); }
+  .dot.rate { background: var(--board-accent); }
+
+  .chart-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    position: relative;
+  }
+  .chart-wrap svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+  .plot-tip {
+    position: fixed;
+    z-index: 50;
+    pointer-events: none;
+    display: none;
+    min-width: 165px;
+    padding: 8px 10px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+    border: 1px solid color-mix(in srgb, var(--board-accent) 35%, var(--board-border));
+    background: var(--board-surface);
+    color: var(--board-fg);
+    box-shadow: var(--board-shadow);
+    font-size: 11.5px;
+    line-height: 1.4;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .plot-tip.show { display: flex; }
+  .pt-head {
+    font-weight: 700;
+    border-bottom: 1px solid var(--board-border);
+    padding-bottom: 3px;
+    margin-bottom: 1px;
+  }
+  .pt-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .strip {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--board-muted);
+    flex-shrink: 0;
+  }
+  .strip strong {
+    color: var(--board-fg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 2px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    text-align: right;
+    font-weight: 550;
+    font-size: 11px;
+    color: var(--board-muted);
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--board-border);
+    position: sticky;
+    top: 0;
+    background: var(--board-surface);
+  }
+  th:first-child, td:first-child { text-align: left; padding-left: 2px; }
+  td {
+    text-align: right;
+    padding: 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--board-border) 55%, transparent);
+    white-space: nowrap;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--board-muted);
+    margin: 2px 0 4px;
+  }
+
+  .acc-list, .cat-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .acc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: calc(var(--board-radius, 12px) * 0.6);
+    border: 1px solid var(--board-border);
+    background: color-mix(in srgb, var(--board-fg) 2.5%, var(--board-surface));
+  }
+  .acc-left { min-width: 0; }
+  .acc-name {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .acc-meta {
+    font-size: 11px;
+    color: var(--board-muted);
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 99px;
+    border: 1px solid var(--board-border);
+    background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+    color: var(--board-fg);
+  }
+  .acc-bal {
+    font-weight: 700;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .cat-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .cat-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .cat-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cat-amt {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .bar-track {
+    height: 6px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--board-fg) 8%, var(--board-surface));
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--board-accent);
+  }
+  .bar-fill.inc {
+    background: var(--board-success);
+  }
+
+  .cat-toggle {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .chip {
+    appearance: none;
+    border: 1px solid var(--board-border);
+    background: transparent;
+    color: var(--board-muted);
+    font: inherit;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    cursor: pointer;
+  }
+  .chip.active {
+    background: color-mix(in srgb, var(--board-accent) 16%, var(--board-surface));
+    color: var(--board-fg);
+    border-color: color-mix(in srgb, var(--board-accent) 45%, var(--board-border));
+  }
+
+  .kpi-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .kpi-card {
+    padding: 10px 12px;
+    border-radius: calc(var(--board-radius, 12px) * 0.65);
+    border: 1px solid var(--board-border);
+    background: color-mix(in srgb, var(--board-fg) 2.5%, var(--board-surface));
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .kpi-card-val {
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  .kpi-card-desc {
+    font-size: 11px;
+    color: var(--board-muted);
+    line-height: 1.3;
+  }
+
+  .empty {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    color: var(--board-muted);
+    padding: 12px;
+  }
+  .empty-title {
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--board-fg);
+  }
+
+  @media (max-width: 420px) {
+    .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero-grid .kpi:nth-child(3) { grid-column: 1 / -1; }
+    .kpi-cards { grid-template-columns: 1fr; }
+  }
+  @media (max-height: 230px) {
+    .chart-card, .strip { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="top" id="topBar" style="display:none;">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="overview" type="button">Übersicht</button>
+      <button class="tab" data-tab="cashflow" type="button">Cashflow</button>
+      <button class="tab" data-tab="accounts" type="button">Konten &amp; Kat.</button>
+      <button class="tab" data-tab="kpis" type="button" id="tabKpis">KPIs</button>
+    </div>
+    <div class="meta" id="updatedMeta"></div>
+  </div>
+
+  <div class="banner" id="syncBanner"></div>
+
+  <div class="empty" id="emptyState">
+    <div class="empty-title">Noch keine Bankdaten vorhanden</div>
+    <div>Verbinde dein Bankkonto und starte den Umsatz-Import, um Kontostände, Cashflow, Kategorien und KPIs zu sehen.</div>
+  </div>
+
+  <div class="panel" id="panel-overview">
+    <div class="hero-grid">
+      <div class="kpi lead">
+        <div class="kpi-label" id="lblRate">Sparquote</div>
+        <div class="kpi-val" id="valRate">–</div>
+        <div class="kpi-sub" id="subRate"></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label" id="lblNet">Netto-Cashflow</div>
+        <div class="kpi-val" id="valNet">–</div>
+        <div class="kpi-sub" id="subNet"></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Gesamtsaldo</div>
+        <div class="kpi-val" id="valBal">–</div>
+        <div class="kpi-sub" id="subBal"></div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <span>Einnahmen vs. Ausgaben (letzte Monate)</span>
+        <span class="legend">
+          <span class="leg-item"><span class="dot inc"></span>Ein</span>
+          <span class="leg-item"><span class="dot exp"></span>Aus</span>
+          <span class="leg-item"><span class="dot rate"></span>Sparquote</span>
+        </span>
+      </div>
+      <div class="chart-wrap" id="overviewChart"></div>
+    </div>
+
+    <div class="strip" id="overviewStrip"></div>
+  </div>
+
+  <div class="panel" id="panel-cashflow">
+    <div class="chart-card" style="flex:0 0 135px; min-height:115px;">
+      <div class="chart-head">
+        <span>Sparquote im Verlauf (%)</span>
+        <span id="cfAvgLabel"></span>
+      </div>
+      <div class="chart-wrap" id="rateChart"></div>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Monat</th>
+            <th>Einnahmen</th>
+            <th>Ausgaben</th>
+            <th>Netto</th>
+            <th>Sparquote</th>
+          </tr>
+        </thead>
+        <tbody id="cfTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-accounts">
+    <div class="scroll">
+      <div>
+        <div class="section-title">Konten</div>
+        <div class="acc-list" id="accList"></div>
+      </div>
+      <div style="margin-top:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <div class="section-title" style="margin:0;">Kategorien</div>
+          <div class="cat-toggle">
+            <button class="chip active" data-cat-range="month" type="button" id="chipMonth">Ausg. Monat</button>
+            <button class="chip" data-cat-range="90d" type="button" id="chip90d">Ausg. 90T</button>
+            <button class="chip" data-cat-range="income" type="button" id="chipIncome">Einnahmen</button>
+          </div>
+        </div>
+        <div class="cat-list" id="catList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-kpis">
+    <div class="scroll">
+      <div class="kpi-cards" id="kpiCards"></div>
+    </div>
+  </div>
+
+  <div class="plot-tip" id="plotTip" role="tooltip"></div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "updatedAt": string,
+  //   "currency": string,
+  //   "syncNote"?: string,
+  //   "setup"?: { [stepId: string]: true },
+  //   "summary": {
+  //     "totalBalance": number, "householdBalance": number, "depotBalance": number,
+  //     "accountCount": number, "txTotal": number,
+  //     "firstTxDate": string | null, "lastTxDate": string | null,
+  //     "latestMonth": string | null, "avgSavingsRate6m": number | null
+  //   },
+  //   "accounts": [{ "id": string, "name": string, "currency": string, "household": boolean, "depot": boolean, "balance": number, "txCount": number, "lastDate": string | null }],
+  //   "months": [{ "month": "YYYY-MM", "income": number, "expense": number, "net": number, "savingsRate": number, "txCount": number }],
+  //   "categoriesMonth": [{ "name": string, "icon": string, "amount": number, "sharePct": number, "count": number }],
+  //   "incomeCategoriesMonth"?: [{ "name": string, "icon": string, "amount": number, "sharePct": number, "count": number }],
+  //   "categories90d": [{ "name": string, "icon": string, "amount": number, "sharePct": number, "count": number }],
+  //   "kpis"?: [{ "id": string, "name": string, "description": string, "unit": string, "period": string, "periodStart": string | null, "periodEnd": string | null, "value": number | null }]
+  // }
+
+  const $ = (id) => document.getElementById(id);
+  const MONTH_NAMES = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+  let activeTab = 'overview';
+  let catRange = 'month';
+  let currentData = null;
+
+  function fmtMoney(val, currency = 'EUR', signed = false) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return '–';
+    const num = Number(val);
+    const opts = { style: 'currency', currency: currency || 'EUR', maximumFractionDigits: Math.abs(num) >= 1000 ? 0 : 2 };
+    if (signed) opts.signDisplay = 'always';
+    try {
+      return new Intl.NumberFormat('de-DE', opts).format(num);
+    } catch {
+      return `${num.toFixed(2)} ${currency || 'EUR'}`;
+    }
+  }
+
+  function fmtPct(val) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return '–';
+    return `${Number(val).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+  }
+
+  function fmtKpiVal(val, unit, currency) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return '–';
+    const u = (unit || '').trim();
+    if (u === '%') return fmtPct(val);
+    if (u === 'EUR' || u === '€') return fmtMoney(val, currency || 'EUR');
+    const num = Number(val).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+    return u ? `${num} ${u}` : num;
+  }
+
+  function fmtMonthShort(ym) {
+    if (!ym || typeof ym !== 'string') return '';
+    const parts = ym.split('-');
+    if (parts.length < 2) return ym;
+    const idx = parseInt(parts[1], 10) - 1;
+    const m = MONTH_NAMES[idx] || parts[1];
+    return `${m} ${parts[0].slice(-2)}`;
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function el(tag, attrs = {}, text = '') {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'className') node.className = v;
+      else if (k === 'style') node.setAttribute('style', v);
+      else node.setAttribute(k, v);
+    }
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function svgEl(tag, attrs = {}) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  }
+
+  function fmtEurShort(v) {
+    const n = Number(v || 0);
+    if (Math.abs(n) >= 1000) return `${(n / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k €`;
+    return `${Math.round(n)} €`;
+  }
+
+  const plotTip = $('plotTip');
+  function showPlotTip(title, rows, cx, cy) {
+    plotTip.textContent = '';
+    plotTip.appendChild(el('div', { className: 'pt-head' }, title));
+    rows.forEach(([label, val, cls]) => {
+      const row = el('div', { className: 'pt-row' });
+      row.appendChild(el('span', { style: 'color:var(--board-muted);' }, label));
+      row.appendChild(el('strong', cls ? { className: cls } : {}, val));
+      plotTip.appendChild(row);
+    });
+    plotTip.classList.add('show');
+    const r = plotTip.getBoundingClientRect();
+    const pad = 8;
+    let lx = cx + 12;
+    if (lx + r.width > window.innerWidth - pad) lx = Math.max(pad, cx - r.width - 12);
+    const ly = Math.max(pad, Math.min(window.innerHeight - r.height - pad, cy - r.height / 2));
+    plotTip.style.left = `${Math.round(lx)}px`;
+    plotTip.style.top = `${Math.round(ly)}px`;
+  }
+  function hidePlotTip() { plotTip.classList.remove('show'); }
+
+  function switchTab(name) {
+    activeTab = name;
+    hidePlotTip();
+    document.querySelectorAll('.tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === name);
+    });
+    ['overview', 'cashflow', 'accounts', 'kpis'].forEach((id) => {
+      $(`panel-${id}`).classList.toggle('active', id === name);
+    });
+    if (currentData) {
+      requestAnimationFrame(() => {
+        if (name === 'overview') renderOverviewChart(currentData.months || [], currentData.currency || 'EUR');
+        if (name === 'cashflow') renderRateChart(currentData.months || [], currentData.currency || 'EUR');
+      });
+    }
+  }
+
+  document.querySelectorAll('.tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('.chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      catRange = btn.dataset.catRange;
+      document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === btn));
+      if (currentData) renderCategories(currentData);
+    });
+  });
+
+  function renderOverviewChart(months, cur = 'EUR') {
+    const wrap = $('overviewChart');
+    wrap.textContent = '';
+    const slice = (months || []).slice(-10);
+    if (!slice.length) {
+      wrap.appendChild(el('div', { className: 'meta' }, 'Noch keine Monatswerte vorhanden'));
+      return;
+    }
+    const rect = wrap.getBoundingClientRect();
+    const W = Math.max(240, Math.round(rect.width || 420));
+    const H = Math.max(105, Math.round(rect.height || 135));
+    const padL = 44, padR = 12, padT = 14, padB = 20;
+    const plotW = Math.max(80, W - padL - padR);
+    const plotH = Math.max(40, H - padT - padB);
+    const rawMax = Math.max(100, ...slice.map((m) => Math.max(m.income || 0, m.expense || 0)));
+    const maxVal = Math.ceil(rawMax / 500) * 500;
+
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}` });
+
+    // Horizontale Gridlines + Euro-Achse
+    [0, 0.5, 1].forEach((f) => {
+      const val = maxVal * f;
+      const y = padT + plotH - f * plotH;
+      svg.appendChild(svgEl('line', {
+        x1: padL, y1: y.toFixed(1), x2: W - padR, y2: y.toFixed(1),
+        stroke: 'var(--board-border)', 'stroke-width': 1,
+        'stroke-dasharray': f === 0 ? '' : '3 3'
+      }));
+      const lbl = svgEl('text', {
+        x: (padL - 6).toFixed(1), y: (y + 3).toFixed(1),
+        'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': 10
+      });
+      lbl.textContent = fmtEurShort(val);
+      svg.appendChild(lbl);
+    });
+
+    const slotW = plotW / slice.length;
+    const barW = Math.min(20, Math.max(5, slotW * 0.30));
+    const rateVals = slice.map((m) => Number(m.savingsRate || 0));
+    const rMin = Math.min(0, Math.max(-100, ...rateVals));
+    const rMax = Math.max(40, Math.min(100, ...rateVals));
+    const rSpan = Math.max(20, rMax - rMin);
+    const ratePts = [];
+
+    const hoverBand = svgEl('rect', {
+      x: 0, y: padT, width: slotW.toFixed(1), height: plotH,
+      rx: 4, fill: 'var(--board-accent)', 'fill-opacity': '0'
+    });
+    svg.appendChild(hoverBand);
+
+    slice.forEach((m, i) => {
+      const cx = padL + slotW * i + slotW / 2;
+      const incH = ((m.income || 0) / maxVal) * plotH;
+      const expH = ((m.expense || 0) / maxVal) * plotH;
+
+      svg.appendChild(svgEl('rect', {
+        x: (cx - barW - 1.5).toFixed(1),
+        y: (padT + plotH - incH).toFixed(1),
+        width: barW.toFixed(1),
+        height: Math.max(1, incH).toFixed(1),
+        rx: 2.5,
+        fill: 'var(--board-success)',
+        'fill-opacity': '0.82'
+      }));
+      svg.appendChild(svgEl('rect', {
+        x: (cx + 1.5).toFixed(1),
+        y: (padT + plotH - expH).toFixed(1),
+        width: barW.toFixed(1),
+        height: Math.max(1, expH).toFixed(1),
+        rx: 2.5,
+        fill: 'var(--board-danger)',
+        'fill-opacity': '0.76'
+      }));
+
+      const clamped = Math.max(rMin, Math.min(rMax, Number(m.savingsRate || 0)));
+      const ry = padT + plotH - ((clamped - rMin) / rSpan) * plotH;
+      ratePts.push({ x: cx, y: ry, rate: m.savingsRate });
+
+      const lbl = svgEl('text', {
+        x: cx.toFixed(1),
+        y: H - 4,
+        'text-anchor': 'middle',
+        fill: 'var(--board-muted)',
+        'font-size': 10
+      });
+      lbl.textContent = fmtMonthShort(m.month).split(' ')[0];
+      svg.appendChild(lbl);
+    });
+
+    if (ratePts.length > 1) {
+      const d = ratePts.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      svg.appendChild(svgEl('path', {
+        d, fill: 'none', stroke: 'var(--board-accent)', 'stroke-width': 2,
+        'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+      }));
+    }
+    ratePts.forEach((p) => {
+      svg.appendChild(svgEl('circle', {
+        cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 3.2,
+        fill: 'var(--board-surface)', stroke: 'var(--board-accent)', 'stroke-width': 2
+      }));
+    });
+
+    // Interaktive Hover-Spalten
+    slice.forEach((m, i) => {
+      const x0 = padL + slotW * i;
+      const hit = svgEl('rect', {
+        x: x0.toFixed(1), y: padT, width: slotW.toFixed(1), height: plotH + padB,
+        fill: 'transparent', style: 'cursor:crosshair;'
+      });
+      const onHover = (ev) => {
+        hoverBand.setAttribute('x', x0.toFixed(1));
+        hoverBand.setAttribute('fill-opacity', '0.09');
+        showPlotTip(fmtMonthShort(m.month), [
+          ['Einnahmen', fmtMoney(m.income, cur), 'pos'],
+          ['Ausgaben', fmtMoney(m.expense, cur), 'neg'],
+          ['Netto', fmtMoney(m.net, cur, true), m.net >= 0 ? 'pos' : 'neg'],
+          ['Sparquote', fmtPct(m.savingsRate), m.savingsRate >= 0 ? 'pos' : 'neg'],
+        ], ev.clientX, ev.clientY);
+      };
+      hit.addEventListener('mouseenter', onHover);
+      hit.addEventListener('mousemove', onHover);
+      hit.addEventListener('mouseleave', () => {
+        hoverBand.setAttribute('fill-opacity', '0');
+        hidePlotTip();
+      });
+      svg.appendChild(hit);
+    });
+
+    wrap.appendChild(svg);
+  }
+
+  function renderRateChart(months, cur = 'EUR') {
+    const wrap = $('rateChart');
+    wrap.textContent = '';
+    const slice = (months || []).slice(-12);
+    if (!slice.length) {
+      wrap.appendChild(el('div', { className: 'meta' }, 'Keine Daten'));
+      return;
+    }
+    const rect = wrap.getBoundingClientRect();
+    const W = Math.max(240, Math.round(rect.width || 420));
+    const H = Math.max(92, Math.round(rect.height || 100));
+    const padL = 38, padR = 14, padT = 12, padB = 18;
+    const plotW = Math.max(80, W - padL - padR);
+    const plotH = Math.max(36, H - padT - padB);
+    const vals = slice.map((m) => Math.max(-100, Math.min(100, Number(m.savingsRate || 0))));
+    const minV = Math.min(0, ...vals);
+    const maxV = Math.max(25, ...vals);
+    const span = Math.max(10, maxV - minV);
+    const yOf = (v) => padT + plotH - ((v - minV) / span) * plotH;
+
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}` });
+    const y0 = yOf(0);
+    [minV, 0, maxV].filter((v, i, a) => a.indexOf(v) === i).forEach((v) => {
+      const y = yOf(v);
+      svg.appendChild(svgEl('line', {
+        x1: padL, y1: y.toFixed(1), x2: W - padR, y2: y.toFixed(1),
+        stroke: 'var(--board-border)', 'stroke-width': 1,
+        'stroke-dasharray': v === 0 ? '' : '3 3'
+      }));
+      const t = svgEl('text', {
+        x: (padL - 5).toFixed(1), y: (y + 3).toFixed(1),
+        'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': 9.5
+      });
+      t.textContent = `${Math.round(v)}%`;
+      svg.appendChild(t);
+    });
+
+    const pts = slice.map((m, i) => ({
+      x: slice.length === 1 ? padL + plotW / 2 : padL + (plotW * i) / (slice.length - 1),
+      y: yOf(vals[i]),
+      v: Number(m.savingsRate || 0),
+      m
+    }));
+
+    if (pts.length > 1) {
+      const areaD = `M${pts[0].x.toFixed(1)},${y0.toFixed(1)} `
+        + pts.map((p) => `L${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+        + ` L${pts[pts.length - 1].x.toFixed(1)},${y0.toFixed(1)} Z`;
+      svg.appendChild(svgEl('path', { d: areaD, fill: 'var(--board-accent)', 'fill-opacity': '0.14' }));
+
+      const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      svg.appendChild(svgEl('path', {
+        d: lineD, fill: 'none', stroke: 'var(--board-accent)', 'stroke-width': 2.2,
+        'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+      }));
+    }
+
+    const guide = svgEl('line', {
+      x1: 0, y1: padT, x2: 0, y2: padT + plotH,
+      stroke: 'var(--board-muted)', 'stroke-width': 1, 'stroke-dasharray': '2 2', opacity: '0'
+    });
+    svg.appendChild(guide);
+
+    pts.forEach((p, i) => {
+      svg.appendChild(svgEl('circle', {
+        cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 3.2,
+        fill: p.v >= 0 ? 'var(--board-accent)' : 'var(--board-danger)'
+      }));
+      if (i === 0 || i === pts.length - 1 || slice.length <= 8 || i % 2 === 0) {
+        const lbl = svgEl('text', {
+          x: p.x.toFixed(1), y: H - 3, 'text-anchor': 'middle',
+          fill: 'var(--board-muted)', 'font-size': 9.5
+        });
+        lbl.textContent = fmtMonthShort(p.m.month).split(' ')[0];
+        svg.appendChild(lbl);
+      }
+      const colW = pts.length > 1 ? plotW / (pts.length - 1) : plotW;
+      const hit = svgEl('rect', {
+        x: Math.max(padL, p.x - colW / 2).toFixed(1), y: padT,
+        width: colW.toFixed(1), height: plotH + padB,
+        fill: 'transparent', style: 'cursor:crosshair;'
+      });
+      const onHover = (ev) => {
+        guide.setAttribute('x1', p.x.toFixed(1));
+        guide.setAttribute('x2', p.x.toFixed(1));
+        guide.setAttribute('opacity', '0.7');
+        showPlotTip(fmtMonthShort(p.m.month), [
+          ['Sparquote', fmtPct(p.m.savingsRate), p.m.savingsRate >= 0 ? 'pos' : 'neg'],
+          ['Netto', fmtMoney(p.m.net, cur, true), p.m.net >= 0 ? 'pos' : 'neg'],
+        ], ev.clientX, ev.clientY);
+      };
+      hit.addEventListener('mouseenter', onHover);
+      hit.addEventListener('mousemove', onHover);
+      hit.addEventListener('mouseleave', () => { guide.setAttribute('opacity', '0'); hidePlotTip(); });
+      svg.appendChild(hit);
+    });
+
+    wrap.appendChild(svg);
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => {
+      if (!currentData) return;
+      if (activeTab === 'overview') renderOverviewChart(currentData.months || [], currentData.currency || 'EUR');
+      if (activeTab === 'cashflow') renderRateChart(currentData.months || [], currentData.currency || 'EUR');
+    });
+    ro.observe($('overviewChart'));
+    ro.observe($('rateChart'));
+  }
+
+  function renderCategories(data) {
+    const list = $('catList');
+    list.textContent = '';
+    const isIncome = catRange === 'income';
+    const items = isIncome
+      ? (data.incomeCategoriesMonth || [])
+      : (catRange === '90d' ? (data.categories90d || []) : (data.categoriesMonth || []));
+    if (!items.length) {
+      list.appendChild(el('div', { className: 'meta' }, 'Keine Kategorien in diesem Zeitraum.'));
+      return;
+    }
+    const maxAmt = Math.max(1, ...items.map((c) => c.amount || 0));
+    items.forEach((c) => {
+      const row = el('div', { className: 'cat-row' });
+      const top = el('div', { className: 'cat-top' });
+      const title = c.icon ? `${c.icon} ${c.name}` : c.name;
+      top.appendChild(el('span', { className: 'cat-name' }, `${title} (${c.count})`));
+      top.appendChild(el('span', { className: 'cat-amt' }, `${fmtMoney(c.amount, data.currency)} · ${c.sharePct}%`));
+      const track = el('div', { className: 'bar-track' });
+      track.appendChild(el('div', {
+        className: 'bar-fill' + (isIncome ? ' inc' : ''),
+        style: `width:${Math.max(4, (c.amount / maxAmt) * 100).toFixed(1)}%`
+      }));
+      row.appendChild(top);
+      row.appendChild(track);
+      list.appendChild(row);
+    });
+  }
+
+  function renderKpis(data) {
+    const grid = $('kpiCards');
+    grid.textContent = '';
+    const items = data.kpis || [];
+    if (!items.length) {
+      grid.appendChild(el('div', { className: 'meta' }, 'Noch keine KPI-Snapshots berechnet – erscheinen nach dem nächsten Sync.'));
+      return;
+    }
+    items.forEach((k) => {
+      const card = el('div', { className: 'kpi-card' });
+      card.appendChild(el('div', { className: 'kpi-label' }, k.name));
+      card.appendChild(el('div', { className: 'kpi-card-val' }, fmtKpiVal(k.value, k.unit, data.currency)));
+      if (k.description) card.appendChild(el('div', { className: 'kpi-card-desc' }, k.description));
+      if (k.periodStart && k.periodEnd) {
+        card.appendChild(el('div', { className: 'meta' }, `${k.periodStart} – ${k.periodEnd}`));
+      }
+      grid.appendChild(card);
+    });
+  }
+
+  function render(data) {
+    currentData = data;
+    const hasContent = data && (
+      (data.accounts && data.accounts.length > 0) ||
+      (data.months && data.months.length > 0)
+    );
+
+    const banner = $('syncBanner');
+    if (data && data.syncNote) {
+      banner.textContent = data.syncNote;
+      banner.classList.add('show');
+    } else {
+      banner.textContent = '';
+      banner.classList.remove('show');
+    }
+
+    if (!hasContent) {
+      $('topBar').style.display = 'none';
+      $('emptyState').style.display = 'flex';
+      ['overview', 'cashflow', 'accounts', 'kpis'].forEach((id) => $(`panel-${id}`).classList.remove('active'));
+      return;
+    }
+
+    $('topBar').style.display = 'flex';
+    $('emptyState').style.display = 'none';
+    switchTab(activeTab);
+
+    const cur = data.currency || 'EUR';
+    const sum = data.summary || {};
+    const months = data.months || [];
+    const latest = months.length ? months[months.length - 1] : null;
+
+    $('updatedMeta').textContent = data.updatedAt ? `Stand ${fmtTime(data.updatedAt)}` : '';
+
+    $('lblRate').textContent = latest ? `Sparquote (${fmtMonthShort(latest.month)})` : 'Sparquote';
+    $('valRate').textContent = latest ? fmtPct(latest.savingsRate) : '–';
+    $('valRate').className = 'kpi-val' + (latest ? (latest.savingsRate >= 0 ? ' pos' : ' neg') : '');
+    $('subRate').textContent = sum.avgSavingsRate6m !== null && sum.avgSavingsRate6m !== undefined
+      ? `Ø 6 Mon.: ${fmtPct(sum.avgSavingsRate6m)}`
+      : '';
+
+    $('lblNet').textContent = latest ? `Netto (${fmtMonthShort(latest.month)})` : 'Netto-Cashflow';
+    $('valNet').textContent = latest ? fmtMoney(latest.net, cur, true) : '–';
+    $('valNet').className = 'kpi-val' + (latest ? (latest.net >= 0 ? ' pos' : ' neg') : '');
+    $('subNet').textContent = latest
+      ? `+${fmtMoney(latest.income, cur)} / -${fmtMoney(latest.expense, cur)}`
+      : '';
+
+    $('valBal').textContent = fmtMoney(sum.totalBalance, cur);
+    const balParts = [];
+    if (sum.depotBalance) {
+      balParts.push(`Haushalt ${fmtMoney(sum.householdBalance, cur)}`);
+      balParts.push(`Depot ${fmtMoney(sum.depotBalance, cur)}`);
+    } else {
+      balParts.push(`${sum.accountCount || 0} ${sum.accountCount === 1 ? 'Konto' : 'Konten'}`);
+    }
+    $('subBal').textContent = balParts.join(' · ');
+
+    renderOverviewChart(months, cur);
+
+    const strip = $('overviewStrip');
+    strip.textContent = '';
+    const s1 = el('span');
+    s1.appendChild(document.createTextNode('Buchungen: '));
+    s1.appendChild(el('strong', {}, String(sum.txTotal || 0)));
+    strip.appendChild(s1);
+    if (sum.lastTxDate) {
+      const s2 = el('span');
+      s2.appendChild(document.createTextNode('Letzte Buchung: '));
+      s2.appendChild(el('strong', {}, sum.lastTxDate));
+      strip.appendChild(s2);
+    }
+
+    $('cfAvgLabel').textContent = sum.avgSavingsRate6m !== null && sum.avgSavingsRate6m !== undefined
+      ? `Ø 6 Mon.: ${fmtPct(sum.avgSavingsRate6m)}`
+      : '';
+    renderRateChart(months, cur);
+
+    const tbody = $('cfTable');
+    tbody.textContent = '';
+    [...months].reverse().forEach((m) => {
+      const tr = el('tr');
+      tr.appendChild(el('td', {}, fmtMonthShort(m.month)));
+      tr.appendChild(el('td', {}, fmtMoney(m.income, cur)));
+      tr.appendChild(el('td', {}, fmtMoney(m.expense, cur)));
+      tr.appendChild(el('td', { className: m.net >= 0 ? 'pos' : 'neg' }, fmtMoney(m.net, cur, true)));
+      tr.appendChild(el('td', { className: m.savingsRate >= 0 ? 'pos' : 'neg' }, fmtPct(m.savingsRate)));
+      tbody.appendChild(tr);
+    });
+
+    const accList = $('accList');
+    accList.textContent = '';
+    (data.accounts || []).forEach((a) => {
+      const row = el('div', { className: 'acc-row' });
+      const left = el('div', { className: 'acc-left' });
+      left.appendChild(el('div', { className: 'acc-name' }, a.name));
+      const meta = el('div', { className: 'acc-meta' });
+      if (a.depot) meta.appendChild(el('span', { className: 'badge' }, 'Depot'));
+      else if (a.household) meta.appendChild(el('span', { className: 'badge' }, 'Haushalt'));
+      meta.appendChild(el('span', {}, `${a.txCount} Buchungen` + (a.lastDate ? ` · bis ${a.lastDate}` : '')));
+      left.appendChild(meta);
+      row.appendChild(left);
+      row.appendChild(el('div', { className: 'acc-bal' + (a.balance < 0 ? ' neg' : '') }, fmtMoney(a.balance, a.currency || cur)));
+      accList.appendChild(row);
+    });
+
+    $('chipMonth').textContent = latest ? `Ausg. ${fmtMonthShort(latest.month)}` : 'Ausg. Monat';
+    renderCategories(data);
+    renderKpis(data);
+  }
+
+  board.onData((data) => render(data));
+</script>
+</body>
+</html>

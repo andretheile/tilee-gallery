@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "size": {
+    "w": 6,
+    "h": 5
+  },
+  "tags": [],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "SavingsTracker",
+    "description": "FinTS-Bank-Sync und Haushalts-Sparquoten-Cockpit über savingstracker: Kontostände, monatlicher Cashflow, Sparquote und Ausgabenkategorien."
+  }
+}

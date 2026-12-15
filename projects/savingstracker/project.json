@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "package": "savingstracker",
+  "hosts": [
+    "fints.dkb.de",
+    "fints.deutsche-bank.de",
+    "hbci.postbank.de",
+    "fints.ing.de",
+    "fints.commerzbank.de",
+    "hbci-01.hypovereinsbank.de"
+  ],
+  "purpose": {
+    "en": "Synchronisiert deutsche Bankkonten per FinTS/HBCI und berechnet Kontostände, Cashflow und Sparquoten"
+  }
+}
