@@ -16,15 +16,15 @@
   .g5 { stroke: var(--board-danger); stroke-opacity: .4; stroke-width: .16; fill: none; }
   .tr { fill: none; stroke: var(--board-fg); stroke-width: .34; stroke-linejoin: round; pointer-events: none; }
   .ln, .num, .cal { font-family: var(--board-font); pointer-events: none; }
-  .ln { font-size: 3.6px; font-weight: 650; fill: var(--board-fg); paint-order: stroke; stroke: var(--board-surface); stroke-width: 1px; }
+  .ln { font-size: max(3.6px, calc(10px * var(--k, 0))); font-weight: 650; fill: var(--board-fg); paint-order: stroke; stroke: var(--board-surface); stroke-width: 1px; }
   .sep { stroke: var(--board-muted); stroke-width: .25; }
   .mk rect { fill: var(--board-accent); fill-opacity: .2; stroke: var(--board-accent); stroke-width: .3; pointer-events: none; }
   .mk circle { fill: var(--board-accent); pointer-events: none; }
-  .num { font-size: 3.3px; font-weight: 700; fill: var(--board-accent-fg); text-anchor: middle; }
+  .num { font-size: max(3.3px, calc(10px * var(--k, 0))); font-weight: 700; fill: var(--board-accent-fg); text-anchor: middle; }
   .mk.dim { opacity: .18; }
   .mk.hot rect { fill-opacity: .38; }
   .calbox { fill: var(--board-fg); fill-opacity: .07; stroke: var(--board-fg); stroke-width: .25; pointer-events: none; }
-  .cal { font-size: 4px; font-weight: 650; fill: var(--board-fg); paint-order: stroke; stroke: var(--board-surface); stroke-width: 1.4px; text-anchor: middle; }
+  .cal { font-size: max(4px, calc(11px * var(--k, 0))); font-weight: 650; fill: var(--board-fg); paint-order: stroke; stroke: var(--board-surface); stroke-width: 1.4px; text-anchor: middle; }
   .hint { flex: none; color: var(--board-muted); font-size: 12px; }
   .explain { flex: 1 1 0; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 4px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
   .find { display: flex; gap: 8px; align-items: flex-start; text-align: left; border: 0; background: none; padding: 6px 8px; cursor: pointer; border-radius: calc(var(--board-radius, 12px) * .5); }
@@ -76,6 +76,12 @@
     body { display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
     .app { display: none; }
     .line { display: block; }
+  }
+  /* Under a finger: everything to press 44 px high, the topic field at 16 px (a phone zooms into a smaller one). */
+  @media (pointer: coarse) {
+    .top select { font-size: 16px; min-height: 44px; }
+    .opt, .next, .find { min-height: 44px; }
+    .link { display: inline-flex; align-items: center; min-height: 44px; }
   }
 </style>
 </head>
@@ -199,7 +205,7 @@
     return { H: 4 * ROW + 4, boxes };
   }
   const xOf = (t) => X0 + t * MM_S;
-  function ecgMarkup(c, sig, strip, showMarks) {
+  function ecgMarkup(c, sig, strip, showMarks, r = 2.2) {   // r: a finding's badge, in mm
     const { H, boxes } = layout(c, strip), W = 2 * X0 + 250, mm = c.mm ?? 10;
     let g1 = '', g5 = '', s = '';
     for (let x = 0; x <= W; x++) { if ((x - X0) % 5 === 0) g5 += `M${x} 0V${H}`; else g1 += `M${x} 0V${H}`; }
@@ -213,9 +219,10 @@
         if (!box || (key === 'S' && box.lead !== 'II' && box.lead !== 'M')) continue;
         m += `<rect x="${xOf(a).toFixed(2)}" y="${box.top + 3}" width="${((b - a) * MM_S).toFixed(2)}" height="${box.h - 4}" rx=".8"/>`;
         const cx = xOf((a + b) / 2);                  // number on the top edge, or on the bottom edge when that is taken
-        const cy = [box.top + 2.6, box.top + box.h - 1.5].find((y) => !badges.some((q) => Math.abs(q[0] - cx) < 4.6 && Math.abs(q[1] - y) < 4.6)) ?? box.top + 7.4;
+        const gap = 2 * r + 0.2;
+        const cy = [box.top + Math.max(2.6, r + 0.4), box.top + box.h - Math.max(1.5, r - 0.7)].find((y) => !badges.some((q) => Math.abs(q[0] - cx) < gap && Math.abs(q[1] - y) < gap)) ?? box.top + Math.max(7.4, 3 * r + 0.8);
         badges.push([cx, cy]);
-        m += `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="2.2"/><text class="num" x="${cx.toFixed(2)}" y="${(cy + 1.2).toFixed(2)}">${i + 1}</text>`;
+        m += `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${r.toFixed(2)}"/><text class="num" x="${cx.toFixed(2)}" y="${(cy + 1.2).toFixed(2)}">${i + 1}</text>`;
       }
       s += `<g class="mk" data-i="${i}">${m}</g>`;
     });
@@ -260,12 +267,27 @@
     document.querySelector('.right').scrollTop = 0;
   }
 
+  // The ECG keeps its scale in mm; its words and the findings' numbers are kept at real size (10 px and
+  // more) however small the drawing is shown, as on a phone: --k is the mm of one screen pixel. Drawn
+  // again when the window changes size.
   function drawEcg() {
-    const { W, H, s } = ecgMarkup(cur, sig, strip, chosen != null);
-    $('ecg').setAttribute('viewBox', `0 0 ${W} ${H}`);
-    $('ecg').innerHTML = s + '<g id="cal"></g>';    // markup from the fixed library only, never from stored data
+    const svg = $('ecg');
+    const scale = () => { const m = svg.getScreenCTM(); return m && m.a > 0 ? 1 / m.a : 0; };
+    let k = scale();
+    const draw = () => {
+      const { W, H, s } = ecgMarkup(cur, sig, strip, chosen != null, Math.max(2.2, 7.5 * k));
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.innerHTML = s + '<g id="cal"></g>';    // markup from the fixed library only, never from stored data
+    };
+    draw();
+    if (Math.abs(scale() - k) > 0.01) { k = scale(); draw(); }   // the first drawing, or another layout
+    svg.style.setProperty('--k', k);
+    const num = Math.max(3.3, 10 * k);               // as .num's font-size
+    for (const n of svg.querySelectorAll('.mk .num')) n.setAttribute('y', (Number(n.previousElementSibling.getAttribute('cy')) + 0.36 * num).toFixed(2));
     highlight(pinned);
   }
+  let redraw = 0;
+  window.addEventListener('resize', () => { cancelAnimationFrame(redraw); redraw = requestAnimationFrame(() => { if (cur) drawEcg(); }); });
   function highlight(i) {
     for (const g of $('ecg').querySelectorAll('.mk')) {
       g.classList.toggle('hot', i != null && Number(g.dataset.i) === i);
@@ -421,8 +443,10 @@
     moved = true;
     const { H } = layout(cur, strip), x = Math.min(p.x, start.x), y = Math.min(p.y, start.y), sec = w / MM_S;
     const text = `${Math.round(sec * 1000)} ms` + (sec >= .2 ? ` = ${Math.round(60 / sec)}/min` : '') + ` · ${(h / (cur.mm ?? 10)).toFixed(1).replace('.', ',')} mV`;
-    const tx = Math.max(30, Math.min(228, x + w / 2)), ty = y > 8 ? y - 2 : Math.min(H - 2, y + h + 5);
-    $('cal').innerHTML = `<rect class="calbox" x="${x}" y="${y}" width="${w}" height="${h}"/><text class="cal" x="${tx}" y="${ty}">${text}</text>`;
+    const ty = y > 8 ? y - 2 : Math.min(H - 2, y + h + 5);
+    $('cal').innerHTML = `<rect class="calbox" x="${x}" y="${y}" width="${w}" height="${h}"/><text class="cal" x="${x + w / 2}" y="${ty}">${text}</text>`;
+    const label = $('cal').querySelector('text'), half = label.getComputedTextLength() / 2 + 1, right = 2 * X0 + 250;   // kept inside the drawing
+    label.setAttribute('x', Math.max(half, Math.min(right - half, x + w / 2)));
   });
   $('ecg').addEventListener('pointerup', () => { start = null; });
   $('ecg').addEventListener('pointercancel', () => { start = null; });
