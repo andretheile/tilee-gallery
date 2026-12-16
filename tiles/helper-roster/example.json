@@ -1,0 +1,167 @@
+{
+ "example": true,
+ "dates": [
+  {
+   "id": "d1",
+   "date": "@today",
+   "time": "18:00",
+   "title": "Community dinner",
+   "roles": [
+    {
+     "id": "d1r0",
+     "name": "Cooking",
+     "need": 2
+    },
+    {
+     "id": "d1r1",
+     "name": "Setting up",
+     "need": 1
+    },
+    {
+     "id": "d1r2",
+     "name": "Washing up",
+     "need": 2
+    },
+    {
+     "id": "d1r3",
+     "name": "Welcome",
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": "d2",
+   "date": "@today+4d",
+   "time": "10:00",
+   "title": "Sunday service",
+   "roles": [
+    {
+     "id": "d2r0",
+     "name": "Reading",
+     "need": 1
+    },
+    {
+     "id": "d2r1",
+     "name": "Music",
+     "need": 1
+    },
+    {
+     "id": "d2r2",
+     "name": "Coffee",
+     "need": 2
+    },
+    {
+     "id": "d2r3",
+     "name": "Welcome",
+     "need": 1
+    },
+    {
+     "id": "d2r4",
+     "name": "Collection",
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": "d3",
+   "date": "@today+11d",
+   "time": "10:00",
+   "title": "Sunday service",
+   "roles": [
+    {
+     "id": "d3r0",
+     "name": "Reading",
+     "need": 1
+    },
+    {
+     "id": "d3r1",
+     "name": "Music",
+     "need": 1
+    },
+    {
+     "id": "d3r2",
+     "name": "Coffee",
+     "need": 2
+    },
+    {
+     "id": "d3r3",
+     "name": "Welcome",
+     "need": 1
+    },
+    {
+     "id": "d3r4",
+     "name": "Collection",
+     "need": 1
+    }
+   ]
+  },
+  {
+   "id": "d4",
+   "date": "@today+13d",
+   "time": "15:00",
+   "title": "Parish café",
+   "roles": [
+    {
+     "id": "d4r0",
+     "name": "Bar",
+     "need": 2
+    },
+    {
+     "id": "d4r1",
+     "name": "Till",
+     "need": 1
+    },
+    {
+     "id": "d4r2",
+     "name": "Cakes",
+     "need": 2
+    },
+    {
+     "id": "d4r3",
+     "name": "Clean-up",
+     "need": 2
+    }
+   ]
+  }
+ ],
+ "filled": {
+  "d1:d1r0": [
+   "Grace",
+   "Tomasz"
+  ],
+  "d1:d1r1": [
+   "Kenji"
+  ],
+  "d1:d1r2": [
+   "Fatima"
+  ],
+  "d1:d1r3": [
+   "Ingrid"
+  ],
+  "d2:d2r0": [
+   "Samuel"
+  ],
+  "d2:d2r1": [
+   "Chiara"
+  ],
+  "d2:d2r2": [
+   "Elif"
+  ],
+  "d2:d2r4": [
+   "Oskar"
+  ],
+  "d3:d3r1": [
+   "Chiara"
+  ],
+  "d3:d3r3": [
+   "Amara"
+  ],
+  "d4:d4r0": [
+   "Daniel",
+   "Leonie"
+  ],
+  "d4:d4r2": [
+   "Marta"
+  ]
+ }
+}

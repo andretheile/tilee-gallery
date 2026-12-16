@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Helper roster",
+  "description": "The coming dates with their roles: people put themselves into a free role and take themselves out; the organisers set the dates and roles.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}
