@@ -1,0 +1,513 @@
+{
+ "example": true,
+ "year": "@year",
+ "fee": 60,
+ "currency": "€",
+ "dueBy": "@today+2w",
+ "members": [
+  {
+   "id": "m01",
+   "name": "Aylin Demir",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-3d"
+    }
+   }
+  },
+  {
+   "id": "m02",
+   "name": "Mateo García",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-12d"
+    }
+   }
+  },
+  {
+   "id": "m03",
+   "name": "Jonas Becker",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 0,
+     "on": ""
+    }
+   }
+  },
+  {
+   "id": "m04",
+   "name": "Sofia Rossi",
+   "group": "Youth",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 30,
+     "paid": 30,
+     "on": ""
+    },
+    "@year": {
+     "due": 30,
+     "paid": 30,
+     "on": "@today-30d"
+    }
+   }
+  },
+  {
+   "id": "m05",
+   "name": "Kwame Mensah",
+   "group": "Reduced",
+   "note": "Pays for two",
+   "fees": {
+    "@year-1": {
+     "due": 40,
+     "paid": 40,
+     "on": ""
+    },
+    "@year": {
+     "due": 40,
+     "paid": 40,
+     "on": "@today-39d"
+    }
+   }
+  },
+  {
+   "id": "m06",
+   "name": "Lena Hoffmann",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-48d"
+    }
+   }
+  },
+  {
+   "id": "m07",
+   "name": "Yusuf Kaya",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-57d"
+    }
+   }
+  },
+  {
+   "id": "m08",
+   "name": "Mia Schulz",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 0,
+     "on": ""
+    }
+   }
+  },
+  {
+   "id": "m09",
+   "name": "Tomasz Nowak",
+   "group": "Youth",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 30,
+     "paid": 30,
+     "on": ""
+    },
+    "@year": {
+     "due": 30,
+     "paid": 30,
+     "on": "@today-75d"
+    }
+   }
+  },
+  {
+   "id": "m10",
+   "name": "Priya Sharma",
+   "group": "Reduced",
+   "note": "Joined in March",
+   "fees": {
+    "@year-1": {
+     "due": 40,
+     "paid": 40,
+     "on": ""
+    },
+    "@year": {
+     "due": 40,
+     "paid": 40,
+     "on": "@today-4d"
+    }
+   }
+  },
+  {
+   "id": "m11",
+   "name": "Lukas Weber",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-13d"
+    }
+   }
+  },
+  {
+   "id": "m12",
+   "name": "Amara Okafor",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-22d"
+    }
+   }
+  },
+  {
+   "id": "m13",
+   "name": "Hannah Klein",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 20,
+     "on": "@today-2w"
+    }
+   }
+  },
+  {
+   "id": "m14",
+   "name": "Ravi Patel",
+   "group": "Youth",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 30,
+     "paid": 30,
+     "on": ""
+    },
+    "@year": {
+     "due": 30,
+     "paid": 30,
+     "on": "@today-40d"
+    }
+   }
+  },
+  {
+   "id": "m15",
+   "name": "Elif Yılmaz",
+   "group": "Reduced",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 40,
+     "paid": 40,
+     "on": ""
+    },
+    "@year": {
+     "due": 40,
+     "paid": 40,
+     "on": "@today-49d"
+    }
+   }
+  },
+  {
+   "id": "m16",
+   "name": "Noah Fischer",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-58d"
+    }
+   }
+  },
+  {
+   "id": "m17",
+   "name": "Chiara Bianchi",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-67d"
+    }
+   }
+  },
+  {
+   "id": "m18",
+   "name": "Mehmet Arslan",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 0,
+     "on": ""
+    }
+   }
+  },
+  {
+   "id": "m19",
+   "name": "Ingrid Larsen",
+   "group": "Youth",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 30,
+     "paid": 30,
+     "on": ""
+    },
+    "@year": {
+     "due": 30,
+     "paid": 30,
+     "on": "@today-5d"
+    }
+   }
+  },
+  {
+   "id": "m20",
+   "name": "Kenji Tanaka",
+   "group": "Reduced",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 40,
+     "paid": 40,
+     "on": ""
+    },
+    "@year": {
+     "due": 40,
+     "paid": 40,
+     "on": "@today-14d"
+    }
+   }
+  },
+  {
+   "id": "m21",
+   "name": "Fatima Haddad",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-23d"
+    }
+   }
+  },
+  {
+   "id": "m22",
+   "name": "Oskar Lindqvist",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 0,
+     "on": ""
+    }
+   }
+  },
+  {
+   "id": "m23",
+   "name": "Zofia Wiśniewska",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-41d"
+    }
+   }
+  },
+  {
+   "id": "m24",
+   "name": "Daniel Cohen",
+   "group": "Youth",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 30,
+     "paid": 30,
+     "on": ""
+    },
+    "@year": {
+     "due": 30,
+     "paid": 30,
+     "on": "@today-50d"
+    }
+   }
+  },
+  {
+   "id": "m25",
+   "name": "Leonie Wagner",
+   "group": "Reduced",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 40,
+     "paid": 40,
+     "on": ""
+    },
+    "@year": {
+     "due": 40,
+     "paid": 40,
+     "on": "@today-59d"
+    }
+   }
+  },
+  {
+   "id": "m26",
+   "name": "Samuel Osei",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-68d"
+    }
+   }
+  },
+  {
+   "id": "m27",
+   "name": "Marta Silva",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 0,
+     "on": ""
+    }
+   }
+  },
+  {
+   "id": "m28",
+   "name": "Felix Braun",
+   "group": "Adult",
+   "note": "",
+   "fees": {
+    "@year-1": {
+     "due": 60,
+     "paid": 60,
+     "on": ""
+    },
+    "@year": {
+     "due": 60,
+     "paid": 60,
+     "on": "@today-6d"
+    }
+   }
+  }
+ ]
+}

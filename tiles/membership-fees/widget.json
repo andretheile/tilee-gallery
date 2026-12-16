@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "title": "Membership fees",
+  "description": "The treasurer's list of members and whether this year's fee is paid, with the sum still open. Paste the list from a spreadsheet and copy it back.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1
+}

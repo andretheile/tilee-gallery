@@ -1,0 +1,783 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  :root:not([data-view='cover']) body > * { flex-shrink: 0; }
+  p, h3 { margin: 0; }
+  .lead { font-size: var(--t-2xl); font-weight: 650; line-height: 1.1; }
+  .lead small { font-size: var(--t-l); font-weight: 600; color: var(--board-muted); }
+  .open-sum { font-size: var(--t-l); }
+  .open-sum b { color: var(--board-warning); font-weight: 650; }
+  .bar { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--board-muted) 20%, var(--board-surface)); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--board-accent); }
+  .first { list-style: none; margin: 0; padding: 0; font-size: var(--t-s); }
+  .first li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+  .first li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .first li span:last-child { flex: none; white-space: nowrap; }
+  .more { font-size: var(--t-s); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .error, .notice { font-size: var(--t-s); }
+  .error { color: var(--board-danger); }
+  .example { align-self: flex-start; }
+
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .year { display: flex; align-items: center; gap: 4px; }
+  .year strong { font-size: var(--t-xl); min-width: 3.2em; text-align: center; }
+  .icon { min-width: 40px; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filters button[aria-pressed='true'] { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+  .members { list-style: none; margin: 0; padding: 0; }
+  .member { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+  .member .who { min-width: 0; }
+  .member .name { font-weight: 600; overflow-wrap: anywhere; background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; }
+  .member .sub { font-size: var(--t-xs); }
+  .member .state { min-width: 104px; }
+  .member .state[aria-pressed='true'] { background: color-mix(in srgb, var(--board-success) 18%, var(--board-surface)); border-color: var(--board-success); }
+  .member .state.part { border-color: var(--board-warning); }
+  .member.read .state { pointer-events: none; }
+  .editrow { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px 0 4px; }
+  .editrow label { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-xs); color: var(--board-muted); }
+  .editrow .wide { grid-column: 1 / -1; }
+  .section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--board-border); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid .wide { grid-column: 1 / -1; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .link { border: 0; padding: 4px 0; background: none; cursor: pointer; font-size: var(--t-s); color: var(--board-accent); }
+  .danger { color: var(--board-danger); }
+  textarea.t-field { min-height: 90px; resize: vertical; font-size: var(--t-s); }
+  .preview { overflow-x: auto; border: 1px solid var(--board-border); border-radius: var(--t-radius); }
+  .preview table { border-collapse: collapse; font-size: var(--t-xs); width: 100%; }
+  .preview th, .preview td { padding: 4px 6px; border-bottom: 1px solid var(--board-border); text-align: left; white-space: nowrap; }
+  .preview select { font-size: var(--t-xs); padding: 2px; min-height: 0; min-width: 7.5em; }
+  .preview tr.skip td { color: var(--board-muted); text-decoration: line-through; }
+  body.read-only .edit { display: none !important; }
+
+  @media (max-height: 170px) { :root[data-view='cover'] .first, :root[data-view='cover'] .more, :root[data-view='cover'] .example { display: none; } }
+  @media (max-height: 120px) { :root[data-view='cover'] .bar { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .lead, .open-sum, .bar, .first, .more, .example, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+  /* Under a finger (manual: phone): the year's arrows, the filters and a member's name (which opens what to
+     change) take 44 px, fields are 16 px, and the pasted rows' preview fits the width instead of scrolling
+     sideways. */
+  @media (pointer: coarse) {
+    .icon, .filters .t-button { min-width: 44px; }
+    .member .name { min-height: 44px; margin: -9px 0; }
+    textarea.t-field { font-size: 16px; }
+    label.notice:has(input[type='checkbox']) { flex-direction: row; align-items: center; gap: 6px; min-height: 44px; }
+    input[type='checkbox'] { width: 20px; height: 20px; margin: 0; }
+    .preview table { table-layout: fixed; }
+    .preview th, .preview td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+    .preview select { font-size: 16px; min-height: 44px; min-width: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip example" id="example" hidden></span>
+<p class="line" id="line"></p>
+<p class="lead t-cover" id="lead"></p>
+<p class="open-sum t-cover" id="open-sum"></p>
+<div class="bar t-cover" id="bar"><span id="bar-fill"></span></div>
+<ul class="first t-cover" id="first"></ul>
+<p class="more t-cover t-muted" id="more" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+
+<div class="t-detail" id="detail" style="display:flex;flex-direction:column;gap:10px">
+  <div class="head">
+    <div class="year">
+      <button class="t-button icon" type="button" id="prev">‹</button>
+      <strong id="year"></strong>
+      <button class="t-button icon" type="button" id="next">›</button>
+    </div>
+    <p class="t-muted" id="summary"></p>
+  </div>
+  <div class="filters" id="filters"></div>
+  <input class="t-field" id="search" type="search" autocomplete="off">
+  <ul class="members" id="members"></ul>
+  <p class="t-muted notice" id="nobody" hidden></p>
+
+  <div class="section edit">
+    <p class="t-label" id="add-title"></p>
+    <form class="grid" id="add" autocomplete="off">
+      <input class="t-field wide" id="f-name" maxlength="60" required>
+      <input class="t-field" id="f-group" maxlength="30" list="groups">
+      <input class="t-field" id="f-due" inputmode="decimal">
+      <button class="t-button t-primary wide" type="submit" id="f-add"></button>
+    </form>
+    <datalist id="groups"></datalist>
+  </div>
+
+  <div class="section">
+    <p class="t-label" id="sheet-title"></p>
+    <div class="tools">
+      <button class="t-button edit" type="button" id="paste-open"></button>
+      <button class="t-button" type="button" id="copy"></button>
+      <button class="t-button" type="button" id="csv-open"></button>
+    </div>
+    <p class="t-muted notice" id="copied" role="status" hidden></p>
+    <div id="paste" hidden style="display:flex;flex-direction:column;gap:8px">
+      <p class="t-muted notice" id="paste-text"></p>
+      <textarea class="t-field" id="paste-field" spellcheck="false"></textarea>
+      <label class="notice"><input type="checkbox" id="heading"> <span id="heading-text"></span></label>
+      <div class="preview" id="preview" hidden></div>
+      <p class="t-muted notice" id="paste-sum"></p>
+      <div class="tools">
+        <button class="t-button t-primary" type="button" id="paste-add" disabled></button>
+        <button class="t-button" type="button" id="paste-cancel"></button>
+      </div>
+    </div>
+    <div id="csv" hidden style="display:flex;flex-direction:column;gap:6px">
+      <p class="t-muted notice" id="csv-text"></p>
+      <textarea class="t-field" id="csv-field" readonly spellcheck="false"></textarea>
+      <div class="tools"><button class="t-button" type="button" id="csv-copy"></button></div>
+    </div>
+  </div>
+
+  <div class="section edit">
+    <p class="t-label" id="settings-title"></p>
+    <form class="grid" id="settings" autocomplete="off">
+      <label class="notice"><span id="s-fee-label"></span><input class="t-field" id="s-fee" inputmode="decimal"></label>
+      <label class="notice"><span id="s-cur-label"></span><input class="t-field" id="s-cur" maxlength="4"></label>
+      <label class="notice wide"><span id="s-due-label"></span><input class="t-field" id="s-due" type="date"></label>
+      <button class="t-button wide" type="submit" id="s-save"></button>
+    </form>
+    <div class="tools">
+      <button class="t-button" type="button" id="new-year"></button>
+      <button class="t-button" type="button" id="start-empty" hidden></button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "year": number,                 the year the tile shows
+  //   "fee": number,                  the usual yearly fee, for a new member and a new year
+  //   "currency": string,             a short sign such as "€"
+  //   "dueBy": "YYYY-MM-DD" | "",     the day the fees are due, for the lines in Today
+  //   "members": [ { "id": string, "name": string, "group": string, "note": string,
+  //                  "fees": { "<year>": { "due": number, "paid": number, "on": "YYYY-MM-DD" | "" } } } ],
+  //   "example"?: true                made-up example data; "Start empty" clears it
+  // }
+  // A date may also be written "@today-3w", a year "@year" or "@year-1" (the example is): that day counted from the viewer's today;
+  // the next change stores it as a real date.
+  //
+  // This is the treasurer's own list. Everyone the tile is shared with sees every line of it, so keep
+  // it to yourself or share it only with the board of the club, and never write bank details into it.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', paidOf: '{paid} of {all} paid', openSum: '{sum} open', allPaid: 'All paid', example: 'Example', more: '+ {n} more open',
+      line: '{paid} of {all} paid · {sum} open', emptyTitle: 'No members yet', emptyText: 'Open the tile to add members, or paste them from a spreadsheet.',
+      summary: '{paidSum} in · {openSum} open', all: 'All', open: 'Open', paid: 'Paid', part: '{sum} of {due}', search: 'Search a name', nobody: 'Nobody here.',
+      paidOn: 'Paid {date}', notThisYear: 'No fee this year', markPaid: '{name}: mark paid', markOpen: '{name}: paid. Tap to set open again',
+      addTitle: 'Add a member', name: 'Name', group: 'Group (optional)', due: 'Fee', add: 'Add',
+      sheetTitle: 'Spreadsheet', pasteOpen: 'Paste from a spreadsheet', copy: 'Copy for a spreadsheet', csvOpen: 'Show as CSV', csvCopy: 'Copy',
+      copied: 'Copied {n} rows. Paste them into a spreadsheet.', notCopied: 'This browser did not copy. Select the text below and copy it yourself.',
+      csvText: 'CSV for a spreadsheet or a file. A tile cannot download files: copy it and save it with a text editor as a .csv file.',
+      pasteText: 'Select the cells in Excel or LibreOffice (with the heading line, if there is one), copy them, and paste them here. Members with the same name are updated, the others added.',
+      heading: 'The first line is headings', pasteAdd: 'Add {n} rows', pasteNone: 'Add rows', cancel: 'Cancel', pasteSum: '{add} new, {update} updated, {skip} skipped (no name)',
+      col: { ignore: '–', name: 'Name', first: 'First name', last: 'Last name', group: 'Group', due: 'Fee', paid: 'Paid', on: 'Paid on', note: 'Note' },
+      settingsTitle: 'Settings', fee: 'Usual fee', currency: 'Currency', dueBy: 'Due by (for the reminder in Today)', save: 'Save',
+      newYear: 'Start {year}', startEmpty: 'Start empty (remove the example)', note: 'Note', remove: 'Delete member', confirm: 'Tap again to delete', done: 'Done',
+      nowDue: 'Fees due {date}: {n} still open', nowOver: 'Fees were due {date}: {n} still open',
+      yes: ['yes', 'y', 'x', 'paid', '✓', '✔', 'true', 'ja', 'bezahlt'],
+      heads: { name: ['name', 'member', 'full name'], first: ['first name', 'first', 'given name', 'forename'], last: ['last name', 'surname', 'family name'], group: ['group', 'category', 'type', 'section', 'team'], due: ['fee', 'due', 'amount due', 'dues'], paid: ['paid', 'payment', 'received', 'amount paid'], on: ['paid on', 'date', 'payment date', 'date paid'], note: ['note', 'notes', 'comment', 'remarks'] },
+    },
+    de: {
+      locale: 'de-DE', paidOf: '{paid} von {all} bezahlt', openSum: '{sum} offen', allPaid: 'Alle bezahlt', example: 'Beispiel', more: '+ {n} weitere offen',
+      line: '{paid} von {all} bezahlt · {sum} offen', emptyTitle: 'Noch keine Mitglieder', emptyText: 'Öffne die Kachel und trag Mitglieder ein oder füg sie aus einer Tabelle ein.',
+      summary: '{paidSum} eingegangen · {openSum} offen', all: 'Alle', open: 'Offen', paid: 'Bezahlt', part: '{sum} von {due}', search: 'Namen suchen', nobody: 'Niemand.',
+      paidOn: 'Bezahlt am {date}', notThisYear: 'Kein Beitrag in diesem Jahr', markPaid: '{name}: als bezahlt markieren', markOpen: '{name}: bezahlt. Tippen, um es wieder offen zu setzen',
+      addTitle: 'Mitglied eintragen', name: 'Name', group: 'Gruppe (freiwillig)', due: 'Beitrag', add: 'Eintragen',
+      sheetTitle: 'Tabelle', pasteOpen: 'Aus einer Tabelle einfügen', copy: 'Für eine Tabelle kopieren', csvOpen: 'Als CSV zeigen', csvCopy: 'Kopieren',
+      copied: '{n} Zeilen kopiert. Füg sie in eine Tabelle ein.', notCopied: 'Dieser Browser hat nicht kopiert. Markier den Text unten und kopier ihn selbst.',
+      csvText: 'CSV für eine Tabelle oder eine Datei. Eine Kachel kann keine Dateien herunterladen: kopier den Text und speicher ihn mit einem Texteditor als .csv-Datei.',
+      pasteText: 'Markier die Zellen in Excel oder LibreOffice (mit der Überschriftenzeile, wenn es eine gibt), kopier sie und füg sie hier ein. Mitglieder mit gleichem Namen werden aktualisiert, die anderen eingetragen.',
+      heading: 'Die erste Zeile sind Überschriften', pasteAdd: '{n} Zeilen übernehmen', pasteNone: 'Zeilen übernehmen', cancel: 'Abbrechen', pasteSum: '{add} neu, {update} aktualisiert, {skip} übersprungen (kein Name)',
+      col: { ignore: '–', name: 'Name', first: 'Vorname', last: 'Nachname', group: 'Gruppe', due: 'Beitrag', paid: 'Bezahlt', on: 'Bezahlt am', note: 'Notiz' },
+      settingsTitle: 'Einstellungen', fee: 'Üblicher Beitrag', currency: 'Währung', dueBy: 'Fällig bis (für die Erinnerung in Heute)', save: 'Speichern',
+      newYear: '{year} beginnen', startEmpty: 'Leer anfangen (Beispiel entfernen)', note: 'Notiz', remove: 'Mitglied löschen', confirm: 'Noch einmal tippen zum Löschen', done: 'Fertig',
+      nowDue: 'Beiträge fällig am {date}: {n} noch offen', nowOver: 'Beiträge waren am {date} fällig: {n} offen',
+      yes: ['ja', 'j', 'x', 'bezahlt', '✓', '✔', 'wahr', 'yes', 'paid'],
+      heads: { name: ['name', 'mitglied', 'vollständiger name'], first: ['vorname'], last: ['nachname', 'familienname'], group: ['gruppe', 'abteilung', 'beitragsart', 'kategorie', 'status', 'art'], due: ['beitrag', 'soll', 'jahresbeitrag', 'betrag'], paid: ['bezahlt', 'gezahlt', 'ist', 'eingang', 'gezahlt betrag'], on: ['bezahlt am', 'datum', 'zahlungsdatum', 'eingang am'], note: ['notiz', 'bemerkung', 'kommentar', 'hinweis'] },
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return '';
+    if (DATE.test(value)) return value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : '';
+  }
+  const dateText = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, { day: 'numeric', month: 'short', year: iso.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });
+  // A year, or one of the example's written from this year ("@year", "@year-1").
+  const yearOf = (v) => (typeof v === 'string' && /^\d{4}$/.test(v) ? Number(v) : typeof v === 'string' && /^@year(?:-(\d))?$/.test(v) ? new Date().getFullYear() - Number(/-(\d)$/.exec(v)?.[1] ?? 0) : null);
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : 0);
+  // ---- the bridge to a spreadsheet: no library, nothing leaves the page but through the clipboard
+  // Cells copied in Excel, LibreOffice or Numbers arrive as lines of cells split by tabs; a cell with
+  // a tab, a line break or a quote comes in quotes, with quotes doubled. A CSV line (; or ,) is read too.
+  function readCells(text) {
+    const src = String(text || '').replace(/\r\n?/g, '\n');
+    const firstLine = src.split('\n').find((l) => l.trim()) || '';
+    const sep = firstLine.includes('\t') ? '\t' : (firstLine.split(';').length > firstLine.split(',').length ? ';' : (firstLine.includes(',') && !/\d,\d/.test(firstLine) ? ',' : '\t'));
+    const rows = [];
+    let row = [], cell = '', quoted = false, i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (quoted) {
+        if (ch === '"' && src[i + 1] === '"') { cell += '"'; i += 2; continue; }
+        if (ch === '"') { quoted = false; i++; continue; }
+        cell += ch; i++; continue;
+      }
+      if (ch === '"' && cell.trim() === '') { quoted = true; cell = ''; i++; continue; }
+      if (ch === sep) { row.push(cell); cell = ''; i++; continue; }
+      if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; i++; continue; }
+      cell += ch; i++;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    // Empty lines are no rows; a line break inside a cell becomes a space.
+    return rows.map((r) => r.map((c) => c.replace(/\s*\n\s*/g, ' ').trim())).filter((r) => r.some((c) => c !== ''));
+  }
+  // An amount as either way of writing it: 1.234,56 and 1,234.56, a sign or brackets, a currency sign.
+  // `comma` says which of . and , is the decimal sign where one cell alone cannot tell (1.234).
+  function readAmount(text, comma) {
+    let s = String(text || '').replace(/[\s  ']/g, '').replace(/[€$£¥]|EUR|CHF|USD|GBP/gi, '');
+    if (!s) return null;
+    let sign = 1;
+    if (/^\(.*\)$/.test(s)) { sign = -1; s = s.slice(1, -1); }
+    if (/^[-−–]/.test(s)) { sign = -sign; s = s.slice(1); } else if (s.startsWith('+')) s = s.slice(1);
+    if (/[-−–]$/.test(s)) { sign = -sign; s = s.slice(0, -1); }
+    if (!/^[\d.,]+$/.test(s)) return null;
+    const lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
+    let decimal = null;
+    if (lastDot >= 0 && lastComma >= 0) decimal = lastDot > lastComma ? '.' : ',';
+    else if (lastComma >= 0) decimal = s.split(',').length === 2 && (s.length - lastComma - 1 !== 3 || comma) ? ',' : null;
+    else if (lastDot >= 0) decimal = s.split('.').length === 2 && (s.length - lastDot - 1 !== 3 || !comma) ? '.' : null;
+    const whole = decimal ? s.slice(0, s.lastIndexOf(decimal)) : s;
+    const frac = decimal ? s.slice(s.lastIndexOf(decimal) + 1) : '';
+    const n = Number(whole.replace(/[.,]/g, '') + (frac ? '.' + frac : ''));
+    return Number.isFinite(n) ? Math.round(sign * n * 100) / 100 : null;
+  }
+  // Whether a column of amounts writes the decimal with a comma: told by its own cells where one can.
+  function commaColumn(cells) {
+    for (const c of cells) {
+      const s = String(c || '');
+      const d = s.lastIndexOf('.'), k = s.lastIndexOf(',');
+      if (d >= 0 && k >= 0) return k > d;
+      if (k >= 0 && !/,\d{3}(\D|$)/.test(s)) return true;
+      if (d >= 0 && !/\.\d{3}(\D|$)/.test(s)) return false;
+    }
+    return lang === 'de';
+  }
+  // A date as either way of writing it: 24.12.2026, 24.12.26, 2026-12-24, 24/12/2026 or 12/24/2026.
+  function readDate(text, monthFirst) {
+    const s = String(text || '').trim();
+    let y, m, d, r;
+    if ((r = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(s))) [y, m, d] = [r[1], r[2], r[3]];
+    else if ((r = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(s))) [d, m, y] = [r[1], r[2], r[3]];
+    else if ((r = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s))) [d, m, y] = monthFirst ? [r[2], r[1], r[3]] : [r[1], r[2], r[3]];
+    else return null;
+    y = Number(y); m = Number(m); d = Number(d);
+    if (y < 100) y += 2000;
+    const date = new Date(Date.UTC(y, m - 1, d));
+    if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+    return date.toISOString().slice(0, 10);
+  }
+  // Whether a column of dates with slashes puts the month first: only when a cell says so (13/…).
+  function monthFirstColumn(cells) {
+    for (const c of cells) {
+      const r = /^(\d{1,2})\/(\d{1,2})\//.exec(String(c || '').trim());
+      if (r && Number(r[1]) > 12) return false;
+      if (r && Number(r[2]) > 12) return true;
+    }
+    return /^en-US/i.test(navigator.language || '');
+  }
+  const looksDate = (c) => readDate(c, false) !== null || readDate(c, true) !== null;
+  const looksAmount = (c) => /\d/.test(c) && readAmount(c, false) !== null;
+
+  // Rows back out: tabs for a spreadsheet's cells, or CSV in the way the viewer's spreadsheet reads it
+  // (; and a decimal comma in German, , and a decimal point in English).
+  const DECIMAL = lang === 'de' ? ',' : '.';
+  const plainNumber = (n) => (Math.round(n * 100) / 100).toFixed(2).replace('.', DECIMAL);
+  function asTsv(rows) {
+    return rows.map((r) => r.map((c) => { const s = String(c ?? ''); return /[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join('\t')).join('\n');
+  }
+  function asCsv(rows) {
+    const sep = lang === 'de' ? ';' : ',';
+    return rows.map((r) => r.map((c) => { const s = String(c ?? ''); return s.includes(sep) || /[\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(sep)).join('\r\n');
+  }
+  // The frame may not write the clipboard through navigator.clipboard (the board does not allow it to
+  // a tile), but the browser's copy of a selection in the person's own press works.
+  function copyText(text, field) {
+    const area = field || document.createElement('textarea');
+    if (!field) {
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+      document.body.append(area);
+    }
+    area.focus();
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    if (!field) area.remove();
+    return ok;
+  }
+  const money = (n) => {
+    const whole = Number.isInteger(n);
+    const s = n.toLocaleString(T.locale, { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+    return view.currency ? (lang === 'de' ? `${s} ${view.currency}` : `${view.currency}${s}`) : s;
+  };
+
+  // ---- the data
+  function normalize(data) {
+    const d = asObject(data);
+    const year = Number.isInteger(d.year) ? d.year : yearOf(d.year) ?? new Date().getFullYear();
+    const members = (Array.isArray(d.members) ? d.members : []).map(asObject).filter((m) => typeof m.id === 'string' && typeof m.name === 'string' && m.name.trim()).map((m) => {
+      const fees = {};
+      for (const [key, f] of Object.entries(asObject(m.fees))) { const y = String(yearOf(key) ?? ''); if (!y) continue; const x = asObject(f); fees[y] = { due: num(x.due), paid: num(x.paid), on: realDate(x.on) }; }
+      return { id: m.id, name: m.name, group: typeof m.group === 'string' ? m.group : '', note: typeof m.note === 'string' ? m.note : '', fees };
+    });
+    return { year, fee: num(d.fee) || 0, currency: typeof d.currency === 'string' ? d.currency.slice(0, 4) : '€', dueBy: realDate(d.dueBy), members, example: d.example === true };
+  }
+  const forStore = (s) => { const out = { year: s.year, fee: s.fee, currency: s.currency, dueBy: s.dueBy, members: s.members }; if (s.example) out.example = true; return out; };
+  const feeOf = (m, year) => m.fees[String(year)] || null;
+  const isPaid = (f) => Boolean(f) && f.paid >= f.due;
+  function totals(s, year) {
+    const t = { all: 0, paid: 0, paidSum: 0, openSum: 0, open: [] };
+    for (const m of s.members) {
+      const f = feeOf(m, year);
+      if (!f) continue;
+      t.all++;
+      t.paidSum += f.paid;
+      if (isPaid(f)) t.paid++;
+      else { t.openSum += f.due - f.paid; t.open.push(m); }
+    }
+    t.paidSum = num(t.paidSum); t.openSum = num(t.openSum);
+    return t;
+  }
+
+  // ---- changes
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function failed(err) {
+    $('error').textContent = err && err.message ? err.message : String(err);
+    $('error').hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000);
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => forStore(fn(normalize(data)))))
+      .then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  const editMember = (id, patch) => (s) => ({ ...s, members: s.members.map((m) => (m.id === id ? { ...m, ...patch(m) } : m)) });
+  const setFee = (id, year, fee) => editMember(id, (m) => ({ fees: { ...m.fees, [String(year)]: { ...(feeOf(m, year) || { due: 0, paid: 0, on: '' }), ...fee } } }));
+  const addMembers = (list) => (s) => ({ ...s, members: [...s.members, ...list.filter((n) => !s.members.some((m) => m.id === n.id))] });
+  const dropMember = (id) => (s) => ({ ...s, members: s.members.filter((m) => m.id !== id) });
+
+  // ---- drawing
+  let filter = 'all';
+  let shownYear = null;
+  let editing = null;
+  let armed = null;
+  const year = () => shownYear ?? view.year;
+
+  function memberRow(m) {
+    const f = feeOf(m, year());
+    const li = document.createElement('li');
+    li.className = board.readOnly ? 't-row member read' : 't-row member';
+    li.style.display = 'grid';
+    const who = document.createElement('div');
+    who.className = 'who';
+    const name = document.createElement('button');
+    name.type = 'button';
+    name.className = 'name';
+    name.textContent = m.name;
+    name.disabled = board.readOnly;
+    name.setAttribute('aria-expanded', String(editing === m.id));
+    name.addEventListener('click', () => { editing = editing === m.id ? null : m.id; armed = null; render(); });
+    const sub = document.createElement('div');
+    sub.className = 'sub t-muted';
+    sub.textContent = [m.group, f ? (isPaid(f) && f.on ? fill(T.paidOn, { date: dateText(f.on) }) : '') : T.notThisYear, m.note].filter(Boolean).join(' · ');
+    who.append(name, sub);
+    const state = document.createElement('button');
+    state.type = 'button';
+    state.className = 't-button state';
+    if (f) {
+      const paid = isPaid(f);
+      state.setAttribute('aria-pressed', String(paid));
+      state.textContent = paid ? `✓ ${money(f.due)}` : (f.paid > 0 ? fill(T.part, { sum: money(f.paid), due: money(f.due) }) : money(f.due));
+      if (!paid && f.paid > 0) state.classList.add('part');
+      state.setAttribute('aria-label', fill(paid ? T.markOpen : T.markPaid, { name: m.name }));
+      state.disabled = board.readOnly;
+      // One tap: the whole fee paid today; again: open again.
+      state.addEventListener('click', () => change(setFee(m.id, year(), paid ? { paid: 0, on: '' } : { paid: f.due, on: today() })));
+    } else {
+      state.textContent = '+ ' + money(view.fee);
+      state.disabled = board.readOnly;
+      state.addEventListener('click', () => change(setFee(m.id, year(), { due: view.fee, paid: 0, on: '' })));
+    }
+    li.append(who, state);
+    if (editing === m.id && !board.readOnly) li.append(editor(m, f));
+    return li;
+  }
+
+  function field(label, value, attrs = {}) {
+    const l = document.createElement('label');
+    if (attrs.wide) l.className = 'wide';
+    const span = document.createElement('span');
+    span.textContent = label;
+    const input = document.createElement('input');
+    input.className = 't-field';
+    input.value = value;
+    if (attrs.type) input.type = attrs.type;
+    if (attrs.decimal) input.inputMode = 'decimal';
+    l.append(span, input);
+    return [l, input];
+  }
+  function editor(m, f) {
+    const form = document.createElement('form');
+    form.className = 'editrow';
+    form.autocomplete = 'off';
+    const [l1, name] = field(T.name, m.name, { wide: true });
+    const [l2, group] = field(T.group, m.group);
+    const [l3, note] = field(T.note, m.note);
+    const [l4, due] = field(T.col.due, f ? String(f.due).replace('.', DECIMAL) : '', { decimal: true });
+    const [l5, paid] = field(T.col.paid, f ? String(f.paid).replace('.', DECIMAL) : '', { decimal: true });
+    const [l6, on] = field(T.col.on, f ? f.on : '', { type: 'date', wide: true });
+    const save = document.createElement('button');
+    save.type = 'submit';
+    save.className = 't-button t-primary';
+    save.textContent = T.done;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 't-button danger';
+    del.textContent = armed === m.id ? T.confirm : T.remove;
+    del.addEventListener('click', () => { if (armed !== m.id) { armed = m.id; render(); return; } armed = null; editing = null; change(dropMember(m.id)); });
+    form.append(l1, l2, l3, l4, l5, l6, save, del);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const y = year();
+      const fee = { due: readAmount(due.value, lang === 'de') ?? 0, paid: readAmount(paid.value, lang === 'de') ?? 0, on: DATE.test(on.value) ? on.value : '' };
+      editing = null;
+      change((s) => editMember(m.id, (x) => ({ name: name.value.trim() || x.name, group: group.value.trim(), note: note.value.trim(), fees: { ...x.fees, [String(y)]: fee } }))(s));
+    });
+    return form;
+  }
+
+  let said = null;
+  function sayNow() {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const t = totals(view, view.year);
+    if (view.dueBy && t.open.length) {
+      const due = new Date(`${view.dueBy}T00:00:00`);
+      const from = new Date(`${addDays(view.dueBy, -7)}T00:00:00`);
+      const until = new Date(`${addDays(view.dueBy, 1)}T00:00:00`);
+      if (until > new Date()) lines.push({ text: fill(T.nowDue, { date: dateText(view.dueBy), n: t.open.length }), from, until });
+      else {
+        // Once overdue: the next 30 days, a fresh window each time the tile is opened.
+        const start = new Date(); start.setHours(0, 0, 0, 0);
+        const end = new Date(start); end.setDate(end.getDate() + 7);
+        if (new Date() - due < 60 * 86400e3) lines.push({ text: fill(T.nowOver, { date: dateText(view.dueBy), n: t.open.length }), from: start, until: end });
+      }
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const has = view.members.length > 0;
+    const t = totals(view, view.year);
+    $('example').hidden = !view.example;
+    $('example').textContent = T.example;
+    $('empty').hidden = !loaded || has;
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = T.emptyText;
+    for (const id of ['lead', 'open-sum', 'bar', 'first']) $(id).hidden = !has;
+    const lead = document.createElement('small');
+    lead.textContent = ` ${view.year}`;
+    $('lead').replaceChildren(fill(T.paidOf, { paid: t.paid, all: t.all }), lead);
+    const b = document.createElement('b');
+    b.textContent = money(t.openSum);
+    $('open-sum').replaceChildren(...(t.openSum > 0 ? [b, ' ', fill(T.openSum, { sum: '' }).trim()] : [T.allPaid]));
+    $('bar-fill').style.width = `${t.all ? Math.round((100 * t.paid) / t.all) : 0}%`;
+    $('first').replaceChildren(...t.open.slice(0, 3).map((m) => {
+      const li = document.createElement('li');
+      const a = document.createElement('span');
+      a.textContent = m.name;
+      const f = feeOf(m, view.year);
+      const c = document.createElement('span');
+      c.className = 't-muted';
+      c.textContent = money(num(f.due - f.paid));
+      li.append(a, c);
+      return li;
+    }));
+    $('more').hidden = t.open.length <= 3;
+    $('more').textContent = fill(T.more, { n: t.open.length - 3 });
+    $('line').textContent = has ? fill(T.line, { paid: t.paid, all: t.all, sum: money(t.openSum) }) : T.emptyTitle;
+    if (!COVER) {
+      const y = year();
+      const ty = totals(view, y);
+      $('year').textContent = String(y);
+      $('summary').textContent = fill(T.summary, { paidSum: money(ty.paidSum), openSum: money(ty.openSum) });
+      $('filters').replaceChildren(...[['all', T.all], ['open', T.open], ['paid', T.paid]].map(([k, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 't-button';
+        btn.textContent = label;
+        btn.setAttribute('aria-pressed', String(filter === k));
+        btn.addEventListener('click', () => { filter = k; render(); });
+        return btn;
+      }));
+      const q = $('search').value.trim().toLowerCase();
+      const list = view.members
+        .filter((m) => !q || m.name.toLowerCase().includes(q) || m.group.toLowerCase().includes(q))
+        .filter((m) => filter === 'all' || (filter === 'paid') === isPaid(feeOf(m, y)))
+        .sort((a, b) => a.name.localeCompare(b.name, T.locale));
+      $('members').replaceChildren(...list.map(memberRow));
+      $('nobody').hidden = list.length > 0 || !has;
+      $('nobody').textContent = T.nobody;
+      $('groups').replaceChildren(...[...new Set(view.members.map((m) => m.group).filter(Boolean))].map((g) => { const o = document.createElement('option'); o.value = g; return o; }));
+      $('new-year').textContent = fill(T.newYear, { year: view.year + 1 });
+      $('start-empty').hidden = !view.example;
+      if (document.activeElement !== $('s-fee')) $('s-fee').value = String(view.fee).replace('.', DECIMAL);
+      if (document.activeElement !== $('s-cur')) $('s-cur').value = view.currency;
+      if (document.activeElement !== $('s-due')) $('s-due').value = view.dueBy;
+      if (!$('csv').hidden) $('csv-field').value = asCsv(sheetRows());
+    }
+    sayNow();
+  }
+
+  // ---- out to a spreadsheet: the year's list as rows
+  function sheetRows() {
+    const y = year();
+    const head = [T.col.name, T.col.group, `${T.col.due} ${y}`, `${T.col.paid} ${y}`, T.col.on, T.col.note];
+    const rows = view.members.slice().sort((a, b) => a.name.localeCompare(b.name, T.locale)).map((m) => {
+      const f = feeOf(m, y);
+      return [m.name, m.group, f ? plainNumber(f.due) : '', f ? plainNumber(f.paid) : '', f ? f.on : '', m.note];
+    });
+    return [head, ...rows];
+  }
+  function said2(text) {
+    $('copied').textContent = text;
+    $('copied').hidden = false;
+    setTimeout(() => { $('copied').hidden = true; }, 6000);
+  }
+  $('copy').addEventListener('click', () => {
+    const rows = sheetRows();
+    if (copyText(asTsv(rows))) said2(fill(T.copied, { n: rows.length - 1 }));
+    else { openCsv(); said2(T.notCopied); }
+  });
+  function openCsv() {
+    $('csv').hidden = false;
+    $('csv').style.display = 'flex';
+    $('csv-field').value = asCsv(sheetRows());
+  }
+  $('csv-open').addEventListener('click', () => { if ($('csv').hidden) openCsv(); else { $('csv').hidden = true; $('csv').style.display = ''; } });
+  $('csv-copy').addEventListener('click', () => { if (copyText('', $('csv-field'))) said2(fill(T.copied, { n: sheetRows().length - 1 })); else said2(T.notCopied); });
+
+  // ---- in from a spreadsheet: paste, see what was understood, then add
+  const COLS = ['ignore', 'name', 'first', 'last', 'group', 'due', 'paid', 'on', 'note'];
+  let cells = [];
+  let roles = [];
+  const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+  function headRole(text) {
+    const h = norm(text);
+    if (!h) return null;
+    for (const L of [WORDS[lang], WORDS[lang === 'de' ? 'en' : 'de']]) for (const [role, words] of Object.entries(L.heads)) if (words.includes(h)) return role;
+    for (const L of [WORDS[lang], WORDS[lang === 'de' ? 'en' : 'de']]) for (const [role, words] of Object.entries(L.heads)) if (words.some((w) => h.startsWith(w))) return role;
+    return null;
+  }
+  // The first line is headings when none of its cells reads as an amount or a date, and later lines have some.
+  function looksHeading(rows) {
+    if (rows.length < 2) return false;
+    const first = rows[0];
+    if (first.some((c) => looksAmount(c) || looksDate(c))) return false;
+    return first.some((c) => headRole(c)) || rows.slice(1).some((r) => r.some((c) => looksAmount(c) || looksDate(c)));
+  }
+  function guessRoles(rows, heading) {
+    const width = Math.max(...rows.map((r) => r.length));
+    const body = heading ? rows.slice(1) : rows;
+    const out = [];
+    for (let i = 0; i < width; i++) {
+      const fromHead = heading ? headRole(rows[0][i] || '') : null;
+      if (fromHead && !out.includes(fromHead)) { out.push(fromHead); continue; }
+      const col = body.map((r) => r[i] || '').filter(Boolean);
+      let role = 'ignore';
+      if (col.length && col.every(looksDate)) role = 'on';
+      else if (col.length && col.every(looksAmount)) role = out.includes('due') ? 'paid' : 'due';
+      else if (col.length && col.every((c) => T.yes.includes(c.toLowerCase()) || ['no', 'nein', 'n', '-', '0'].includes(c.toLowerCase()))) role = 'paid';
+      else if (col.length && !out.includes('name') && !out.includes('last')) role = 'name';
+      else if (col.length && !out.includes('group')) role = 'group';
+      else if (col.length && !out.includes('note')) role = 'note';
+      out.push(out.includes(role) && role !== 'ignore' ? 'ignore' : role);
+    }
+    return out;
+  }
+  // The rows as members of the shown year, each with what it would do.
+  function understood() {
+    const body = $('heading').checked ? cells.slice(1) : cells;
+    const col = (role) => roles.indexOf(role);
+    const amounts = (role) => (col(role) >= 0 ? commaColumn(body.map((r) => r[col(role)])) : lang === 'de');
+    const commaDue = amounts('due'), commaPaid = amounts('paid');
+    const monthFirst = col('on') >= 0 ? monthFirstColumn(body.map((r) => r[col('on')])) : false;
+    const get = (r, role) => (col(role) >= 0 ? r[col(role)] || '' : '');
+    return body.map((r) => {
+      const name = (get(r, 'name') || [get(r, 'first'), get(r, 'last')].filter(Boolean).join(' ')).trim();
+      const dueText = get(r, 'due'), paidText = get(r, 'paid');
+      const due = dueText ? readAmount(dueText, commaDue) : null;
+      let paid = paidText ? readAmount(paidText, commaPaid) : null;
+      const yes = T.yes.includes(paidText.toLowerCase());
+      const fee = due ?? view.fee;
+      if (paid === null) paid = yes ? fee : 0;
+      const on = readDate(get(r, 'on'), monthFirst) || (paid > 0 && yes ? '' : '');
+      return { cells: r, name, group: get(r, 'group'), note: get(r, 'note'), due: fee, paid, on, ok: Boolean(name) };
+    });
+  }
+  function drawPreview() {
+    if (!cells.length) { $('preview').hidden = true; $('paste-add').disabled = true; $('paste-add').textContent = T.pasteNone; $('paste-sum').textContent = ''; return; }
+    const rows = understood();
+    const width = roles.length;
+    const table = document.createElement('table');
+    const head = document.createElement('tr');
+    for (let i = 0; i < width; i++) {
+      const th = document.createElement('th');
+      const select = document.createElement('select');
+      select.className = 't-field';
+      select.setAttribute('aria-label', `${i + 1}`);
+      for (const c of COLS) { const o = document.createElement('option'); o.value = c; o.textContent = T.col[c]; select.append(o); }
+      select.value = roles[i];
+      select.addEventListener('change', () => { roles[i] = select.value; drawPreview(); });
+      th.append(select);
+      if ($('heading').checked) { const small = document.createElement('div'); small.className = 't-muted'; small.textContent = cells[0][i] || ''; th.append(small); }
+      head.append(th);
+    }
+    const th2 = document.createElement('th');
+    th2.textContent = `→ ${year()}`;
+    head.append(th2);
+    table.append(head);
+    for (const row of rows.slice(0, 50)) {
+      const tr = document.createElement('tr');
+      if (!row.ok) tr.className = 'skip';
+      for (let i = 0; i < width; i++) { const td = document.createElement('td'); td.textContent = row.cells[i] || ''; tr.append(td); }
+      const td = document.createElement('td');
+      td.textContent = row.ok ? `${row.name} · ${money(row.due)} / ${money(row.paid)}${row.on ? ' · ' + row.on : ''}` : '';
+      tr.append(td);
+      table.append(tr);
+    }
+    $('preview').replaceChildren(table);
+    $('preview').hidden = false;
+    const ok = rows.filter((r) => r.ok);
+    const known = new Map(view.members.map((m) => [m.name.toLowerCase(), m]));
+    const update = ok.filter((r) => known.has(r.name.toLowerCase())).length;
+    $('paste-sum').textContent = fill(T.pasteSum, { add: ok.length - update, update, skip: rows.length - ok.length });
+    $('paste-add').disabled = ok.length === 0;
+    $('paste-add').textContent = fill(T.pasteAdd, { n: ok.length });
+  }
+  function readPasted() {
+    cells = readCells($('paste-field').value);
+    $('heading').checked = looksHeading(cells);
+    roles = cells.length ? guessRoles(cells, $('heading').checked) : [];
+    drawPreview();
+  }
+  $('paste-field').addEventListener('input', readPasted);
+  $('heading').addEventListener('change', () => { roles = guessRoles(cells, $('heading').checked); drawPreview(); });
+  $('paste-open').addEventListener('click', () => { $('paste').hidden = !$('paste').hidden; $('paste').style.display = $('paste').hidden ? '' : 'flex'; if (!$('paste').hidden) $('paste-field').focus(); });
+  $('paste-cancel').addEventListener('click', () => { $('paste-field').value = ''; readPasted(); $('paste').hidden = true; $('paste').style.display = ''; });
+  $('paste-add').addEventListener('click', () => {
+    const y = String(year());
+    const rows = understood().filter((r) => r.ok);
+    const made = rows.map((r) => ({ id: newId() + Math.random().toString(36).slice(2, 4), r }));
+    change((s) => {
+      const members = s.members.map((m) => ({ ...m }));
+      const byName = new Map(members.map((m) => [m.name.toLowerCase(), m]));
+      for (const { id, r } of made) {
+        const fee = { due: r.due, paid: r.paid, on: r.on || (r.paid >= r.due && r.paid > 0 ? today() : '') };
+        const m = byName.get(r.name.toLowerCase());
+        if (m) { m.fees = { ...m.fees, [y]: fee }; if (r.group) m.group = r.group; if (r.note) m.note = r.note; }
+        else { const n = { id, name: r.name, group: r.group, note: r.note, fees: { [y]: fee } }; members.push(n); byName.set(r.name.toLowerCase(), n); }
+      }
+      return { ...s, members };
+    });
+    $('paste-field').value = '';
+    readPasted();
+    $('paste').hidden = true;
+    $('paste').style.display = '';
+  });
+
+  // ---- the rest of the treasurer's forms
+  const words = { 'search': ['placeholder', T.search], 'f-name': ['placeholder', T.name], 'f-group': ['placeholder', T.group], 'f-due': ['placeholder', T.due] };
+  for (const [id, [attr, text]] of Object.entries(words)) { $(id).setAttribute(attr, text); $(id).setAttribute('aria-label', text); }
+  const texts = { 'add-title': T.addTitle, 'f-add': T.add, 'sheet-title': T.sheetTitle, 'paste-open': T.pasteOpen, copy: T.copy, 'csv-open': T.csvOpen, 'csv-copy': T.csvCopy, 'csv-text': T.csvText,
+    'paste-text': T.pasteText, 'heading-text': T.heading, 'paste-cancel': T.cancel, 'settings-title': T.settingsTitle, 's-fee-label': T.fee, 's-cur-label': T.currency, 's-due-label': T.dueBy, 's-save': T.save, 'start-empty': T.startEmpty };
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
+  $('paste-field').setAttribute('aria-label', T.pasteOpen);
+  $('csv-field').setAttribute('aria-label', T.csvOpen);
+  $('prev').setAttribute('aria-label', '‹');
+  $('prev').addEventListener('click', () => { shownYear = year() - 1; editing = null; render(); });
+  $('next').addEventListener('click', () => { shownYear = year() + 1; editing = null; render(); });
+  $('search').addEventListener('input', render);
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = $('f-name').value.trim();
+    if (!name) return;
+    const due = readAmount($('f-due').value, lang === 'de') ?? view.fee;
+    change(addMembers([{ id: newId(), name, group: $('f-group').value.trim(), note: '', fees: { [String(year())]: { due, paid: 0, on: '' } } }]));
+    $('f-name').value = '';
+  });
+  $('settings').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const fee = readAmount($('s-fee').value, lang === 'de');
+    const currency = $('s-cur').value.trim().slice(0, 4);
+    const dueBy = DATE.test($('s-due').value) ? $('s-due').value : '';
+    change((s) => ({ ...s, fee: fee ?? s.fee, currency, dueBy }));
+  });
+  // A new year: every member gets this year's fee again, open; the tile then shows that year.
+  $('new-year').addEventListener('click', () => {
+    const y = view.year + 1;
+    shownYear = null;
+    change((s) => (s.year >= y ? s : { ...s, year: y, members: s.members.map((m) => (m.fees[String(y)] ? m : { ...m, fees: { ...m.fees, [String(y)]: { due: (m.fees[String(y - 1)] || {}).due ?? s.fee, paid: 0, on: '' } } })) }));
+  });
+  $('start-empty').addEventListener('click', () => change((s) => ({ ...s, members: [], example: false })));
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+</script>
+</body>
+</html>
