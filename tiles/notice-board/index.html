@@ -49,6 +49,18 @@
     .top, .others, .more, .ack, .hint, .example, .t-empty, .t-detail { display: none !important; }
     .line { display: block; }
   }
+  /* Under a finger (manual: phone): "Seen", the links to pin, change or delete a notice, the tick to pin a
+     new one and the older notices' heading take 44 px, and the two dates of a new notice stay within a small
+     phone's width. */
+  @media (pointer: coarse) {
+    .ack { min-height: 44px; }
+    .link { min-height: 44px; min-width: 44px; text-align: left; }
+    .grid label.check { min-height: 44px; }
+    .grid label.check input { width: 20px; height: 20px; margin: 0; }
+    details summary { padding: 14px 0; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid label > .t-field { min-width: 0; width: 100%; box-sizing: border-box; }
+  }
 </style>
 </head>
 <body>
