@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "size": { "w": 3, "h": 3 },
   "tags": ["books", "reading", "list"],
   "licence": "Apache-2.0",

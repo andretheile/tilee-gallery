@@ -61,6 +61,13 @@
   @media (max-height: 220px) { .next-part, .finished { display: none; } }
   @media (max-height: 150px) { .foot, .progress, .author { display: none; } }
   @media (max-height: 100px) { body { justify-content: center; } .scroll, .more, .empty span { display: none; } body:not(.is-empty) .line { display: block; } }
+  /* Under a finger: buttons and fields 44 px high, fields at 16 px (a phone zooms into a smaller one). */
+  @media (pointer: coarse) {
+    .page input { font-size: 16px; min-height: 44px; width: 4.5em; }
+    .small, .pill { min-height: 44px; padding: 4px 14px; }
+    li { padding: 0; }
+    .field input { font-size: 16px; min-height: 44px; padding: 8px 10px; }
+  }
 </style>
 </head>
 <body>
