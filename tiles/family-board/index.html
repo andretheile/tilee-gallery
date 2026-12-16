@@ -51,6 +51,14 @@
   body.read-only form, body.read-only .del { display: none; }
   @media (max-height: 180px) { form, .notes, .more, .empty span { display: none; } body:not(.is-empty) .latest { display: block; } }
   @media (max-height: 100px) { body { justify-content: center; } }
+  /* Under a finger: the field at 16 px (a phone zooms into a smaller one), the button 44 px high, and the
+     cross that takes a note down keeps its look with an area of 44 px around it. */
+  @media (pointer: coarse) {
+    textarea { font-size: 16px; height: 44px; min-height: 44px; max-height: 120px; padding: 10px; }
+    .pill { min-height: 44px; padding: 6px 16px; }
+    .del::after { content: ''; position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; }
+    .text { padding-right: 24px; }
+  }
 </style>
 </head>
 <body>
