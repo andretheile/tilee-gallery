@@ -1,0 +1,486 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  :root:not([data-view='cover']) body > * { flex-shrink: 0; }
+  p, h3 { margin: 0; }
+  .when { font-size: var(--t-s); color: var(--board-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lead { font-size: var(--t-xl); font-weight: 650; line-height: 1.2; }
+  .lead.done { color: var(--board-success); }
+  .roles { list-style: none; margin: 0; padding: 0; }
+  .role { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+  .role .name { flex: 0 0 auto; width: 40%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .role .who { flex: 1; min-width: 0; font-size: var(--t-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .role .who.open { color: var(--board-warning); font-weight: 600; }
+  .role .who .me { color: var(--board-accent); font-weight: 650; }
+  .role .take { flex: none; min-height: 34px; }
+  .more, .hint, .error, .notice { font-size: var(--t-s); }
+  .error { color: var(--board-danger); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .example { align-self: flex-start; }
+  .mine-chip { align-self: flex-start; background: color-mix(in srgb, var(--board-accent) 16%, var(--board-surface)); }
+
+  .dates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .date { padding: 10px 12px; border: 1px solid var(--board-border); border-radius: var(--t-radius); display: flex; flex-direction: column; gap: 4px; }
+  .date.today { border-color: var(--board-accent); }
+  .date h3 { font-size: var(--t-l); font-weight: 650; }
+  .date .role { flex-wrap: wrap; padding: 4px 0; }
+  .date .role + .role { border-top: 1px solid var(--board-border); }
+  .date .role .who { white-space: normal; }
+  .x { border: 0; background: none; color: var(--board-muted); cursor: pointer; font-size: var(--t-l); min-width: 32px; min-height: 32px; border-radius: 50%; }
+  .hand { display: flex; gap: 6px; width: 100%; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+  .link { border: 0; padding: 4px 0; background: none; cursor: pointer; font-size: var(--t-s); color: var(--board-accent); }
+  .danger { color: var(--board-danger); }
+  .section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--board-border); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid .wide { grid-column: 1 / -1; }
+  body.read-only .edit { display: none !important; }
+
+  @media (max-height: 170px) { :root[data-view='cover'] .more, :root[data-view='cover'] .example, :root[data-view='cover'] .hint { display: none; } :root[data-view='cover'] .role:nth-child(n+3) { display: none; } }
+  @media (max-height: 120px) { :root[data-view='cover'] .when, :root[data-view='cover'] .mine-chip { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .when, .lead, .roles, .more, .hint, .example, .mine-chip, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip example" id="example" hidden></span>
+<p class="line" id="line"></p>
+<p class="when t-cover" id="when"></p>
+<p class="lead t-cover" id="lead"></p>
+<span class="t-chip mine-chip t-cover" id="mine" hidden></span>
+<ul class="roles t-cover" id="cover-roles"></ul>
+<p class="more t-cover t-muted" id="more" hidden></p>
+<p class="hint t-muted" id="hint" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+
+<div class="t-detail" style="display:flex;flex-direction:column;gap:10px">
+  <ul class="dates" id="dates"></ul>
+  <div class="section edit">
+    <p class="t-label" id="add-title"></p>
+    <form class="grid" id="add" autocomplete="off">
+      <input class="t-field" id="f-date" type="date" required>
+      <input class="t-field" id="f-time" type="time">
+      <input class="t-field wide" id="f-title" maxlength="60">
+      <input class="t-field wide" id="f-roles" maxlength="300">
+      <button class="t-button t-primary wide" type="submit" id="f-add"></button>
+    </form>
+    <div class="tools">
+      <button class="t-button" type="button" id="clear-past" hidden></button>
+      <button class="t-button" type="button" id="start-empty" hidden></button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "dates": [ { "id": string, "date": "YYYY-MM-DD", "time": "HH:MM" | "", "title": string,
+  //                "roles": [ { "id": string, "name": string, "need": number } ] } ],   need: how many people the role takes
+  //   "filled": { "<date id>:<role id>": [ string ] },   names the organiser wrote in by hand, for helpers without the board
+  //   "example"?: true                                  made-up example data; "Start empty" clears it
+  // }
+  // A date may also be written "@today+3d" (the example is): that day counted from the viewer's today;
+  // the next change stores it as a real date.
+  //
+  // Who takes a role is not data: anyone who may change the data could write any name into it. Where the
+  // tile knows its people, a person puts themself into a role with their own mark under
+  // "<date id>:<role id>", { "d": the date, "r": the role's name as they saw it }, and takes themself out
+  // by clearing it. A mark counts only while the date and the role's name are still the same. Those who
+  // may edit the data (the organisers: share it "to view" with everyone else) set dates and roles.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', today: 'Today', tomorrow: 'Tomorrow', example: 'Example', open: 'open', take: 'I’ll do it', takeOut: 'Take me out', takeRole: 'Take {role}',
+      leadOpen: '{n} of {all} roles open', leadOne: '1 of {all} roles open', leadDone: 'All roles filled', mine: 'You: {role}', more: '+ {n} more roles', line: '{when} · {open}',
+      lineOpen: 'open: {roles}', lineDone: 'all roles filled', emptyTitle: 'No dates yet', emptyText: 'Open the tile to add the coming dates and their roles.', emptyRead: 'The organisers add the coming dates here.',
+      unnamed: 'This tile does not show your name, so you cannot take a role here. You can change that in Settings, Your name in tiles.',
+      noPress: 'Tap it again in a few seconds.', couldNotSave: 'Could not save: {reason}', notOwner: 'Only the tile’s owner can take others out.',
+      addTitle: 'Add a date', title: 'What', titleHolder: 'Sunday service', roles: 'Roles, separated by commas', rolesHolder: 'Reading, Music, Coffee ×2, Welcome',
+      add: 'Add', clearPast: 'Clear past dates', startEmpty: 'Start empty (remove the example)', remove: 'Delete date', confirm: 'Tap again to delete',
+      addRole: 'Add role', edit: 'Edit', done: 'Done', roleName: 'New role', byHand: 'Write in a name', handHolder: 'Name of a helper without the board', handAdd: 'Write in', removeHand: 'Remove {name}',
+      removeRole: 'Remove the role {role}', earlier: 'took it under another name',
+      nowMine: 'You are down for {role} today{time}', nowMineTomorrow: 'Tomorrow{time}: you do {role}', nowOpen: '{title}{time}: {roles} still open',
+    },
+    de: {
+      locale: 'de-DE', today: 'Heute', tomorrow: 'Morgen', example: 'Beispiel', open: 'offen', take: 'Mach ich', takeOut: 'Mich austragen', takeRole: '{role} übernehmen',
+      leadOpen: '{n} von {all} Aufgaben offen', leadOne: '1 von {all} Aufgaben offen', leadDone: 'Alle Aufgaben besetzt', mine: 'Du: {role}', more: '+ {n} weitere Aufgaben', line: '{when} · {open}',
+      lineOpen: 'offen: {roles}', lineDone: 'alles besetzt', emptyTitle: 'Noch keine Termine', emptyText: 'Öffne die Kachel und trag die nächsten Termine mit ihren Aufgaben ein.', emptyRead: 'Hier tragen die Verantwortlichen die nächsten Termine ein.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du hier keine Aufgabe übernehmen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}', notOwner: 'Nur wem die Kachel gehört, kann andere austragen.',
+      addTitle: 'Termin eintragen', title: 'Was', titleHolder: 'Gottesdienst', roles: 'Aufgaben, mit Kommas getrennt', rolesHolder: 'Lesung, Musik, Kaffee ×2, Begrüßung',
+      add: 'Eintragen', clearPast: 'Vergangene Termine löschen', startEmpty: 'Leer anfangen (Beispiel entfernen)', remove: 'Termin löschen', confirm: 'Noch einmal tippen zum Löschen',
+      addRole: 'Aufgabe hinzufügen', edit: 'Bearbeiten', done: 'Fertig', roleName: 'Neue Aufgabe', byHand: 'Namen eintragen', handHolder: 'Name einer Person ohne Board', handAdd: 'Eintragen', removeHand: '{name} entfernen',
+      removeRole: 'Aufgabe {role} entfernen', earlier: 'unter anderem Namen übernommen',
+      nowMine: 'Du bist heute für {role} eingeteilt{time}', nowMineTomorrow: 'Morgen{time}: du übernimmst {role}', nowOpen: '{title}{time}: {roles} noch offen',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return null;
+    if (DATE.test(value)) return value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : null;
+  }
+  const at = (iso, hhmm) => new Date(`${iso}T${hhmm || '00:00'}:00`);
+  function dayText(iso) {
+    if (iso === today()) return T.today;
+    if (iso === addDays(today(), 1)) return T.tomorrow;
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  const whenText = (d) => [dayText(d.date), d.time, d.title].filter(Boolean).join(' · ');
+
+  // ---- the data
+  function normalize(data) {
+    const x = asObject(data);
+    const dates = (Array.isArray(x.dates) ? x.dates : []).map(asObject).filter((d) => typeof d.id === 'string' && realDate(d.date)).map((d) => ({
+      id: d.id, date: realDate(d.date), time: typeof d.time === 'string' && /^\d{2}:\d{2}$/.test(d.time) ? d.time : '', title: typeof d.title === 'string' ? d.title : '',
+      roles: (Array.isArray(d.roles) ? d.roles : []).map(asObject).filter((r) => typeof r.id === 'string' && typeof r.name === 'string' && r.name.trim())
+        .map((r) => ({ id: r.id, name: r.name, need: Number.isInteger(r.need) && r.need > 0 ? Math.min(r.need, 20) : 1 })),
+    })).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const filled = {};
+    for (const [k, v] of Object.entries(asObject(x.filled))) if (Array.isArray(v)) filled[k] = v.filter((n) => typeof n === 'string' && n.trim());
+    return { dates, filled, example: x.example === true };
+  }
+  const forStore = (s) => { const out = { dates: s.dates, filled: s.filled }; if (s.example) out.example = true; return out; };
+
+  // ---- people and marks
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const mayBeOwner = () => knows() && (!me() || me().owner === true);
+  const keyOf = (d, r) => `${d.id}:${r.id}`;
+  const marksOf = (key) => (knows() && board.marks && board.marks[key]) || [];
+  const holds = (m, d, r) => { const v = asObject(m.value); return v.d === d.date && v.r === r.name; };
+  // Who is in a role: the people who put themselves in, earliest first, then the names written in by hand.
+  function inRole(d, r) {
+    const people = marksOf(keyOf(d, r)).filter((m) => holds(m, d, r)).sort((a, b) => String(a.at).localeCompare(String(b.at)))
+      .map((m) => ({ name: m.by.name, me: Boolean(me() && m.by.id === me().id), person: true }));
+    const hand = (view.filled[keyOf(d, r)] || []).map((name) => ({ name, me: false, person: false }));
+    return [...people, ...hand];
+  }
+  const isMine = (d, r) => Boolean(me()) && inRole(d, r).some((p) => p.me);
+  const openRoles = (d) => d.roles.filter((r) => inRole(d, r).length < r.need);
+  const myRoles = (d) => d.roles.filter((r) => isMine(d, r));
+
+  // ---- changes
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function showError(message) { $('error').textContent = message; $('error').hidden = false; clearTimeout(errorTimer); errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000); }
+  function failed(err) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast') return showError(T.noPress);
+    if (code === 'unnamed') return showError(T.unnamed);
+    if (code === 'not_owner') return showError(T.notOwner);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => forStore(fn(normalize(data)))))
+      .then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  const editDate = (id, fn) => (s) => ({ ...s, dates: s.dates.map((d) => (d.id === id ? fn(d) : d)) });
+  const dropDates = (ids) => (s) => {
+    const filled = {};
+    for (const [k, v] of Object.entries(s.filled)) if (!ids.includes(k.split(':')[0])) filled[k] = v;
+    return { ...s, dates: s.dates.filter((d) => !ids.includes(d.id)), filled };
+  };
+  const setFilled = (key, names) => (s) => { const filled = { ...s.filled }; if (names.length) filled[key] = names; else delete filled[key]; return { ...s, filled }; };
+  // "Coffee ×2", "Coffee x2" or "Coffee (2)": a role for two.
+  function parseRoles(text, base) {
+    return text.split(/[,;\n]/).map((t) => t.trim()).filter(Boolean).slice(0, 20).map((t, i) => {
+      const m = /^(.*?)\s*(?:[×x]\s*(\d{1,2})|\((\d{1,2})\))$/i.exec(t);
+      return { id: `${base}${i}`, name: (m ? m[1] : t).slice(0, 40), need: m ? Math.max(1, Number(m[2] || m[3])) : 1 };
+    });
+  }
+
+  // One's own: put in or taken out, with one's own mark, in this tap.
+  function take(d, r) {
+    if (!me()) return;
+    const call = isMine(d, r) ? board.clearMark(keyOf(d, r)) : board.setMark(keyOf(d, r), { d: d.date, r: r.name });
+    call.then(render, failed);
+  }
+
+  // ---- drawing
+  const upcoming = () => view.dates.filter((d) => d.date >= today());
+  const whoText = (list) => list.map((p) => p.name).join(', ');
+
+  function roleRow(d, r, full) {
+    const li = document.createElement('li');
+    li.className = 'role';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = r.need > 1 ? `${r.name} ×${r.need}` : r.name;
+    const list = inRole(d, r);
+    const who = document.createElement('span');
+    who.className = list.length < r.need && !list.length ? 'who open' : 'who';
+    for (const [i, p] of list.entries()) {
+      if (i) who.append(', ');
+      const s = document.createElement('span');
+      if (p.me) s.className = 'me';
+      s.textContent = p.name;
+      who.append(s);
+    }
+    if (list.length < r.need) {
+      const s = document.createElement('span');
+      s.className = 'open';
+      s.style.color = 'var(--board-warning)';
+      s.style.fontWeight = '600';
+      s.textContent = (list.length ? ', ' : '') + (r.need - list.length > 1 ? `${r.need - list.length} ${T.open}` : T.open);
+      who.append(s);
+    }
+    li.append(name, who);
+    const mine = isMine(d, r);
+    if (me() && (mine || list.length < r.need)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = mine ? 't-button take' : 't-button t-primary take';
+      b.textContent = mine ? T.takeOut : T.take;
+      b.setAttribute('aria-label', mine ? `${T.takeOut}: ${r.name}` : fill(T.takeRole, { role: r.name }));
+      // The cover only puts in; taking out is in the opened tile.
+      if (!full && mine) b.hidden = true;
+      b.addEventListener('click', () => take(d, r));
+      li.append(b);
+    }
+    if (full && !board.readOnly && editingDate === d.id) {
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'x edit';
+      x.textContent = '×';
+      x.setAttribute('aria-label', fill(T.removeRole, { role: r.name }));
+      x.addEventListener('click', () => {
+        if (mayBeOwner() && marksOf(keyOf(d, r)).length) board.clearMarks(keyOf(d, r)).catch((e) => { if (!e || e.code !== 'not_owner') failed(e); });
+        change((s) => setFilled(keyOf(d, r), [])(editDate(d.id, (o) => ({ ...o, roles: o.roles.filter((y) => y.id !== r.id) }))(s)));
+      });
+      li.append(x);
+      // Names written in by hand, each removable.
+      for (const n of view.filled[keyOf(d, r)] || []) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'link edit';
+        b.textContent = `${n} ×`;
+        b.setAttribute('aria-label', fill(T.removeHand, { name: n }));
+        b.addEventListener('click', () => change((s) => setFilled(keyOf(d, r), (s.filled[keyOf(d, r)] || []).filter((m) => m !== n))(s)));
+        li.append(b);
+      }
+    }
+    return li;
+  }
+
+  let armed = null;
+  function dateCard(d) {
+    const li = document.createElement('li');
+    li.className = d.date === today() ? 'date today' : 'date';
+    const h = document.createElement('h3');
+    h.textContent = whenText(d);
+    const roles = document.createElement('ul');
+    roles.className = 'roles';
+    roles.append(...d.roles.map((r) => roleRow(d, r, true)));
+    li.append(h, roles);
+    if (!board.readOnly) {
+      // The organiser: a name written in for a helper without the board, a new role, the date deleted.
+      if (editingDate === d.id && d.roles.length) {
+        const form = document.createElement('form');
+        form.className = 'hand edit';
+        form.autocomplete = 'off';
+        const select = document.createElement('select');
+        select.className = 't-field';
+        select.style.flex = '0 1 40%';
+        for (const r of d.roles) { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; select.append(o); }
+        const input = document.createElement('input');
+        input.className = 't-field';
+        input.placeholder = T.handHolder;
+        input.setAttribute('aria-label', T.handHolder);
+        input.maxLength = 40;
+        const b = document.createElement('button');
+        b.type = 'submit';
+        b.className = 't-button';
+        b.textContent = T.handAdd;
+        form.append(select, input, b);
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const name = input.value.trim();
+          const r = d.roles.find((x) => x.id === select.value);
+          if (!name || !r) return;
+          change((s) => setFilled(keyOf(d, r), [...(s.filled[keyOf(d, r)] || []).filter((m) => m !== name), name])(s));
+          input.value = '';
+        });
+        li.append(form);
+      }
+      const tools = document.createElement('div');
+      tools.className = 'tools edit';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'link';
+      edit.textContent = editingDate === d.id ? T.done : T.edit;
+      edit.setAttribute('aria-expanded', String(editingDate === d.id));
+      edit.addEventListener('click', () => { editingDate = editingDate === d.id ? null : d.id; armed = null; render(); });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'link danger';
+      del.textContent = armed === d.id ? T.confirm : T.remove;
+      del.addEventListener('click', () => {
+        if (armed !== d.id) { armed = d.id; render(); return; }
+        armed = null;
+        const keys = d.roles.map((r) => keyOf(d, r)).filter((k) => marksOf(k).length);
+        if (keys.length && mayBeOwner()) board.clearMarks(keys).catch((e) => { if (!e || e.code !== 'not_owner') failed(e); });
+        change(dropDates([d.id]));
+      });
+      del.hidden = editingDate !== d.id;
+      tools.append(edit, del);
+      li.append(tools);
+      if (editingDate === d.id) {
+        const form = document.createElement('form');
+        form.className = 'hand edit';
+        form.autocomplete = 'off';
+        const input = document.createElement('input');
+        input.className = 't-field';
+        input.placeholder = T.rolesHolder;
+        input.setAttribute('aria-label', T.roleName);
+        const b = document.createElement('button');
+        b.type = 'submit';
+        b.className = 't-button';
+        b.textContent = T.addRole;
+        form.append(input, b);
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const roles = parseRoles(input.value, newId());
+          if (!roles.length) return;
+          change(editDate(d.id, (o) => ({ ...o, roles: [...o.roles, ...roles.filter((r) => !o.roles.some((x) => x.id === r.id))] })));
+        });
+        li.append(form);
+      }
+    }
+    return li;
+  }
+  let editingDate = null;
+
+  let said = null;
+  function sayNow() {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const t = today();
+    for (const d of upcoming()) {
+      if (lines.length >= 3 || d.date > addDays(t, 1)) break;
+      const time = d.time ? ` ${d.time}` : '';
+      const end = d.time ? new Date(at(d.date, d.time).getTime() + 3 * 3600e3) : at(addDays(d.date, 1));
+      const mine = myRoles(d).map((r) => r.name).join(', ').slice(0, 40);
+      if (mine) {
+        if (d.date === t) lines.push({ text: fill(T.nowMine, { role: mine, time: time ? `,${time}` : '' }), from: at(t), until: end });
+        else lines.push({ text: fill(T.nowMineTomorrow, { role: mine, time }), from: at(t), until: at(d.date) });
+      } else if (d.date === t && openRoles(d).length) {
+        lines.push({ text: fill(T.nowOpen, { title: (d.title || T.today).slice(0, 30), time, roles: openRoles(d).map((r) => r.name).join(', ').slice(0, 36) }), from: at(t), until: end });
+      }
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const d = upcoming()[0] || null;
+    $('example').hidden = !view.example;
+    $('example').textContent = T.example;
+    $('empty').hidden = !loaded || Boolean(d);
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : T.emptyText;
+    $('hint').hidden = !(knows() && !me());
+    $('hint').textContent = T.unnamed;
+    for (const id of ['when', 'lead', 'cover-roles']) $(id).hidden = !d;
+    if (d) {
+      const open = openRoles(d);
+      $('when').textContent = whenText(d);
+      $('lead').textContent = open.length ? fill(open.length === 1 ? T.leadOne : T.leadOpen, { n: open.length, all: d.roles.length }) : T.leadDone;
+      $('lead').classList.toggle('done', open.length === 0);
+      const mine = myRoles(d);
+      $('mine').hidden = mine.length === 0;
+      $('mine').textContent = fill(T.mine, { role: mine.map((r) => r.name).join(', ') });
+      // The cover: the open roles first, then the rest, three at most.
+      const order = [...open, ...d.roles.filter((r) => !open.includes(r))];
+      $('cover-roles').replaceChildren(...order.slice(0, 3).map((r) => roleRow(d, r, false)));
+      $('more').hidden = order.length <= 3;
+      $('more').textContent = fill(T.more, { n: order.length - 3 });
+      $('line').textContent = fill(T.line, { when: whenText(d), open: open.length ? fill(T.lineOpen, { roles: open.map((r) => r.name).join(', ') }) : T.lineDone });
+    } else {
+      $('mine').hidden = true;
+      $('more').hidden = true;
+      $('line').textContent = T.emptyTitle;
+    }
+    if (!COVER) {
+      $('dates').replaceChildren(...upcoming().slice(0, 12).map(dateCard));
+      $('clear-past').hidden = !view.dates.some((x) => x.date < today());
+      $('start-empty').hidden = !view.example;
+      // The roles of the last date as the next one's, to change if need be.
+      if (!$('f-roles').value && view.dates.length) $('f-roles').value = view.dates[view.dates.length - 1].roles.map((r) => (r.need > 1 ? `${r.name} ×${r.need}` : r.name)).join(', ');
+    }
+    sayNow();
+  }
+
+  // ---- the organiser's form
+  $('add-title').textContent = T.addTitle;
+  $('f-date').setAttribute('aria-label', T.addTitle);
+  $('f-time').setAttribute('aria-label', 'Time');
+  $('f-title').placeholder = T.titleHolder;
+  $('f-title').setAttribute('aria-label', T.title);
+  $('f-roles').placeholder = T.rolesHolder;
+  $('f-roles').setAttribute('aria-label', T.roles);
+  $('f-add').textContent = T.add;
+  $('clear-past').textContent = T.clearPast;
+  $('start-empty').textContent = T.startEmpty;
+  $('f-date').value = addDays(today(), 7);
+  $('f-time').value = '10:00';
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const date = $('f-date').value;
+    if (!DATE.test(date)) return;
+    const id = newId();
+    change((s) => (s.dates.some((d) => d.id === id) ? s : { ...s, dates: [...s.dates, { id, date, time: $('f-time').value || '', title: $('f-title').value.trim() || T.titleHolder, roles: parseRoles($('f-roles').value, `${id}r`) }] }));
+    $('f-date').value = addDays(date, 7);
+  });
+  $('clear-past').addEventListener('click', () => {
+    const past = view.dates.filter((x) => x.date < today());
+    const keys = past.flatMap((d) => d.roles.map((r) => keyOf(d, r))).filter((k) => marksOf(k).length);
+    if (keys.length && mayBeOwner()) board.clearMarks(keys.slice(0, 100)).catch((e) => { if (!e || e.code !== 'not_owner') failed(e); });
+    change(dropDates(past.map((d) => d.id)));
+  });
+  $('start-empty').addEventListener('click', () => change(() => ({ dates: [], filled: {}, example: false })));
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+</script>
+</body>
+</html>
