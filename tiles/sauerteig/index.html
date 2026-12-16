@@ -453,6 +453,24 @@
     .cover { display: none; }
     .line { display: block; }
   }
+
+  /* A narrow screen: the tabs wrap into rows the width of the screen instead of running off its side. */
+  .tabs { flex-wrap: wrap; }
+  @media (max-width: 520px) {
+    .tabs { display: flex; width: 100%; }
+    .tab { flex: 1 1 auto; justify-content: center; }
+  }
+  /* Under a finger: everything to press 44 px (a tick keeps its look with an area around it), fields at
+     16 px (a phone zooms into a smaller one). */
+  @media (pointer: coarse) {
+    .tab, .btn, .icon-btn, .pill-timer, .mini-btn, .par-chk { min-height: 44px; }
+    .btn, .mini-btn { min-width: 44px; }
+    .seg button { min-height: 44px; min-width: 44px; }
+    .link-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+    .chk { position: relative; }
+    .chk::after { content: ''; position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; }
+    .view input:not([type=checkbox]):not([type=radio]), .view select, .view textarea { font-size: 16px; min-height: 44px; }
+  }
 </style>
 </head>
 <body>
