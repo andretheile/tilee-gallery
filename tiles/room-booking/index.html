@@ -1,0 +1,463 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  :root:not([data-view='cover']) body > * { flex-shrink: 0; }
+  p { margin: 0; }
+  .lead { font-size: var(--t-xl); font-weight: 650; line-height: 1.2; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .item { display: flex; flex-direction: column; padding: 4px 0; min-width: 0; }
+  .item + .item { border-top: 1px solid var(--board-border); }
+  .item .top { display: flex; justify-content: space-between; gap: 8px; font-size: var(--t-s); }
+  .item .top span:first-child { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .top span:last-child { flex: none; color: var(--board-muted); }
+  .item .who { font-size: var(--t-s); color: var(--board-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item.mine .who { color: var(--board-accent); font-weight: 600; }
+  .more, .hint, .error, .notice { font-size: var(--t-s); }
+  .error { color: var(--board-danger); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .example { align-self: flex-start; }
+
+  .detail { display: flex; flex-direction: column; gap: 10px; }
+  .things { display: flex; gap: 6px; flex-wrap: wrap; }
+  .things button[aria-pressed='true'] { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .nav strong { font-size: var(--t-l); text-align: center; flex: 1; }
+  .icon { min-width: 44px; }
+  .week { display: flex; flex-direction: column; gap: 4px; }
+  .day { display: grid; grid-template-columns: 4.6em 1fr; gap: 6px; align-items: stretch; }
+  .day .label { font-size: var(--t-s); font-weight: 600; padding-top: 8px; }
+  .day.today .label { color: var(--board-accent); }
+  .day.past { opacity: 0.55; }
+  .slots { display: grid; gap: 4px; }
+  .slot { min-height: 46px; padding: 4px 6px; border-radius: var(--t-radius); border: 1px solid var(--board-border); background: none; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .slot .s { font-size: var(--t-xs); color: var(--board-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot .w { font-size: var(--t-s); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot.free { border-style: dashed; }
+  .slot.free .w { color: var(--board-muted); font-weight: 400; }
+  .slot.taken { background: color-mix(in srgb, var(--board-muted) 12%, var(--board-surface)); border-color: transparent; cursor: default; }
+  .slot.mine { background: color-mix(in srgb, var(--board-accent) 18%, var(--board-surface)); border-color: var(--board-accent); }
+  .slot.chosen { outline: 2px solid var(--board-accent); outline-offset: 1px; }
+  .slot.clash .s { color: var(--board-warning); }
+  .slot:disabled { cursor: default; }
+  .panel { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--board-accent); border-radius: var(--t-radius); background: var(--board-surface); box-shadow: var(--board-shadow); }
+  .row { display: flex; gap: 6px; }
+  .section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--board-border); }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid .wide { grid-column: 1 / -1; }
+  body.read-only .edit { display: none !important; }
+
+  @media (max-height: 170px) { :root[data-view='cover'] .more, :root[data-view='cover'] .example, :root[data-view='cover'] .item:nth-child(n+3) { display: none; } }
+  @media (max-height: 120px) { :root[data-view='cover'] .item:nth-child(n+2) { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .lead, .list, .more, .hint, .example, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+  /* On a phone a thing with four to six times a day would get slots too narrow to read or press: its day
+     then stands above them and they go three to a row (manual: phone). */
+  @media (pointer: coarse) and (max-width: 560px) {
+    .day:has(.slots > :nth-child(4)) { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .day:has(.slots > :nth-child(4)) .label { padding-top: 6px; }
+    .slots:has(> :nth-child(4)) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip example" id="example" hidden></span>
+<p class="line" id="line"></p>
+<p class="lead t-cover" id="lead"></p>
+<ul class="list t-cover" id="next"></ul>
+<p class="more t-cover t-muted" id="more" hidden></p>
+<p class="hint t-muted" id="hint" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+
+<div class="t-detail detail">
+  <div class="things" id="things" role="group"></div>
+  <div class="nav">
+    <button class="t-button icon" type="button" id="prev">‹</button>
+    <strong id="week-title"></strong>
+    <button class="t-button icon" type="button" id="next-week">›</button>
+  </div>
+  <div class="week" id="week"></div>
+  <form class="panel" id="panel" hidden autocomplete="off">
+    <p id="panel-title"></p>
+    <input class="t-field" id="p-note" maxlength="60">
+    <input class="t-field edit" id="p-name" maxlength="40">
+    <div class="row">
+      <button class="t-button t-primary" type="submit" id="p-book" style="flex:1"></button>
+      <button class="t-button" type="button" id="p-cancel"></button>
+    </div>
+  </form>
+  <p class="t-muted notice" id="how"></p>
+
+  <div class="section edit">
+    <p class="t-label" id="things-title"></p>
+    <div class="tools" id="thing-list"></div>
+    <form class="grid" id="thing-add" autocomplete="off">
+      <input class="t-field wide" id="t-name" maxlength="40" required>
+      <input class="t-field wide" id="t-slots" maxlength="200">
+      <button class="t-button wide" type="submit" id="t-add"></button>
+    </form>
+    <div class="tools">
+      <button class="t-button" type="button" id="clear-past" hidden></button>
+      <button class="t-button" type="button" id="start-empty" hidden></button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "things":   [ { "id": string, "name": string, "slots": [ { "id": string, "label": string } ] } ],
+  //               what can be booked (a hall, a trailer, a tool), each with the parts of a day it is booked by
+  //   "bookings": [ { "id": string, "thing": string, "date": "YYYY-MM-DD", "slot": string, "name": string, "note": string } ],
+  //               bookings the keepers wrote in for people without the board
+  //   "example"?: true          made-up example data; "Start empty" clears it
+  // }
+  // A date may also be written "@today+3d" (the example is): that day counted from the viewer's today;
+  // the next change stores it as a real date.
+  //
+  // A person's own booking is not data: anyone who may change the data could write any name into it.
+  // Where the tile knows its people, a person books with their own mark under "<thing id>|<date>|<slot id>",
+  // { "t": the thing's name as they saw it, "n": a short note }, and takes it back by clearing it. When
+  // two ask for the same slot, the one who asked first has it and the other is shown as asking too. The
+  // keepers (who may edit the data: share it "to view" with everyone else) set the things, write in
+  // bookings and clear past ones; the owner can take a booking away.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', today: 'Today', tomorrow: 'Tomorrow', example: 'Example', leadToday: 'Today: {n} booked', leadNone: 'Nothing booked today', leadFree: 'Free today',
+      next: 'Next', more: '+ {n} more this week', you: 'You', free: 'Free', week: 'Week of {date}', alsoAsked: 'also asked: {names}',
+      emptyTitle: 'Nothing to book yet', emptyText: 'Open the tile to add the hall, the trailer or the tool people book.', emptyRead: 'The keepers add what can be booked here.',
+      unnamed: 'This tile does not show your name, so you cannot book here. You can change that in Settings, Your name in tiles.',
+      noPress: 'Tap it again in a few seconds.', couldNotSave: 'Could not save: {reason}', notOwner: 'Only the tile’s owner can take others’ bookings away.',
+      book: 'Book it', cancel: 'Cancel', takeBack: 'Take my booking back', takeAway: 'Take this booking away', bookTitle: '{thing} · {day} · {slot}',
+      noteHolder: 'What for (optional)', nameHolder: 'For someone without the board (optional)', how: 'Tap a free slot to book it, your own to take it back.',
+      thingsTitle: 'What can be booked', thingName: 'A hall, a trailer, a tool', slotsHolder: 'Parts of the day: Morning, Afternoon, Evening (or All day)', add: 'Add',
+      removeThing: 'Remove {name}', confirm: 'Tap again to remove', clearPast: 'Clear past bookings', startEmpty: 'Start empty (remove the example)',
+      defaultSlots: 'Morning, Afternoon, Evening', allDay: 'All day',
+      nowMine: 'You have the {thing} today ({slot})', nowMineTomorrow: 'Tomorrow: the {thing} is yours ({slot})',
+      line: 'Today: {list}', lineNone: 'Nothing booked today', next1: 'next {day}: {what}',
+    },
+    de: {
+      locale: 'de-DE', today: 'Heute', tomorrow: 'Morgen', example: 'Beispiel', leadToday: 'Heute: {n} gebucht', leadNone: 'Heute nichts gebucht', leadFree: 'Heute frei',
+      next: 'Als Nächstes', more: '+ {n} weitere diese Woche', you: 'Du', free: 'Frei', week: 'Woche ab {date}', alsoAsked: 'auch angefragt: {names}',
+      emptyTitle: 'Noch nichts zu buchen', emptyText: 'Öffne die Kachel und trag den Saal, den Anhänger oder das Werkzeug ein, das gebucht wird.', emptyRead: 'Hier tragen die Verantwortlichen ein, was man buchen kann.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du hier nicht buchen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}', notOwner: 'Nur wem die Kachel gehört, kann Buchungen anderer entfernen.',
+      book: 'Buchen', cancel: 'Abbrechen', takeBack: 'Meine Buchung zurücknehmen', takeAway: 'Diese Buchung entfernen', bookTitle: '{thing} · {day} · {slot}',
+      noteHolder: 'Wofür (freiwillig)', nameHolder: 'Für jemanden ohne Board (freiwillig)', how: 'Tipp auf einen freien Zeitraum, um ihn zu buchen, auf deinen eigenen, um ihn zurückzugeben.',
+      thingsTitle: 'Was gebucht werden kann', thingName: 'Ein Saal, ein Anhänger, ein Werkzeug', slotsHolder: 'Tageszeiten: Vormittag, Nachmittag, Abend (oder Ganzer Tag)', add: 'Eintragen',
+      removeThing: '{name} entfernen', confirm: 'Noch einmal tippen zum Entfernen', clearPast: 'Vergangene Buchungen löschen', startEmpty: 'Leer anfangen (Beispiel entfernen)',
+      defaultSlots: 'Vormittag, Nachmittag, Abend', allDay: 'Ganzer Tag',
+      nowMine: 'Du hast heute: {thing} ({slot})', nowMineTomorrow: 'Morgen hast du: {thing} ({slot})',
+      line: 'Heute: {list}', lineNone: 'Heute nichts gebucht', next1: 'nächste {day}: {what}',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const monday = (iso) => { const d = new Date(`${iso}T12:00:00`); return addDays(iso, -((d.getDay() + 6) % 7)); };
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return null;
+    if (DATE.test(value)) return value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : null;
+  }
+  const at = (iso) => new Date(`${iso}T00:00:00`);
+  function dayText(iso, short) {
+    if (iso === today()) return T.today;
+    if (iso === addDays(today(), 1)) return T.tomorrow;
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, short ? { weekday: 'short', day: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+
+  // ---- the data
+  function normalize(data) {
+    const x = asObject(data);
+    const things = (Array.isArray(x.things) ? x.things : []).map(asObject).filter((t) => typeof t.id === 'string' && typeof t.name === 'string' && t.name.trim()).map((t) => {
+      const slots = (Array.isArray(t.slots) ? t.slots : []).map(asObject).filter((s) => typeof s.id === 'string' && typeof s.label === 'string').map((s) => ({ id: s.id, label: s.label })).slice(0, 6);
+      return { id: t.id, name: t.name, slots: slots.length ? slots : [{ id: 'day', label: T.allDay }] };
+    });
+    const bookings = (Array.isArray(x.bookings) ? x.bookings : []).map(asObject).filter((b) => typeof b.id === 'string' && realDate(b.date) && typeof b.thing === 'string' && typeof b.slot === 'string')
+      .map((b) => ({ id: b.id, thing: b.thing, date: realDate(b.date), slot: b.slot, name: typeof b.name === 'string' ? b.name : '', note: typeof b.note === 'string' ? b.note : '' }));
+    return { things, bookings, example: x.example === true };
+  }
+  const forStore = (s) => { const out = { things: s.things, bookings: s.bookings }; if (s.example) out.example = true; return out; };
+
+  // ---- people and marks
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const mayBeOwner = () => knows() && (!me() || me().owner === true);
+  const keyOf = (thing, date, slot) => `${thing.id}|${date}|${slot.id}`;
+  const marksOf = (key) => (knows() && board.marks && board.marks[key]) || [];
+  // Who has a slot: a booking written in comes first, then the marks in the order they were set.
+  function holders(thing, date, slot) {
+    const written = view.bookings.filter((b) => b.thing === thing.id && b.date === date && b.slot === slot.id).map((b) => ({ name: b.name, note: b.note, me: false, written: b.id }));
+    const marked = marksOf(keyOf(thing, date, slot)).filter((m) => asObject(m.value).t === thing.name).sort((a, b) => String(a.at).localeCompare(String(b.at)))
+      .map((m) => ({ name: m.by.name, note: typeof asObject(m.value).n === 'string' ? m.value.n : '', me: Boolean(me() && m.by.id === me().id), id: m.by.id }));
+    return [...written, ...marked];
+  }
+  // Every booking from a day on, in order: [{ thing, date, slot, holder }].
+  function bookingsFrom(from, to) {
+    const out = [];
+    for (let d = from; d <= to; d = addDays(d, 1)) for (const thing of view.things) for (const slot of thing.slots) {
+      const h = holders(thing, d, slot);
+      if (h.length) out.push({ thing, date: d, slot, holder: h[0], others: h.slice(1) });
+    }
+    return out;
+  }
+
+  // ---- changes
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function showError(message) { $('error').textContent = message; $('error').hidden = false; clearTimeout(errorTimer); errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000); }
+  function failed(err) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast') return showError(T.noPress);
+    if (code === 'unnamed') return showError(T.unnamed);
+    if (code === 'not_owner') return showError(T.notOwner);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => forStore(fn(normalize(data)))))
+      .then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  function parseSlots(text, base) {
+    const parts = text.split(/[,;]/).map((t) => t.trim()).filter(Boolean).slice(0, 6);
+    return (parts.length ? parts : T.defaultSlots.split(', ')).map((label, i) => ({ id: `${base}${i}`, label: label.slice(0, 24) }));
+  }
+
+  // ---- drawing
+  let thingId = null;
+  let weekStart = monday(today());
+  let chosen = null;   // { thing, date, slot }
+  const thing = () => view.things.find((t) => t.id === thingId) || view.things[0] || null;
+
+  function cell(t, date, slot) {
+    const h = holders(t, date, slot);
+    const b = document.createElement('button');
+    b.type = 'button';
+    const past = date < today();
+    const first = h[0];
+    const label = document.createElement('span');
+    label.className = 's';
+    label.textContent = slot.label;
+    const who = document.createElement('span');
+    who.className = 'w';
+    if (!first) { b.className = 'slot free'; who.textContent = T.free; }
+    else {
+      b.className = first.me ? 'slot mine' : 'slot taken';
+      who.textContent = first.me ? T.you : first.name;
+      if (first.note) label.textContent = `${slot.label} · ${first.note}`;
+      if (h.length > 1) { b.classList.add('clash'); label.textContent = fill(T.alsoAsked, { names: h.slice(1).map((x) => x.name).join(', ') }); }
+    }
+    if (chosen && chosen.thing === t.id && chosen.date === date && chosen.slot === slot.id) b.classList.add('chosen');
+    b.append(label, who);
+    b.setAttribute('aria-label', `${dayText(date)}, ${slot.label}: ${first ? (first.me ? T.you : first.name) : T.free}`);
+    const mineHere = h.some((x) => x.me);
+    const canWrite = !board.readOnly;
+    // Free: choose it to book. One's own: choose it to take it back. Someone else's: only who may edit (a written one) or the owner (a mark).
+    b.disabled = past || !(!first ? me() || canWrite : mineHere || canWrite);
+    b.addEventListener('click', () => { chosen = { thing: t.id, date, slot: slot.id }; render(); $('p-note').focus({ preventScroll: true }); });
+    return b;
+  }
+
+  function drawPanel() {
+    const t = chosen && view.things.find((x) => x.id === chosen.thing);
+    const slot = t && t.slots.find((s) => s.id === chosen.slot);
+    $('panel').hidden = !slot;
+    if (!slot) return;
+    const h = holders(t, chosen.date, slot);
+    const mine = h.find((x) => x.me);
+    $('panel-title').textContent = fill(T.bookTitle, { thing: t.name, day: dayText(chosen.date), slot: slot.label });
+    const free = h.length === 0;
+    $('p-note').hidden = !free || !me();
+    $('p-name').hidden = !free || board.readOnly;
+    $('p-book').textContent = free ? T.book : mine ? T.takeBack : T.takeAway;
+    $('p-book').className = free ? 't-button t-primary' : 't-button';
+  }
+
+  let said = null;
+  function sayNow() {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const t = today();
+    for (const b of bookingsFrom(t, addDays(t, 1))) {
+      if (lines.length >= 3 || !b.holder.me) continue;
+      const v = { thing: b.thing.name.slice(0, 30), slot: b.slot.label };
+      lines.push(b.date === t ? { text: fill(T.nowMine, v), from: at(t), until: at(addDays(t, 1)) } : { text: fill(T.nowMineTomorrow, v), from: at(t), until: at(b.date) });
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const has = view.things.length > 0;
+    $('example').hidden = !view.example;
+    $('example').textContent = T.example;
+    $('empty').hidden = !loaded || has;
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : T.emptyText;
+    $('hint').hidden = !(knows() && !me());
+    $('hint').textContent = T.unnamed;
+    $('lead').hidden = !has;
+    $('next').hidden = !has;
+    const t0 = today();
+    const todays = bookingsFrom(t0, t0);
+    const coming = bookingsFrom(t0, addDays(t0, 13));
+    $('lead').textContent = todays.length ? fill(T.leadToday, { n: todays.length }) : T.leadNone;
+    $('next').replaceChildren(...coming.slice(0, 3).map((b) => {
+      const li = document.createElement('li');
+      li.className = b.holder.me ? 'item mine' : 'item';
+      const top = document.createElement('div');
+      top.className = 'top';
+      const a = document.createElement('span'); a.textContent = b.thing.name;
+      const c = document.createElement('span'); c.textContent = `${dayText(b.date)} · ${b.slot.label}`;
+      top.append(a, c);
+      const who = document.createElement('div');
+      who.className = 'who';
+      who.textContent = [b.holder.me ? T.you : b.holder.name, b.holder.note].filter(Boolean).join(' · ');
+      li.append(top, who);
+      return li;
+    }));
+    const week = coming.filter((b) => b.date < addDays(t0, 7));
+    $('more').hidden = week.length <= 3;
+    $('more').textContent = fill(T.more, { n: week.length - 3 });
+    $('line').textContent = !has ? T.emptyTitle : todays.length ? fill(T.line, { list: todays.map((b) => `${b.thing.name} ${b.slot.label} ${b.holder.me ? T.you : b.holder.name}`).join(' · ') })
+      : [T.lineNone, coming[0] ? fill(T.next1, { day: dayText(coming[0].date), what: `${coming[0].thing.name} ${coming[0].holder.name}` }) : ''].filter(Boolean).join(' · ');
+    if (!COVER) {
+      const t = thing();
+      $('things').hidden = view.things.length < 2;
+      $('things').replaceChildren(...view.things.map((x) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 't-button'; b.textContent = x.name;
+        b.setAttribute('aria-pressed', String(t && x.id === t.id));
+        b.addEventListener('click', () => { thingId = x.id; chosen = null; render(); });
+        return b;
+      }));
+      $('week-title').textContent = fill(T.week, { date: new Date(`${weekStart}T12:00:00`).toLocaleDateString(T.locale, { day: 'numeric', month: 'short' }) });
+      $('week').replaceChildren(...(t ? Array.from({ length: 7 }, (_, i) => {
+        const date = addDays(weekStart, i);
+        const row = document.createElement('div');
+        row.className = `day${date === t0 ? ' today' : ''}${date < t0 ? ' past' : ''}`;
+        const label = document.createElement('span');
+        label.className = 'label';
+        label.textContent = new Date(`${date}T12:00:00`).toLocaleDateString(T.locale, { weekday: 'short', day: 'numeric' });
+        const slots = document.createElement('div');
+        slots.className = 'slots';
+        slots.style.gridTemplateColumns = `repeat(${t.slots.length}, minmax(0, 1fr))`;
+        slots.append(...t.slots.map((s) => cell(t, date, s)));
+        row.append(label, slots);
+        return row;
+      }) : []));
+      drawPanel();
+      $('how').hidden = !me();
+      $('thing-list').replaceChildren(...view.things.map((x) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 't-button';
+        b.textContent = armed === x.id ? T.confirm : `${x.name} ×`;
+        b.setAttribute('aria-label', armed === x.id ? T.confirm : fill(T.removeThing, { name: x.name }));
+        b.addEventListener('click', () => {
+          if (armed !== x.id) { armed = x.id; render(); return; }
+          armed = null;
+          change((s) => ({ ...s, things: s.things.filter((y) => y.id !== x.id), bookings: s.bookings.filter((y) => y.thing !== x.id) }));
+        });
+        return b;
+      }));
+      $('clear-past').hidden = !view.bookings.some((b) => b.date < t0) && !(knows() && board.marks && Object.keys(board.marks).some((k) => (k.split('|')[1] || '9') < t0));
+      $('start-empty').hidden = !view.example;
+    }
+    sayNow();
+  }
+  let armed = null;
+
+  // ---- booking, taking back, taking away
+  $('panel').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const t = chosen && view.things.find((x) => x.id === chosen.thing);
+    const slot = t && t.slots.find((s) => s.id === chosen.slot);
+    if (!slot) return;
+    const date = chosen.date;
+    const h = holders(t, date, slot);
+    const name = $('p-name').hidden ? '' : $('p-name').value.trim();
+    const note = $('p-note').value.trim().slice(0, 60);
+    const key = keyOf(t, date, slot);
+    if (h.length === 0) {
+      if (name) { const id = newId(); change((s) => (s.bookings.some((b) => b.id === id) ? s : { ...s, bookings: [...s.bookings, { id, thing: t.id, date, slot: slot.id, name, note }] })); }
+      else if (me()) board.setMark(key, { t: t.name, n: note }).then(render, failed);
+    } else if (h.some((x) => x.me)) board.clearMark(key).then(render, failed);
+    else if (h[0].written) { const id = h[0].written; change((s) => ({ ...s, bookings: s.bookings.filter((b) => b.id !== id) })); }
+    else board.clearMarks(key).then(render, failed);
+    chosen = null;
+    $('p-note').value = '';
+    $('p-name').value = '';
+    render();
+  });
+  $('p-cancel').addEventListener('click', () => { chosen = null; render(); });
+  $('prev').addEventListener('click', () => { weekStart = addDays(weekStart, -7); chosen = null; render(); });
+  $('next-week').addEventListener('click', () => { weekStart = addDays(weekStart, 7); chosen = null; render(); });
+  $('prev').setAttribute('aria-label', '‹');
+  $('next-week').setAttribute('aria-label', '›');
+
+  // ---- the keepers' forms
+  const texts = { 'p-cancel': T.cancel, how: T.how, 'things-title': T.thingsTitle, 't-add': T.add, 'clear-past': T.clearPast, 'start-empty': T.startEmpty };
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
+  for (const [id, text] of Object.entries({ 'p-note': T.noteHolder, 'p-name': T.nameHolder, 't-name': T.thingName, 't-slots': T.slotsHolder })) { $(id).placeholder = text; $(id).setAttribute('aria-label', text); }
+  $('thing-add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = $('t-name').value.trim();
+    if (!name) return;
+    const id = newId();
+    const slots = parseSlots($('t-slots').value, `${id}s`);
+    change((s) => (s.things.some((t) => t.id === id) ? s : { ...s, things: [...s.things, { id, name, slots }] }));
+    thingId = id;
+    $('t-name').value = '';
+    $('t-slots').value = '';
+  });
+  $('clear-past').addEventListener('click', () => {
+    const t0 = today();
+    const keys = knows() && board.marks ? Object.keys(board.marks).filter((k) => (k.split('|')[1] || '9') < t0) : [];
+    if (keys.length && mayBeOwner()) board.clearMarks(keys.slice(0, 500)).catch((e) => { if (!e || e.code !== 'not_owner') failed(e); });
+    change((s) => ({ ...s, bookings: s.bookings.filter((b) => b.date >= t0) }));
+  });
+  $('start-empty').addEventListener('click', () => change(() => ({ things: [], bookings: [], example: false })));
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Booking",
+  "description": "A few shared things (the club house, a hall, a trailer, a tool) and who has them when, as a week: book a free slot and take your own booking back.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}

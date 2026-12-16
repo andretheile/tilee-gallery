@@ -1,0 +1,149 @@
+{
+ "example": true,
+ "things": [
+  {
+   "id": "hall",
+   "name": "Club house",
+   "slots": [
+    {
+     "id": "am",
+     "label": "Morning"
+    },
+    {
+     "id": "pm",
+     "label": "Afternoon"
+    },
+    {
+     "id": "ev",
+     "label": "Evening"
+    }
+   ]
+  },
+  {
+   "id": "trailer",
+   "name": "Trailer",
+   "slots": [
+    {
+     "id": "day",
+     "label": "All day"
+    }
+   ]
+  },
+  {
+   "id": "ladder",
+   "name": "Long ladder",
+   "slots": [
+    {
+     "id": "day",
+     "label": "All day"
+    }
+   ]
+  }
+ ],
+ "bookings": [
+  {
+   "id": "b1",
+   "thing": "hall",
+   "date": "@today",
+   "slot": "ev",
+   "name": "Aylin",
+   "note": "Choir rehearsal"
+  },
+  {
+   "id": "b2",
+   "thing": "hall",
+   "date": "@today",
+   "slot": "am",
+   "name": "Kwame",
+   "note": "Yoga group"
+  },
+  {
+   "id": "b3",
+   "thing": "trailer",
+   "date": "@today",
+   "slot": "day",
+   "name": "Mateo",
+   "note": "Garden waste"
+  },
+  {
+   "id": "b4",
+   "thing": "hall",
+   "date": "@today+1d",
+   "slot": "pm",
+   "name": "Priya",
+   "note": "Children's birthday"
+  },
+  {
+   "id": "b5",
+   "thing": "hall",
+   "date": "@today+2d",
+   "slot": "ev",
+   "name": "Jonas",
+   "note": "Board meeting"
+  },
+  {
+   "id": "b6",
+   "thing": "trailer",
+   "date": "@today+3d",
+   "slot": "day",
+   "name": "Hannah",
+   "note": "Moving a sofa"
+  },
+  {
+   "id": "b7",
+   "thing": "hall",
+   "date": "@today+4d",
+   "slot": "am",
+   "name": "Elif",
+   "note": "Flea market setup"
+  },
+  {
+   "id": "b8",
+   "thing": "hall",
+   "date": "@today+4d",
+   "slot": "pm",
+   "name": "Elif",
+   "note": "Flea market"
+  },
+  {
+   "id": "b9",
+   "thing": "ladder",
+   "date": "@today+5d",
+   "slot": "day",
+   "name": "Tomasz",
+   "note": "Gutters"
+  },
+  {
+   "id": "b10",
+   "thing": "hall",
+   "date": "@today+6d",
+   "slot": "ev",
+   "name": "Sofia",
+   "note": "Film night"
+  },
+  {
+   "id": "b11",
+   "thing": "hall",
+   "date": "@today+8d",
+   "slot": "ev",
+   "name": "Aylin",
+   "note": "Choir rehearsal"
+  },
+  {
+   "id": "b12",
+   "thing": "trailer",
+   "date": "@today+10d",
+   "slot": "day",
+   "name": "Ravi",
+   "note": ""
+  },
+  {
+   "id": "b13",
+   "thing": "hall",
+   "date": "@today-2d",
+   "slot": "ev",
+   "name": "Aylin",
+   "note": "Choir rehearsal"
+  }
+ ]
+}
