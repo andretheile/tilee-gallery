@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Notices",
+  "description": "Short notices from the people who run things, each shown until a day, one of them pinned; everyone reads and can say they got it.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}
