@@ -60,6 +60,13 @@
     .lead, .list, .more, .hint, .example, .t-empty, .t-detail { display: none !important; }
     .line { display: block; }
   }
+  /* On a phone a thing with four to six times a day would get slots too narrow to read or press: its day
+     then stands above them and they go three to a row (manual: phone). */
+  @media (pointer: coarse) and (max-width: 560px) {
+    .day:has(.slots > :nth-child(4)) { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .day:has(.slots > :nth-child(4)) .label { padding-top: 6px; }
+    .slots:has(> :nth-child(4)) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  }
 </style>
 </head>
 <body>
