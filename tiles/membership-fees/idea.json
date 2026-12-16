@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "size": {
+    "w": 3,
+    "h": 3
+  },
+  "tags": [
+    "club",
+    "association",
+    "treasurer",
+    "fees",
+    "members",
+    "money",
+    "spreadsheet",
+    "group"
+  ],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Membership fees",
+    "description": "For the treasurer of a club, a choir, a parents' association or a small society: who has paid this year's fee, with one tap per payment, and the sum still open. Paste the member list from Excel or LibreOffice and copy it back for the yearly report. Everyone it is shared with sees every line, so keep it to yourself or share it with the board only. No bank details, and no bookkeeping for the tax office."
+  },
+  "de": {
+    "title": "Mitgliedsbeiträge",
+    "description": "Für die Kasse eines Vereins, eines Chors, eines Elternvereins oder einer kleinen Gemeinschaft: wer den Beitrag für dieses Jahr bezahlt hat, mit einem Tipp pro Zahlung, und was noch offen ist. Füg die Mitgliederliste aus Excel oder LibreOffice ein und kopier sie für den Jahresbericht zurück. Alle, mit denen du sie teilst, sehen jede Zeile: behalt sie für dich oder teil sie nur mit dem Vorstand. Keine Bankdaten und keine Buchhaltung fürs Finanzamt."
+  }
+}
