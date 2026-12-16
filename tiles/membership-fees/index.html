@@ -64,6 +64,19 @@
     .lead, .open-sum, .bar, .first, .more, .example, .t-empty, .t-detail { display: none !important; }
     .line { display: block; }
   }
+  /* Under a finger (manual: phone): the year's arrows, the filters and a member's name (which opens what to
+     change) take 44 px, fields are 16 px, and the pasted rows' preview fits the width instead of scrolling
+     sideways. */
+  @media (pointer: coarse) {
+    .icon, .filters .t-button { min-width: 44px; }
+    .member .name { min-height: 44px; margin: -9px 0; }
+    textarea.t-field { font-size: 16px; }
+    label.notice:has(input[type='checkbox']) { flex-direction: row; align-items: center; gap: 6px; min-height: 44px; }
+    input[type='checkbox'] { width: 20px; height: 20px; margin: 0; }
+    .preview table { table-layout: fixed; }
+    .preview th, .preview td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+    .preview select { font-size: 16px; min-height: 44px; min-width: 0; width: 100%; }
+  }
 </style>
 </head>
 <body>
