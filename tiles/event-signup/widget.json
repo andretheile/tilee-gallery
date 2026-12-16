@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Who comes, who brings what",
+  "description": "One event: who comes and with how many, and who brings what from the list of what is needed.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}

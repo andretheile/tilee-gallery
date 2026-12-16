@@ -1,0 +1,147 @@
+{
+ "example": true,
+ "event": {
+  "title": "Street party",
+  "date": "@today+3d",
+  "time": "15:00",
+  "place": "The courtyard",
+  "note": "We start at three and clear up together at eight. Bring your own chairs if you have them."
+ },
+ "needs": [
+  {
+   "id": "n1",
+   "text": "Potato salad",
+   "qty": 2
+  },
+  {
+   "id": "n2",
+   "text": "Green salad",
+   "qty": 2
+  },
+  {
+   "id": "n3",
+   "text": "Cakes",
+   "qty": 3
+  },
+  {
+   "id": "n4",
+   "text": "Benches and tables",
+   "qty": 4
+  },
+  {
+   "id": "n5",
+   "text": "Coffee urn",
+   "qty": 1
+  },
+  {
+   "id": "n6",
+   "text": "Music box",
+   "qty": 1
+  },
+  {
+   "id": "n7",
+   "text": "Paper plates and cups",
+   "qty": 1
+  },
+  {
+   "id": "n8",
+   "text": "Grill and charcoal",
+   "qty": 1
+  }
+ ],
+ "guests": [
+  {
+   "id": "g1",
+   "name": "Aylin",
+   "n": 2
+  },
+  {
+   "id": "g2",
+   "name": "Mateo",
+   "n": 4
+  },
+  {
+   "id": "g3",
+   "name": "Jonas",
+   "n": 1
+  },
+  {
+   "id": "g4",
+   "name": "Sofia",
+   "n": 3
+  },
+  {
+   "id": "g5",
+   "name": "Kwame",
+   "n": 2
+  },
+  {
+   "id": "g6",
+   "name": "Lena",
+   "n": 0
+  },
+  {
+   "id": "g7",
+   "name": "Yusuf",
+   "n": 5
+  },
+  {
+   "id": "g8",
+   "name": "Mia",
+   "n": 2
+  },
+  {
+   "id": "g9",
+   "name": "Tomasz",
+   "n": 1
+  },
+  {
+   "id": "g10",
+   "name": "Priya",
+   "n": 3
+  },
+  {
+   "id": "g11",
+   "name": "Lukas",
+   "n": 0
+  },
+  {
+   "id": "g12",
+   "name": "Amara",
+   "n": 2
+  },
+  {
+   "id": "g13",
+   "name": "Hannah",
+   "n": 1
+  },
+  {
+   "id": "g14",
+   "name": "Ravi",
+   "n": 2
+  }
+ ],
+ "brings": {
+  "n1": [
+   "Aylin"
+  ],
+  "n2": [
+   "Sofia",
+   "Priya"
+  ],
+  "n3": [
+   "Mia",
+   "Hannah"
+  ],
+  "n4": [
+   "Yusuf",
+   "Mateo"
+  ],
+  "n5": [
+   "Kwame"
+  ],
+  "n7": [
+   "Ravi"
+  ]
+ }
+}

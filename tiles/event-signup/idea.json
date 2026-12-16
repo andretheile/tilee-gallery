@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "size": {
+    "w": 3,
+    "h": 3
+  },
+  "tags": [
+    "community",
+    "neighbours",
+    "party",
+    "potluck",
+    "event",
+    "sign-up",
+    "club",
+    "shared",
+    "people",
+    "group"
+  ],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Who comes, who brings what",
+    "description": "For a street party, a work day in the club garden, a potluck, a class's summer party or a team barbecue: the date, who comes and with how many, and who brings what from the list of what is needed. Everyone answers with one tap and takes a thing to bring; the organisers see what is still missing and write in people without the board. Share it to view with everyone invited and let it know its people. No addresses or phone numbers in the note."
+  },
+  "de": {
+    "title": "Wer kommt, wer bringt was mit",
+    "description": "Für ein Straßenfest, einen Arbeitseinsatz im Vereinsgarten, ein Mitbringbuffet, das Sommerfest einer Klasse oder ein Grillen im Team: das Datum, wer kommt und mit wie vielen, und wer was von der Liste mitbringt. Alle antworten mit einem Tipp und übernehmen etwas zum Mitbringen; die Verantwortlichen sehen, was noch fehlt, und tragen Leute ohne Board ein. Teil es zum Ansehen mit allen Eingeladenen und mach es mit seinen Menschen bekannt. Keine Adressen oder Telefonnummern in die Notiz."
+  }
+}
