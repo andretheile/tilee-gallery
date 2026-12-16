@@ -1,0 +1,59 @@
+{
+ "example": true,
+ "notices": [
+  {
+   "id": "n1",
+   "text": "This week's choir rehearsal is in the small hall: the big hall is being painted.",
+   "at": "@today-1d",
+   "until": "@today+2d",
+   "day": "@today+1d",
+   "pinned": true,
+   "by": ""
+  },
+  {
+   "id": "n2",
+   "text": "The parish café needs cake bakers for Sunday. Put your name in the helper roster, please.",
+   "at": "@today-2d",
+   "until": "@today+5d",
+   "day": "",
+   "pinned": false,
+   "by": ""
+  },
+  {
+   "id": "n3",
+   "text": "Lost and found: a blue umbrella and a child's glove are in the cupboard by the door.",
+   "at": "@today-5d",
+   "until": "@today+9d",
+   "day": "",
+   "pinned": false,
+   "by": ""
+  },
+  {
+   "id": "n4",
+   "text": "Carol singing in the market square, 5 pm. Warm clothes, song sheets are provided.",
+   "at": "@today-6d",
+   "until": "@today+8d",
+   "day": "@today+8d",
+   "pinned": false,
+   "by": ""
+  },
+  {
+   "id": "n5",
+   "text": "New key rules: the hall key is collected from and returned to the sacristan only.",
+   "at": "@today-12d",
+   "until": "",
+   "day": "",
+   "pinned": false,
+   "by": ""
+  },
+  {
+   "id": "n6",
+   "text": "Thank you to everyone who helped clear the garden on Saturday!",
+   "at": "@today-20d",
+   "until": "@today-6d",
+   "day": "",
+   "pinned": false,
+   "by": ""
+  }
+ ]
+}

@@ -1,0 +1,337 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  :root:not([data-view='cover']) body > * { flex-shrink: 0; }
+  p { margin: 0; }
+  .top { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--t-radius); background: color-mix(in srgb, var(--board-accent) 10%, var(--board-surface)); border: 1px solid color-mix(in srgb, var(--board-accent) 25%, var(--board-surface)); }
+  .top .text { font-size: var(--t-l); font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .meta { font-size: var(--t-xs); color: var(--board-muted); }
+  .pin { color: var(--board-accent); font-weight: 650; }
+  .others { list-style: none; margin: 0; padding: 0; font-size: var(--t-s); }
+  .others li { padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .others li + li { border-top: 1px solid var(--board-border); }
+  .ack { align-self: flex-start; min-height: 36px; }
+  /* With the button on the cover, one more notice below it instead of two. */
+  :root[data-view='cover'] body.acking .others li:nth-child(n+2) { display: none; }
+  .more, .hint, .error, .notice { font-size: var(--t-s); }
+  .error { color: var(--board-danger); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .example { align-self: flex-start; }
+
+  .detail { display: flex; flex-direction: column; gap: 10px; }
+  .notices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--board-border); border-radius: var(--t-radius); }
+  .card.pinned { border-color: var(--board-accent); background: color-mix(in srgb, var(--board-accent) 8%, var(--board-surface)); }
+  .card .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .card .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card .seen { font-size: var(--t-xs); color: var(--board-muted); flex: 1; min-width: 8em; }
+  .link { border: 0; padding: 4px 0; background: none; cursor: pointer; font-size: var(--t-s); color: var(--board-accent); }
+  .danger { color: var(--board-danger); }
+  .section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--board-border); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid .wide { grid-column: 1 / -1; }
+  .grid label { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-xs); color: var(--board-muted); }
+  .grid label.check { flex-direction: row; align-items: center; gap: 6px; font-size: var(--t-s); color: var(--board-fg); }
+  textarea.t-field { min-height: 70px; resize: vertical; }
+  details summary { cursor: pointer; font-size: var(--t-s); color: var(--board-muted); padding: 4px 0; }
+  body.read-only .edit { display: none !important; }
+
+  @media (max-height: 170px) { :root[data-view='cover'] .others, :root[data-view='cover'] .more, :root[data-view='cover'] .example, :root[data-view='cover'] .ack { display: none; } :root[data-view='cover'] .top .text { -webkit-line-clamp: 2; } }
+  @media (max-height: 120px) { :root[data-view='cover'] .top .meta { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .top, .others, .more, .ack, .hint, .example, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip example" id="example" hidden></span>
+<p class="line" id="line"></p>
+<div class="top t-cover" id="top" hidden><p class="text" id="top-text"></p><p class="meta" id="top-meta"></p></div>
+<button class="t-button ack t-cover" type="button" id="top-ack" hidden></button>
+<ul class="others t-cover" id="others"></ul>
+<p class="more t-cover t-muted" id="more" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+
+<div class="t-detail detail">
+  <ul class="notices" id="notices"></ul>
+  <p class="hint t-muted" id="hint" hidden></p>
+  <div class="section edit">
+    <p class="t-label" id="add-title"></p>
+    <form class="grid" id="add" autocomplete="off">
+      <textarea class="t-field wide" id="f-text" maxlength="500" required></textarea>
+      <label><span id="f-day-label"></span><input class="t-field" id="f-day" type="date"></label>
+      <label><span id="f-until-label"></span><input class="t-field" id="f-until" type="date"></label>
+      <label class="check wide"><input type="checkbox" id="f-pin"> <span id="f-pin-label"></span></label>
+      <button class="t-button t-primary wide" type="submit" id="f-add"></button>
+    </form>
+    <details id="old-box" hidden>
+      <summary id="old-title"></summary>
+      <ul class="notices" id="old"></ul>
+    </details>
+    <div><button class="t-button" type="button" id="start-empty" hidden></button></div>
+  </div>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // { "notices": [ { "id": string, "text": string, "at": "YYYY-MM-DD",   the day it was put up
+  //                  "until": "YYYY-MM-DD" | "",                         the last day it shows ("" for always)
+  //                  "day": "YYYY-MM-DD" | "",                           the day it is about, for the line in Today
+  //                  "pinned": boolean, "by": string } ],                by: this tile's id of the person who put it up, or ""
+  //   "example"?: true }                                                 made-up example data; "Start empty" clears it
+  // A date may also be written "@today+3d" (the example is): that day counted from the viewer's today;
+  // the next change stores it as a real date.
+  //
+  // Few write, everyone reads: share it "to edit" with the people who run things and "to view" with
+  // everyone else. Where the tile knows its people, a reader can say "Got it" with their own mark under the
+  // notice's id, { "t": the start of the text as they saw it }; it counts only while the text is the same.
+  // "by" names who put a notice up for showing; it proves nothing, since whoever may edit could write it.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', example: 'Example', pinned: 'Pinned', today: 'today', tomorrow: 'tomorrow', more: '+ {n} more notices', on: 'on {date}', until: 'shows until {date}', about: 'for {date}',
+      gotIt: 'Got it', youGotIt: 'You got it', seenBy: 'Seen by {n}: {names}', seenNone: 'Nobody has said “Got it” yet',
+      emptyTitle: 'No notices', emptyText: 'Open the tile to put up the first notice.', emptyRead: 'Notices from the people who run things show here.',
+      unnamed: 'This tile does not show your name, so you cannot say “Got it” here. You can change that in Settings, Your name in tiles.',
+      noPress: 'Tap it again in a few seconds.', couldNotSave: 'Could not save: {reason}',
+      addTitle: 'Put up a notice', textHolder: 'What everyone should know', day: 'About a day (optional)', untilLabel: 'Show until', pin: 'Pin it on top', add: 'Put it up',
+      unpin: 'Unpin', pinIt: 'Pin', remove: 'Take down', confirm: 'Tap again to take it down', old: 'No longer shown ({n})', startEmpty: 'Start empty (remove the example)',
+      nowDay: 'Today: {text}', nowTomorrow: 'Tomorrow: {text}', line: '{text}',
+    },
+    de: {
+      locale: 'de-DE', example: 'Beispiel', pinned: 'Angeheftet', today: 'heute', tomorrow: 'morgen', more: '+ {n} weitere Aushänge', on: 'am {date}', until: 'hängt bis {date}', about: 'für {date}',
+      gotIt: 'Gelesen', youGotIt: 'Du hast es gelesen', seenBy: 'Gelesen von {n}: {names}', seenNone: 'Noch hat niemand „Gelesen“ gesagt',
+      emptyTitle: 'Keine Aushänge', emptyText: 'Öffne die Kachel und häng den ersten Aushang auf.', emptyRead: 'Hier stehen Aushänge von den Verantwortlichen.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du hier nicht „Gelesen“ sagen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}',
+      addTitle: 'Aushang aufhängen', textHolder: 'Was alle wissen sollten', day: 'Für einen Tag (freiwillig)', untilLabel: 'Hängt bis', pin: 'Oben anheften', add: 'Aufhängen',
+      unpin: 'Lösen', pinIt: 'Anheften', remove: 'Abnehmen', confirm: 'Noch einmal tippen zum Abnehmen', old: 'Nicht mehr sichtbar ({n})', startEmpty: 'Leer anfangen (Beispiel entfernen)',
+      nowDay: 'Heute: {text}', nowTomorrow: 'Morgen: {text}', line: '{text}',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return '';
+    if (DATE.test(value)) return value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : '';
+  }
+  const at = (iso) => new Date(`${iso}T00:00:00`);
+  function dateText(iso) {
+    if (iso === today()) return T.today;
+    if (iso === addDays(today(), 1)) return T.tomorrow;
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  const firstLine = (text) => text.split('\n')[0];
+  const cut = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
+
+  // ---- the data
+  function normalize(data) {
+    const x = asObject(data);
+    const notices = (Array.isArray(x.notices) ? x.notices : []).map(asObject).filter((n) => typeof n.id === 'string' && typeof n.text === 'string' && n.text.trim())
+      .map((n) => ({ id: n.id, text: n.text, at: realDate(n.at), until: realDate(n.until), day: realDate(n.day), pinned: n.pinned === true, by: typeof n.by === 'string' ? n.by : '' }));
+    return { notices, example: x.example === true };
+  }
+  const forStore = (s) => { const out = { notices: s.notices }; if (s.example) out.example = true; return out; };
+  const current = (n) => !n.until || n.until >= today();
+  // Pinned first, then the newest.
+  const order = (list) => list.slice().sort((a, b) => (b.pinned - a.pinned) || b.at.localeCompare(a.at));
+
+  // ---- people and marks
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const seenKey = (n) => n.id;
+  const stamp = (n) => n.text.slice(0, 60);
+  const seen = (n) => ((knows() && board.marks && board.marks[seenKey(n)]) || []).filter((m) => asObject(m.value).t === stamp(n));
+  const iSaw = (n) => Boolean(me()) && seen(n).some((m) => m.by.id === me().id);
+  const author = (n) => (knows() && n.by ? (board.people.find((p) => p.id === n.by) || {}).name || '' : '');
+
+  // ---- changes
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function showError(message) { $('error').textContent = message; $('error').hidden = false; clearTimeout(errorTimer); errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000); }
+  function failed(err) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast') return showError(T.noPress);
+    if (code === 'unnamed') return showError(T.unnamed);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => forStore(fn(normalize(data)))))
+      .then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  const edit = (id, patch) => (s) => ({ ...s, notices: s.notices.map((n) => (n.id === id ? { ...n, ...patch } : n)) });
+  function gotIt(n) { if (me()) (iSaw(n) ? board.clearMark(seenKey(n)) : board.setMark(seenKey(n), { t: stamp(n) })).then(render, failed); }
+
+  // ---- drawing
+  const metaText = (n) => [n.pinned ? T.pinned : '', author(n), n.at ? fill(T.on, { date: dateText(n.at) }) : '', n.day ? fill(T.about, { date: dateText(n.day) }) : '', n.until ? fill(T.until, { date: dateText(n.until) }) : ''].filter(Boolean).join(' · ');
+  let armed = null;
+  function card(n) {
+    const li = document.createElement('li');
+    li.className = n.pinned ? 'card pinned' : 'card';
+    const text = document.createElement('p');
+    text.className = 'text';
+    text.textContent = n.text;
+    const meta = document.createElement('p');
+    meta.className = 'meta';
+    meta.textContent = metaText(n);
+    li.append(text, meta);
+    const row = document.createElement('div');
+    row.className = 'row';
+    if (knows()) {
+      const s = seen(n);
+      const p = document.createElement('span');
+      p.className = 'seen';
+      p.textContent = s.length ? fill(T.seenBy, { n: s.length, names: s.map((m) => m.by.name).join(', ') }) : T.seenNone;
+      row.append(p);
+    }
+    if (me()) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = iSaw(n) ? 't-button' : 't-button t-primary';
+      b.textContent = iSaw(n) ? `✓ ${T.youGotIt}` : T.gotIt;
+      b.setAttribute('aria-pressed', String(iSaw(n)));
+      b.addEventListener('click', () => gotIt(n));
+      row.append(b);
+    }
+    if (!board.readOnly) {
+      const pin = document.createElement('button');
+      pin.type = 'button';
+      pin.className = 'link edit';
+      pin.textContent = n.pinned ? T.unpin : T.pinIt;
+      pin.addEventListener('click', () => change((s) => ({ ...s, notices: s.notices.map((x) => (x.id === n.id ? { ...x, pinned: !n.pinned } : n.pinned ? x : { ...x, pinned: false })) })));
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'link danger edit';
+      del.textContent = armed === n.id ? T.confirm : T.remove;
+      del.addEventListener('click', () => {
+        if (armed !== n.id) { armed = n.id; render(); return; }
+        armed = null;
+        if (knows() && (!me() || me().owner) && board.marks && board.marks[seenKey(n)]) board.clearMarks(seenKey(n)).catch(() => {});
+        change((s) => ({ ...s, notices: s.notices.filter((x) => x.id !== n.id) }));
+      });
+      row.append(pin, del);
+    }
+    if (row.childNodes.length) li.append(row);
+    return li;
+  }
+
+  let said = null;
+  function sayNow() {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const t = today();
+    for (const n of order(view.notices)) {
+      if (lines.length >= 3 || !n.day) continue;
+      const text = cut(firstLine(n.text), 68);
+      if (n.day === t) lines.push({ text: fill(T.nowDay, { text }), from: at(t), until: at(addDays(t, 1)) });
+      else if (n.day === addDays(t, 1)) lines.push({ text: fill(T.nowTomorrow, { text }), from: at(t), until: at(n.day) });
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const list = order(view.notices.filter(current));
+    const top = list[0];
+    $('example').hidden = !view.example;
+    $('example').textContent = T.example;
+    $('empty').hidden = !loaded || list.length > 0;
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : T.emptyText;
+    $('top').hidden = !top;
+    if (top) {
+      $('top-text').textContent = top.text;
+      $('top-meta').replaceChildren();
+      if (top.pinned) { const p = document.createElement('span'); p.className = 'pin'; p.textContent = `${T.pinned} `; $('top-meta').append(p); }
+      $('top-meta').append(metaText({ ...top, pinned: false }));
+      $('top-ack').hidden = !me() || iSaw(top);
+      document.body.classList.toggle('acking', !$('top-ack').hidden);
+      $('top-ack').textContent = T.gotIt;
+      $('top-ack').onclick = () => gotIt(top);
+    } else $('top-ack').hidden = true;
+    $('others').replaceChildren(...list.slice(1, 3).map((n) => { const li = document.createElement('li'); li.textContent = firstLine(n.text); return li; }));
+    const shown = 1 + (document.body.classList.contains('acking') ? 1 : 2);
+    $('more').hidden = list.length <= shown;
+    $('more').textContent = fill(T.more, { n: list.length - shown });
+    $('line').textContent = top ? firstLine(top.text) : T.emptyTitle;
+    $('hint').hidden = !(knows() && !me());
+    $('hint').textContent = T.unnamed;
+    if (!COVER) {
+      $('notices').replaceChildren(...list.map(card));
+      const old = order(view.notices.filter((n) => !current(n)));
+      $('old-box').hidden = old.length === 0 || board.readOnly;
+      $('old-title').textContent = fill(T.old, { n: old.length });
+      $('old').replaceChildren(...old.map(card));
+      $('start-empty').hidden = !view.example;
+    }
+    sayNow();
+  }
+
+  // ---- putting up a notice
+  $('add-title').textContent = T.addTitle;
+  $('f-text').placeholder = T.textHolder;
+  $('f-text').setAttribute('aria-label', T.textHolder);
+  $('f-day-label').textContent = T.day;
+  $('f-until-label').textContent = T.untilLabel;
+  $('f-pin-label').textContent = T.pin;
+  $('f-add').textContent = T.add;
+  $('start-empty').textContent = T.startEmpty;
+  $('f-until').value = addDays(today(), 14);
+  $('f-day').addEventListener('change', () => { if (DATE.test($('f-day').value) && $('f-until').value < $('f-day').value) $('f-until').value = $('f-day').value; });
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = $('f-text').value.trim();
+    if (!text) return;
+    const n = { id: newId(), text, at: today(), until: DATE.test($('f-until').value) ? $('f-until').value : '', day: DATE.test($('f-day').value) ? $('f-day').value : '', pinned: $('f-pin').checked, by: me() ? me().id : '' };
+    // One notice is pinned at a time.
+    change((s) => (s.notices.some((x) => x.id === n.id) ? s : { ...s, notices: [n, ...s.notices.map((x) => (n.pinned ? { ...x, pinned: false } : x))] }));
+    $('f-text').value = '';
+    $('f-day').value = '';
+    $('f-pin').checked = false;
+    $('f-until').value = addDays(today(), 14);
+  });
+  $('start-empty').addEventListener('click', () => change(() => ({ notices: [], example: false })));
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+</script>
+</body>
+</html>
