@@ -55,6 +55,16 @@
     .when, .lead, .missing, .me, .hint, .example, .t-empty, .t-detail { display: none !important; }
     .line { display: block; }
   }
+  /* Under a finger (manual: phone): the answer buttons, "I bring it", the crosses that take a need away and
+     the guests' names that take them away take 44 px; where a need's row is too narrow for its buttons, they
+     go below its text. */
+  @media (pointer: coarse) {
+    .me .t-button, .need .t-button { min-height: 44px; }
+    .x { min-width: 44px; min-height: 44px; }
+    .names button { min-height: 44px; }
+    .need { flex-wrap: wrap; justify-content: flex-end; }
+    .need .body { flex: 1 1 10em; }
+  }
 </style>
 </head>
 <body>
