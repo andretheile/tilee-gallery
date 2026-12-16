@@ -1,0 +1,588 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  :root:not([data-view='cover']) body > * { flex-shrink: 0; }
+  p { margin: 0; }
+  .caption { font-size: var(--t-s); color: var(--board-muted); }
+  .lead { font-size: var(--t-xl); font-weight: 650; line-height: 1.2; }
+  .lead small { display: block; font-size: var(--t-s); font-weight: 400; color: var(--board-muted); }
+  .lineup { list-style: none; margin: 0; padding: 0; font-size: var(--t-s); }
+  .lineup li { display: flex; gap: 8px; padding: 4px 0; min-width: 0; }
+  .lineup li + li { border-top: 1px solid var(--board-border); }
+  .lineup .k { flex: none; width: 34%; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lineup .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lineup .mine { color: var(--board-accent); font-weight: 650; }
+  .more, .hint, .error, .notice { font-size: var(--t-s); }
+  .error { color: var(--board-danger); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .example { align-self: flex-start; }
+
+  .detail { display: flex; flex-direction: column; gap: 10px; }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .nav strong { flex: 1; text-align: center; font-size: var(--t-l); }
+  .icon { min-width: 44px; }
+  .plan { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--t-s); }
+  .plan th, .plan td { padding: 2px; text-align: center; }
+  .plan th.who { width: 28%; }
+  .plan td.who { text-align: left; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 0; }
+  .plan td.who.mine { color: var(--board-accent); }
+  .plan th button { width: 100%; border: 0; background: none; cursor: pointer; font-size: var(--t-xs); color: var(--board-muted); padding: 4px 0; border-radius: var(--t-radius); line-height: 1.2; }
+  .plan th button.today { color: var(--board-accent); font-weight: 700; }
+  .plan th button[aria-pressed='true'] { background: color-mix(in srgb, var(--board-accent) 16%, var(--board-surface)); color: var(--board-fg); }
+  .cell { width: 100%; min-height: 36px; border-radius: 8px; border: 1px solid transparent; background: none; font-size: var(--t-xs); font-weight: 650; cursor: pointer; padding: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell:disabled { cursor: default; }
+  .cell.k0 { background: color-mix(in srgb, var(--board-accent) 22%, var(--board-surface)); }
+  .cell.k1 { background: color-mix(in srgb, var(--board-warning) 22%, var(--board-surface)); }
+  .cell.k2 { background: color-mix(in srgb, var(--board-success) 18%, var(--board-surface)); }
+  .cell.off { color: var(--board-muted); font-weight: 400; }
+  .cell.text { background: color-mix(in srgb, var(--board-muted) 14%, var(--board-surface)); font-weight: 400; }
+  .cell.chosen { border-color: var(--board-accent); }
+  .cell.swap { box-shadow: inset 0 -3px 0 var(--board-warning); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--t-xs); color: var(--board-muted); }
+  .box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--board-border); border-radius: var(--t-radius); }
+  .box h3 { margin: 0; font-size: var(--t-l); }
+  .kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kinds button[aria-pressed='true'] { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+  .swaps { list-style: none; margin: 0; padding: 0; font-size: var(--t-s); }
+  .swaps li { padding: 4px 0; }
+  .swaps b { color: var(--board-warning); }
+  .row { display: flex; gap: 6px; }
+  .section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--board-border); }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid .wide { grid-column: 1 / -1; }
+  body.read-only .edit { display: none !important; }
+
+  @media (max-height: 170px) { :root[data-view='cover'] .lineup li:nth-child(n+3), :root[data-view='cover'] .more, :root[data-view='cover'] .example { display: none; } }
+  @media (max-height: 120px) { :root[data-view='cover'] .caption, :root[data-view='cover'] .lineup { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .caption, .lead, .lineup, .more, .hint, .example, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+  /* Under a finger (manual: phone): the cross that takes a person off the team takes 44 px. On a phone the
+     week's plan gives each person a row of their own name above their seven days, so that the days take the
+     whole width and every day and shift is 44 px; on the smallest phones the plan reaches a little into the
+     margin for that. */
+  @media (pointer: coarse) {
+    .x-del { min-width: 44px !important; min-height: 44px !important; }
+  }
+  @media (pointer: coarse) and (max-width: 560px) {
+    .plan { display: block; }
+    .plan tr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .plan th.who { display: none; }
+    .plan td.who { grid-column: 1 / -1; padding: 8px 0 2px; }
+    .plan th, .plan td { padding: 0; }
+    .plan th button, .cell { min-height: 44px; }
+    .plan td .cell { padding: 2px; background-clip: content-box; }
+  }
+  @media (pointer: coarse) and (max-width: 340px) {
+    .plan { margin: 0 -10px; width: calc(100% + 20px); }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip example" id="example" hidden></span>
+<p class="line" id="line"></p>
+<p class="caption t-cover" id="caption"></p>
+<p class="lead t-cover" id="lead"></p>
+<ul class="lineup t-cover" id="lineup"></ul>
+<p class="more t-cover t-muted" id="more" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+
+<div class="t-detail detail">
+  <div class="nav">
+    <button class="t-button icon" type="button" id="prev">‹</button>
+    <strong id="week-title"></strong>
+    <button class="t-button icon" type="button" id="next">›</button>
+  </div>
+  <table class="plan" id="plan"></table>
+  <div class="legend" id="legend"></div>
+  <div class="box" id="day-box">
+    <h3 id="day-title"></h3>
+    <ul class="lineup" id="day-lineup"></ul>
+    <ul class="swaps" id="day-swaps"></ul>
+    <form class="row" id="swap" autocomplete="off" hidden>
+      <input class="t-field" id="swap-text" maxlength="200">
+      <button class="t-button" type="submit" id="swap-send"></button>
+    </form>
+    <button class="t-button" type="button" id="swap-back" hidden></button>
+    <div class="edit" id="cell-editor" hidden style="display:flex;flex-direction:column;gap:6px">
+      <p class="t-label" id="cell-title"></p>
+      <div class="kinds" id="cell-kinds"></div>
+      <form class="row" id="cell-text-form" autocomplete="off">
+        <input class="t-field" id="cell-text" maxlength="30">
+        <button class="t-button" type="submit" id="cell-text-set"></button>
+      </form>
+    </div>
+  </div>
+  <p class="hint t-muted" id="hint" hidden></p>
+  <div class="section">
+    <div class="tools">
+      <button class="t-button" type="button" id="copy"></button>
+      <button class="t-button edit" type="button" id="copy-week"></button>
+    </div>
+    <p class="t-muted notice" id="copied" role="status" hidden></p>
+    <textarea class="t-field" id="copy-field" readonly hidden style="min-height:90px"></textarea>
+  </div>
+  <div class="section edit">
+    <p class="t-label" id="staff-title"></p>
+    <div class="tools" id="staff-list"></div>
+    <form class="grid" id="staff-add" autocomplete="off">
+      <input class="t-field" id="s-name" maxlength="30" required>
+      <select class="t-field" id="s-person"></select>
+      <button class="t-button wide" type="submit" id="s-add"></button>
+    </form>
+    <p class="t-label" id="kinds-title"></p>
+    <form class="grid" id="kinds-form" autocomplete="off"></form>
+    <div class="tools"><button class="t-button" type="button" id="start-empty" hidden></button></div>
+  </div>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "kinds": [ { "id": string, "label": string, "time": "HH:MM–HH:MM" | "" } ],   the kinds of shift; one with no time is a day off
+  //   "staff": [ { "id": string, "name": string, "person": string } ],             person: this tile's id of the person on the board, or ""
+  //   "plan":  { "YYYY-MM-DD": { "<staff id>": "<kind id>" | string } },            a kind, or a few words of free text
+  //   "example"?: true                                                          made-up example data; "Start empty" clears it
+  // }
+  // A date may also be written "@today+3d", as a key of "plan" too (the example is): that day counted from
+  // the viewer's today; the next change stores it as a real date.
+  //
+  // The owner (and whoever may edit: share it "to view" with the team) fills the plan. Where the tile knows
+  // its people, the owner links a line to a person, and that person sees their own shift first and in Today.
+  // A wish to swap is the person's own mark under "swap:<date>", { "t": their words, "s": the shift as they
+  // saw it }; it counts while that shift is still planned so. The plan is not a record of hours worked.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', example: 'Example', today: 'Today', tomorrow: 'Tomorrow', you: 'You: {shift}', youOff: 'You are off today', youNone: 'Nothing planned for you today', inToday: '{n} in today', nobodyIn: 'Nobody planned today',
+      more: '+ {n} more', week: 'Week of {date}', line: 'Today: {list}', lineMine: 'You: {shift} · {list}',
+      emptyTitle: 'No plan yet', emptyText: 'Open the tile to add the team and fill in the week.', emptyRead: 'The plan shows here once it is filled in.',
+      unnamed: 'This tile does not show your name, so it cannot show you your own shift. You can change that in Settings, Your name in tiles.',
+      noPress: 'Tap it again in a few seconds.', couldNotSave: 'Could not save: {reason}',
+      swapHolder: 'I would like to swap: …', swapSend: 'Ask to swap', swapBack: 'Take my wish back', swaps: 'Wishes to swap', swapBy: '{name}: {text}',
+      cellTitle: '{name} · {day}', clear: 'Nothing', setText: 'Set', textHolder: 'Other: a few words', copy: 'Copy the week for a spreadsheet', copyWeek: 'Fill the empty cells from last week',
+      copied: 'Copied the week. Paste it into a spreadsheet.', notCopied: 'This browser did not copy. Select the text below and copy it yourself.',
+      staffTitle: 'The team', staffName: 'A name', linkNone: 'Not linked to anyone on the board', linkTo: 'Is {name} on the board', addStaff: 'Add', removeStaff: 'Remove {name}', confirm: 'Tap again to remove',
+      kindsTitle: 'Kinds of shift', kindLabel: 'Name', kindTime: 'Time, such as 06:00–14:00 (empty: off)', saveKinds: 'Save', startEmpty: 'Start empty (remove the example)',
+      nowMine: 'Your shift today: {shift}', nowMineTomorrow: 'Tomorrow: {shift}', nowAll: 'Today: {list}', off: 'Off', name: 'Name',
+    },
+    de: {
+      locale: 'de-DE', example: 'Beispiel', today: 'Heute', tomorrow: 'Morgen', you: 'Du: {shift}', youOff: 'Du hast heute frei', youNone: 'Für dich ist heute nichts geplant', inToday: '{n} heute im Dienst', nobodyIn: 'Heute ist niemand eingeteilt',
+      more: '+ {n} weitere', week: 'Woche ab {date}', line: 'Heute: {list}', lineMine: 'Du: {shift} · {list}',
+      emptyTitle: 'Noch kein Plan', emptyText: 'Öffne die Kachel, trag das Team ein und füll die Woche aus.', emptyRead: 'Der Plan erscheint hier, sobald er ausgefüllt ist.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kann sie dir deine eigene Schicht nicht zeigen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}',
+      swapHolder: 'Ich würde gern tauschen: …', swapSend: 'Tausch anfragen', swapBack: 'Wunsch zurücknehmen', swaps: 'Tauschwünsche', swapBy: '{name}: {text}',
+      cellTitle: '{name} · {day}', clear: 'Nichts', setText: 'Setzen', textHolder: 'Anderes: ein paar Worte', copy: 'Woche für eine Tabelle kopieren', copyWeek: 'Leere Felder aus der Vorwoche füllen',
+      copied: 'Woche kopiert. Füg sie in eine Tabelle ein.', notCopied: 'Dieser Browser hat nicht kopiert. Markier den Text unten und kopier ihn selbst.',
+      staffTitle: 'Das Team', staffName: 'Ein Name', linkNone: 'Mit niemandem auf dem Board verbunden', linkTo: 'Ist {name} auf dem Board', addStaff: 'Eintragen', removeStaff: '{name} entfernen', confirm: 'Noch einmal tippen zum Entfernen',
+      kindsTitle: 'Schichtarten', kindLabel: 'Name', kindTime: 'Zeit, etwa 06:00–14:00 (leer: frei)', saveKinds: 'Speichern', startEmpty: 'Leer anfangen (Beispiel entfernen)',
+      nowMine: 'Deine Schicht heute: {shift}', nowMineTomorrow: 'Morgen: {shift}', nowAll: 'Heute: {list}', off: 'Frei', name: 'Name',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const monday = (iso) => { const d = new Date(`${iso}T12:00:00`); return addDays(iso, -((d.getDay() + 6) % 7)); };
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return null;
+    if (DATE.test(value)) return value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : null;
+  }
+  const cut = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
+  const at = (iso, hhmm) => new Date(`${iso}T${hhmm || '00:00'}:00`);
+  function dayText(iso) {
+    if (iso === today()) return T.today;
+    if (iso === addDays(today(), 1)) return T.tomorrow;
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+
+  // ---- the data
+  function normalize(data) {
+    const x = asObject(data);
+    const kinds = (Array.isArray(x.kinds) ? x.kinds : []).map(asObject).filter((k) => typeof k.id === 'string' && typeof k.label === 'string' && k.label.trim()).map((k) => ({ id: k.id, label: k.label, time: typeof k.time === 'string' ? k.time : '' })).slice(0, 8);
+    const staff = (Array.isArray(x.staff) ? x.staff : []).map(asObject).filter((s) => typeof s.id === 'string' && typeof s.name === 'string' && s.name.trim()).map((s) => ({ id: s.id, name: s.name, person: typeof s.person === 'string' ? s.person : '' }));
+    const plan = {};
+    for (const [key, day] of Object.entries(asObject(x.plan))) {
+      const date = realDate(key);
+      if (!date) continue;
+      const cells = {};
+      for (const [sid, v] of Object.entries(asObject(day))) if (typeof v === 'string' && v.trim()) cells[sid] = v.slice(0, 30);
+      plan[date] = { ...(plan[date] || {}), ...cells };
+    }
+    return { kinds, staff, plan, example: x.example === true };
+  }
+  const forStore = (s) => { const out = { kinds: s.kinds, staff: s.staff, plan: s.plan }; if (s.example) out.example = true; return out; };
+  const kindOf = (v) => view.kinds.find((k) => k.id === v) || null;
+  const isOff = (v) => { const k = kindOf(v); return Boolean(k) && !k.time; };
+  const shiftText = (v) => { const k = kindOf(v); return k ? [k.label, k.time].filter(Boolean).join(' ') : v; };
+  const cellOf = (date, sid) => (view.plan[date] || {})[sid] || '';
+
+  // ---- people and marks
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const myRow = () => (me() ? view.staff.find((s) => s.person === me().id) || null : null);
+  const swapKey = (date) => `swap:${date}`;
+  // Wishes to swap on a day: each person's own, while the shift they saw is still the plan.
+  function swaps(date) {
+    const marks = (knows() && board.marks && board.marks[swapKey(date)]) || [];
+    return marks.filter((m) => { const row = view.staff.find((s) => s.person === m.by.id); return row && asObject(m.value).s === cellOf(date, row.id); })
+      .map((m) => ({ name: m.by.name, text: String(asObject(m.value).t || ''), me: Boolean(me() && m.by.id === me().id), row: view.staff.find((s) => s.person === m.by.id) }));
+  }
+
+  // ---- changes
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function showError(message) { $('error').textContent = message; $('error').hidden = false; clearTimeout(errorTimer); errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000); }
+  function failed(err) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast') return showError(T.noPress);
+    if (code === 'unnamed') return showError(T.unnamed);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => forStore(fn(normalize(data)))))
+      .then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  const setCell = (date, sid, value) => (s) => {
+    const day = { ...(s.plan[date] || {}) };
+    if (value) day[sid] = value; else delete day[sid];
+    const plan = { ...s.plan, [date]: day };
+    if (!Object.keys(day).length) delete plan[date];
+    return { ...s, plan };
+  };
+
+  // ---- drawing
+  let weekStart = monday(today());
+  let day = today();
+  let chosen = null;   // a staff id whose cell of `day` the owner is setting
+  let armed = null;
+
+  // The day's line-up: who works which kind, in the order of the kinds; free text last; days off left out.
+  function lineup(date) {
+    const groups = [];
+    for (const k of view.kinds) {
+      if (!k.time) continue;
+      const rows = view.staff.filter((s) => cellOf(date, s.id) === k.id);
+      if (rows.length) groups.push({ label: [k.label, k.time].filter(Boolean).join(' '), short: k.label, rows });
+    }
+    const other = view.staff.filter((s) => { const v = cellOf(date, s.id); return v && !kindOf(v); });
+    for (const s of other) groups.push({ label: cellOf(date, s.id), short: cellOf(date, s.id), rows: [s] });
+    return groups;
+  }
+  function lineupList(box, date, short) {
+    const mine = myRow();
+    box.replaceChildren(...lineup(date).map((g) => {
+      const li = document.createElement('li');
+      const k = document.createElement('span'); k.className = 'k'; k.textContent = short ? g.short : g.label;
+      const n = document.createElement('span'); n.className = 'n';
+      g.rows.forEach((r, i) => { if (i) n.append(', '); const s = document.createElement('span'); if (mine && r.id === mine.id) s.className = 'mine'; s.textContent = r.name; n.append(s); });
+      li.append(k, n);
+      return li;
+    }));
+  }
+  const listText = (date) => lineup(date).map((g) => `${g.short} ${g.rows.map((r) => r.name).join(', ')}`).join(' · ');
+
+  function drawPlan() {
+    const t0 = today();
+    const table = $('plan');
+    const head = document.createElement('tr');
+    const corner = document.createElement('th'); corner.className = 'who'; head.append(corner);
+    for (let i = 0; i < 7; i++) {
+      const date = addDays(weekStart, i);
+      const th = document.createElement('th');
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (date === t0) b.className = 'today';
+      const d = new Date(`${date}T12:00:00`);
+      b.textContent = `${d.toLocaleDateString(T.locale, { weekday: 'short' }).slice(0, 2)}\n${d.getDate()}`;
+      b.style.whiteSpace = 'pre';
+      b.setAttribute('aria-pressed', String(date === day));
+      b.setAttribute('aria-label', dayText(date));
+      b.addEventListener('click', () => { day = date; chosen = null; render(); });
+      th.append(b);
+      head.append(th);
+    }
+    const mine = myRow();
+    const rows = view.staff.map((s) => {
+      const tr = document.createElement('tr');
+      const who = document.createElement('td');
+      who.className = mine && mine.id === s.id ? 'who mine' : 'who';
+      who.textContent = s.name;
+      tr.append(who);
+      for (let i = 0; i < 7; i++) {
+        const date = addDays(weekStart, i);
+        const v = cellOf(date, s.id);
+        const k = kindOf(v);
+        const td = document.createElement('td');
+        const b = document.createElement('button');
+        b.type = 'button';
+        const index = k ? view.kinds.filter((x) => x.time).indexOf(k) : -1;
+        b.className = `cell${!v ? '' : !k ? ' text' : !k.time ? ' off' : ` k${index % 3}`}${chosen === s.id && day === date ? ' chosen' : ''}${swaps(date).some((w) => w.row && w.row.id === s.id) ? ' swap' : ''}`;
+        b.textContent = !v ? '' : k ? (k.time ? k.label.slice(0, 1) : '–') : v;
+        b.title = v ? shiftText(v) : '';
+        b.setAttribute('aria-label', `${s.name}, ${dayText(date)}: ${v ? shiftText(v) : '–'}`);
+        b.addEventListener('click', () => { day = date; chosen = board.readOnly ? null : s.id; render(); });
+        td.append(b);
+        tr.append(td);
+      }
+      return tr;
+    });
+    table.replaceChildren(head, ...rows);
+    $('legend').replaceChildren(...view.kinds.map((k) => { const s = document.createElement('span'); s.textContent = `${k.time ? k.label.slice(0, 1) : '–'} ${[k.label, k.time].filter(Boolean).join(' ')}`; return s; }));
+  }
+
+  function drawDay() {
+    $('day-title').textContent = dayText(day);
+    lineupList($('day-lineup'), day);
+    const list = swaps(day);
+    $('day-swaps').replaceChildren(...list.map((w) => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = '⇄ '; li.append(b, fill(T.swapBy, { name: w.name, text: w.text })); return li; }));
+    const row = myRow();
+    const mineAsked = list.some((w) => w.me);
+    $('swap').hidden = !row || !cellOf(day, row.id) || mineAsked || day < today();
+    $('swap-back').hidden = !mineAsked;
+    const s = chosen && view.staff.find((x) => x.id === chosen);
+    $('cell-editor').hidden = !s || board.readOnly;
+    if (s) {
+      $('cell-title').textContent = fill(T.cellTitle, { name: s.name, day: dayText(day) });
+      const v = cellOf(day, s.id);
+      $('cell-kinds').replaceChildren(...[...view.kinds.map((k) => [k.id, k.label]), ['', T.clear]].map(([id, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 't-button';
+        b.textContent = label;
+        b.setAttribute('aria-pressed', String(v === id && (id !== '' || !v)));
+        // Set, then on to the next person of the same day.
+        b.addEventListener('click', () => {
+          change(setCell(day, s.id, id));
+          const i = view.staff.findIndex((x) => x.id === s.id);
+          chosen = view.staff[i + 1] ? view.staff[i + 1].id : null;
+          render();
+        });
+        return b;
+      }));
+      if (document.activeElement !== $('cell-text')) $('cell-text').value = v && !kindOf(v) ? v : '';
+    }
+  }
+
+  let said = null;
+  function sayNow() {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const t = today();
+    const row = myRow();
+    if (row) {
+      const v = cellOf(t, row.id);
+      const k = kindOf(v);
+      const end = k && /(\d{2}:\d{2})\s*$/.exec(k.time);
+      if (v && !isOff(v)) lines.push({ text: cut(fill(T.nowMine, { shift: shiftText(v) }), 80), from: at(t), until: end && end[1] > '00:00' ? at(t, end[1]) : at(addDays(t, 1)) });
+      const tomorrow = addDays(t, 1);
+      const w = cellOf(tomorrow, row.id);
+      if (w && !isOff(w)) lines.push({ text: cut(fill(T.nowMineTomorrow, { shift: shiftText(w) }), 80), from: at(t, '17:00'), until: at(tomorrow) });
+    } else if (!knows() || !me()) {
+      const list = listText(t);
+      if (list) lines.push({ text: cut(fill(T.nowAll, { list }), 80), from: at(t), until: at(addDays(t, 1)) });
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const has = view.staff.length > 0;
+    const t0 = today();
+    $('example').hidden = !view.example;
+    $('example').textContent = T.example;
+    $('empty').hidden = !loaded || has;
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : T.emptyText;
+    for (const id of ['caption', 'lead', 'lineup']) $(id).hidden = !has;
+    const groups = lineup(t0);
+    const working = groups.reduce((a, g) => a + g.rows.length, 0);
+    $('caption').textContent = `${T.today}, ${new Date(`${t0}T12:00:00`).toLocaleDateString(T.locale, { weekday: 'long', day: 'numeric', month: 'long' })}`;
+    const row = myRow();
+    const v = row ? cellOf(t0, row.id) : '';
+    const small = document.createElement('small');
+    small.textContent = working ? fill(T.inToday, { n: working }) : T.nobodyIn;
+    if (row) $('lead').replaceChildren(v ? (isOff(v) ? T.youOff : fill(T.you, { shift: shiftText(v) })) : T.youNone, small);
+    else $('lead').replaceChildren(working ? fill(T.inToday, { n: working }) : T.nobodyIn);
+    lineupList($('lineup'), t0, true);
+    while ($('lineup').children.length > 3) $('lineup').lastChild.remove();
+    $('more').hidden = groups.length <= 3;
+    $('more').textContent = fill(T.more, { n: groups.length - 3 });
+    $('line').textContent = !has ? T.emptyTitle : row && v ? fill(T.lineMine, { shift: shiftText(v), list: listText(t0) }) : fill(T.line, { list: listText(t0) || T.nobodyIn });
+    $('hint').hidden = !(knows() && !me());
+    $('hint').textContent = T.unnamed;
+    if (!COVER) {
+      $('week-title').textContent = fill(T.week, { date: new Date(`${weekStart}T12:00:00`).toLocaleDateString(T.locale, { day: 'numeric', month: 'short' }) });
+      drawPlan();
+      drawDay();
+      const people = knows() ? board.people : [];
+      $('staff-list').replaceChildren(...view.staff.map((s) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.style.width = '100%';
+        row.style.alignItems = 'center';
+        const name = document.createElement('span');
+        name.style.flex = '1';
+        name.style.fontWeight = '600';
+        name.textContent = s.name;
+        row.append(name);
+        // Linking a line to a person on the board: what makes "You: Late" and the line in Today theirs.
+        if (people.length) {
+          const sel = document.createElement('select');
+          sel.className = 't-field';
+          sel.style.flex = '1';
+          sel.setAttribute('aria-label', `${s.name}: ${T.linkNone}`);
+          for (const [value, label] of [['', T.linkNone], ...people.map((p) => [p.id, fill(T.linkTo, { name: p.name })])]) { const o = document.createElement('option'); o.value = value; o.textContent = label; sel.append(o); }
+          sel.value = people.some((p) => p.id === s.person) ? s.person : '';
+          sel.addEventListener('change', () => { const person = sel.value; change((x) => ({ ...x, staff: x.staff.map((y) => (y.id === s.id ? { ...y, person } : person && y.person === person ? { ...y, person: '' } : y)) })); });
+          row.append(sel);
+        }
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = armed === s.id ? 't-button' : 'x-del';
+        b.style.cssText = armed === s.id ? '' : 'border:0;background:none;color:var(--board-muted);cursor:pointer;font-size:var(--t-l);min-width:36px;min-height:36px';
+        b.textContent = armed === s.id ? T.confirm : '×';
+        b.setAttribute('aria-label', armed === s.id ? T.confirm : fill(T.removeStaff, { name: s.name }));
+        b.addEventListener('click', () => { if (armed !== s.id) { armed = s.id; render(); return; } armed = null; change((x) => ({ ...x, staff: x.staff.filter((y) => y.id !== s.id) })); });
+        row.append(b);
+        return row;
+      }));
+      $('s-person').hidden = people.length === 0;
+      const wanted = [['', T.linkNone], ...people.map((p) => [p.id, fill(T.linkTo, { name: p.name })])];
+      if (JSON.stringify([...$('s-person').options].map((o) => [o.value, o.textContent])) !== JSON.stringify(wanted)) {
+        $('s-person').replaceChildren(...wanted.map(([value, label]) => { const o = document.createElement('option'); o.value = value; o.textContent = label; return o; }));
+      }
+      if (!$('kinds-form').contains(document.activeElement)) drawKinds();
+      $('start-empty').hidden = !view.example;
+    }
+    sayNow();
+  }
+
+  function drawKinds() {
+    const parts = [];
+    [...view.kinds, { id: '', label: '', time: '' }].forEach((k, i) => {
+      const a = document.createElement('input'); a.className = 't-field'; a.value = k.label; a.placeholder = T.kindLabel; a.setAttribute('aria-label', `${T.kindLabel} ${i + 1}`); a.dataset.i = String(i); a.dataset.f = 'label'; a.maxLength = 20;
+      const b = document.createElement('input'); b.className = 't-field'; b.value = k.time; b.placeholder = T.kindTime; b.setAttribute('aria-label', `${T.kindTime} ${i + 1}`); b.dataset.i = String(i); b.dataset.f = 'time'; b.maxLength = 20;
+      parts.push(a, b);
+    });
+    const save = document.createElement('button'); save.type = 'submit'; save.className = 't-button wide'; save.textContent = T.saveKinds;
+    $('kinds-form').replaceChildren(...parts, save);
+  }
+  $('kinds-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const rows = [];
+    for (const input of $('kinds-form').querySelectorAll('input')) { const i = Number(input.dataset.i); rows[i] = rows[i] || {}; rows[i][input.dataset.f] = input.value.trim(); }
+    const kinds = rows.map((r, i) => ({ id: (view.kinds[i] && view.kinds[i].id) || newId(), label: r.label || '', time: r.time || '' })).filter((k) => k.label);
+    document.activeElement.blur();
+    change((s) => ({ ...s, kinds }));
+  });
+
+  // ---- the week out to a spreadsheet
+  function weekRows() {
+    const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+    return [[T.name, ...days], ...view.staff.map((s) => [s.name, ...days.map((d) => { const v = cellOf(d, s.id); return v ? shiftText(v) : ''; })])];
+  }
+  function notice(text) { $('copied').textContent = text; $('copied').hidden = false; setTimeout(() => { $('copied').hidden = true; }, 6000); }
+  $('copy').addEventListener('click', () => {
+    const text = weekRows().map((r) => r.map((c) => String(c).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+    const area = $('copy-field');
+    area.value = text;
+    area.hidden = false;
+    area.focus();
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    if (ok) area.hidden = true;
+    notice(ok ? T.copied : T.notCopied);
+  });
+  $('copy-week').addEventListener('click', () => {
+    const from = addDays(weekStart, -7), start = weekStart;
+    change((s) => {
+      const plan = { ...s.plan };
+      for (let i = 0; i < 7; i++) {
+        const before = s.plan[addDays(from, i)] || {};
+        const now = { ...(s.plan[addDays(start, i)] || {}) };
+        for (const [sid, v] of Object.entries(before)) if (!now[sid] && s.staff.some((x) => x.id === sid)) now[sid] = v;
+        if (Object.keys(now).length) plan[addDays(start, i)] = now;
+      }
+      return { ...s, plan };
+    });
+  });
+
+  // ---- forms
+  const texts = { 'swap-send': T.swapSend, 'swap-back': T.swapBack, 'cell-text-set': T.setText, copy: T.copy, 'copy-week': T.copyWeek, 'staff-title': T.staffTitle, 's-add': T.addStaff, 'kinds-title': T.kindsTitle, 'start-empty': T.startEmpty };
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
+  for (const [id, text] of Object.entries({ 'swap-text': T.swapHolder, 'cell-text': T.textHolder, 's-name': T.staffName })) { $(id).placeholder = text; $(id).setAttribute('aria-label', text); }
+  $('s-person').setAttribute('aria-label', T.linkNone);
+  $('copy-field').setAttribute('aria-label', T.copy);
+  $('prev').setAttribute('aria-label', '‹');
+  $('next').setAttribute('aria-label', '›');
+  $('prev').addEventListener('click', () => { weekStart = addDays(weekStart, -7); day = weekStart; chosen = null; render(); });
+  $('next').addEventListener('click', () => { weekStart = addDays(weekStart, 7); day = weekStart; chosen = null; render(); });
+  $('swap').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const row = myRow();
+    const text = $('swap-text').value.trim();
+    if (!row || !text) return;
+    board.setMark(swapKey(day), { t: text.slice(0, 200), s: cellOf(day, row.id) }).then(() => { $('swap-text').value = ''; render(); }, failed);
+  });
+  $('swap-back').addEventListener('click', () => board.clearMark(swapKey(day)).then(render, failed));
+  $('cell-text-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const s = chosen && view.staff.find((x) => x.id === chosen);
+    if (!s) return;
+    change(setCell(day, s.id, $('cell-text').value.trim()));
+    $('cell-text').value = '';
+  });
+  $('staff-add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = $('s-name').value.trim();
+    if (!name) return;
+    const row = { id: newId(), name, person: $('s-person').hidden ? '' : $('s-person').value };
+    change((s) => (s.staff.some((x) => x.id === row.id) ? s : { ...s, staff: [...s.staff.map((x) => (row.person && x.person === row.person ? { ...x, person: '' } : x)), row] }));
+    $('s-name').value = '';
+  });
+  $('start-empty').addEventListener('click', () => change((s) => ({ kinds: s.kinds, staff: [], plan: {}, example: false })));
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+</script>
+</body>
+</html>

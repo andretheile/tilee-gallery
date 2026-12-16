@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Shift plan",
+  "description": "The week as people by days, with early, late, off or a few words; everyone sees it and their own shift first, the owner fills it, and a person can ask to swap.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}
