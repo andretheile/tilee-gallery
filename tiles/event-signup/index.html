@@ -1,0 +1,486 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  :root:not([data-view='cover']) body > * { flex-shrink: 0; }
+  p, h2, h3 { margin: 0; }
+  .when { font-size: var(--t-s); color: var(--board-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .lead b { font-size: var(--t-2xl); font-weight: 650; line-height: 1.1; }
+  .missing { font-size: var(--t-s); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .missing b { color: var(--board-warning); font-weight: 650; }
+  .missing.done b { color: var(--board-success); }
+  .me { display: flex; align-items: center; gap: 6px; }
+  .me .t-button { min-height: 40px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .me .grow { flex: 1 1 0; }
+  .me .count { flex: 1; text-align: center; font-weight: 650; }
+  .hint, .error, .notice { font-size: var(--t-s); }
+  .error { color: var(--board-danger); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .example { align-self: flex-start; }
+  .past { color: var(--board-muted); }
+
+  .detail { display: flex; flex-direction: column; gap: 12px; }
+  .note { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .needs, .people { list-style: none; margin: 0; padding: 0; }
+  .need .body { flex: 1; min-width: 0; }
+  .need .what { font-weight: 600; overflow-wrap: anywhere; }
+  .need .who { font-size: var(--t-s); }
+  .need .who .mine { color: var(--board-accent); font-weight: 650; }
+  .need.full .what { color: var(--board-muted); }
+  .need .state { font-size: var(--t-xs); white-space: nowrap; }
+  .need .t-button { min-height: 36px; }
+  .x { border: 0; background: none; color: var(--board-muted); cursor: pointer; font-size: var(--t-l); min-width: 32px; min-height: 32px; border-radius: 50%; }
+  .names { display: flex; flex-wrap: wrap; gap: 4px; }
+  .names span, .names button { font-size: var(--t-s); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--board-border); background: none; }
+  .names button { cursor: pointer; }
+  .names .mine { border-color: var(--board-accent); }
+  .section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--board-border); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid .wide { grid-column: 1 / -1; }
+  .row { display: flex; gap: 6px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  textarea.t-field { min-height: 60px; resize: vertical; }
+  body.read-only .edit { display: none !important; }
+
+  @media (max-height: 170px) { :root[data-view='cover'] .missing, :root[data-view='cover'] .example, :root[data-view='cover'] .hint { display: none; } }
+  @media (max-height: 120px) { :root[data-view='cover'] .when { display: none; } :root[data-view='cover'] .me .t-button { min-height: 30px; padding: 2px 8px; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .when, .lead, .missing, .me, .hint, .example, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip example" id="example" hidden></span>
+<p class="line" id="line"></p>
+<p class="when" id="when"></p>
+<p class="lead" id="lead"></p>
+<p class="missing t-cover" id="missing"></p>
+<div class="me" id="me" hidden></div>
+<p class="hint t-muted" id="hint" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+
+<div class="t-detail detail">
+  <p class="note" id="note" hidden></p>
+  <div>
+    <p class="t-label" id="needs-title"></p>
+    <ul class="needs" id="needs"></ul>
+    <button class="t-button edit" type="button" id="edit" style="margin-top:6px"></button>
+  </div>
+  <div>
+    <p class="t-label" id="coming-title"></p>
+    <div class="names" id="coming"></div>
+  </div>
+  <div id="not-box">
+    <p class="t-label" id="not-title"></p>
+    <div class="names" id="not"></div>
+  </div>
+  <div id="open-box">
+    <p class="t-label" id="open-title"></p>
+    <div class="names" id="open"></div>
+  </div>
+
+  <div class="section edit">
+    <p class="t-label" id="event-title"></p>
+    <form class="grid" id="event" autocomplete="off">
+      <input class="t-field wide" id="e-title" maxlength="60" required>
+      <input class="t-field" id="e-date" type="date" required>
+      <input class="t-field" id="e-time" type="time">
+      <input class="t-field wide" id="e-place" maxlength="80">
+      <textarea class="t-field wide" id="e-note" maxlength="400"></textarea>
+      <button class="t-button wide" type="submit" id="e-save"></button>
+    </form>
+    <p class="t-label" id="need-add-title"></p>
+    <form class="row" id="need-add" autocomplete="off">
+      <input class="t-field" id="n-text" maxlength="60" required>
+      <input class="t-field" id="n-qty" type="number" min="1" max="50" value="1" style="width:5em;flex:none">
+      <button class="t-button" type="submit" id="n-add"></button>
+    </form>
+    <p class="t-label" id="guest-title"></p>
+    <p class="t-muted notice" id="guest-text"></p>
+    <form class="row" id="guest-add" autocomplete="off">
+      <input class="t-field" id="g-name" maxlength="40" required>
+      <input class="t-field" id="g-n" type="number" min="0" max="20" value="1" style="width:5em;flex:none">
+      <button class="t-button" type="submit" id="g-add"></button>
+    </form>
+    <div class="tools"><button class="t-button" type="button" id="start-empty" hidden></button></div>
+  </div>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "event":  { "title": string, "date": "YYYY-MM-DD", "time": "HH:MM" | "", "place": string, "note": string },
+  //   "needs":  [ { "id": string, "text": string, "qty": number } ],   what is needed, and how many people should bring it
+  //   "guests": [ { "id": string, "name": string, "n": number } ],     written in by the organisers for people without the board (n 0: cannot come)
+  //   "brings": { "<need id>": [ string ] },                         names written in by the organisers for a need
+  //   "example"?: true                                               made-up example data; "Start empty" clears it
+  // }
+  // A date may also be written "@today+3d" (the example is): that day counted from the viewer's today;
+  // the next change stores it as a real date.
+  //
+  // Who comes and who brings what is not data: anyone who may change the data could write any name into
+  // it. Where the tile knows its people, a person answers with their own marks: under "come",
+  // { "n": how many people they come with, themselves included (0: cannot come), "d": the event's date },
+  // and under "bring:<need id>", { "t": the need's text as they saw it }. A mark counts only while the
+  // date or the text is still the same. The organisers (who may edit: share it "to view" with everyone else)
+  // set the event and what is needed.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', today: 'Today', tomorrow: 'Tomorrow', example: 'Example', coming: '{n} coming', comingOne: '1 coming', of: 'from {n} households',
+      missing: 'Still missing: {list}', allThere: 'Everything is covered', comeIn: 'I’m coming', cannot: 'Can’t come', you: 'You', youN: 'You +{n}', youNot: 'You can’t come',
+      fewer: 'One fewer', more: 'One more', changeMind: 'Change', was: 'This was on {date}.',
+      emptyTitle: 'No event yet', emptyText: 'Open the tile to set the date and what is needed.', emptyRead: 'The organisers set the event here.',
+      unnamed: 'This tile does not show your name, so you cannot sign up here. You can change that in Settings, Your name in tiles.',
+      noPress: 'Tap it again in a few seconds.', couldNotSave: 'Could not save: {reason}', notOwner: 'Only the tile’s owner can take others’ answers away.',
+      needs: 'What is needed', bring: 'I’ll bring it', notMe: 'Not me after all', bringWhat: 'Bring {text}', open: '{n} still needed', full: 'covered',
+      comingTitle: 'Coming ({n})', notTitle: 'Can’t come ({n})', openTitle: 'Not answered yet ({n})', plus: '+{n}', byHand: 'written in by the organisers',
+      eventTitle: 'The event', title: 'What', titleHolder: 'Street party', place: 'Where (optional)', noteHolder: 'A few words for everyone (optional)', save: 'Save',
+      needAdd: 'Add what is needed', needHolder: 'Potato salad', qty: 'How many', add: 'Add', removeNeed: 'Remove {text}', edit: 'Edit the list and the names', done: 'Done',
+      guestTitle: 'Write in people without the board', guestText: 'A name and how many come with them (0: cannot come). To write someone in for a need, add their name as a guest and tap the need’s “+ name”.',
+      guestHolder: 'A name', removeGuest: 'Remove {name}', bringFor: 'Write in for {text}', startEmpty: 'Start empty (remove the example)',
+      nowDay: '{title} today{time} · {n} coming', nowTomorrow: '{title} tomorrow{time}', nowBring: 'You bring: {list}', nowAsk: '{title}{time}: are you coming?',
+      line: '{when} · {n} coming · {missing}', lineMissing: 'missing {list}', lineAll: 'all covered',
+    },
+    de: {
+      locale: 'de-DE', today: 'Heute', tomorrow: 'Morgen', example: 'Beispiel', coming: '{n} kommen', comingOne: '1 kommt', of: 'aus {n} Haushalten',
+      missing: 'Es fehlt noch: {list}', allThere: 'Alles ist da', comeIn: 'Ich komme', cannot: 'Kann nicht', you: 'Du', youN: 'Du +{n}', youNot: 'Du kannst nicht',
+      fewer: 'Eine Person weniger', more: 'Eine Person mehr', changeMind: 'Ändern', was: 'Das war am {date}.',
+      emptyTitle: 'Noch kein Fest', emptyText: 'Öffne die Kachel und leg das Datum fest und was gebraucht wird.', emptyRead: 'Hier tragen die Verantwortlichen das Fest ein.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du dich hier nicht eintragen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}', notOwner: 'Nur wem die Kachel gehört, kann Antworten anderer entfernen.',
+      needs: 'Was gebraucht wird', bring: 'Bring ich mit', notMe: 'Doch nicht', bringWhat: '{text} mitbringen', open: 'fehlt noch {n}×', full: 'da',
+      comingTitle: 'Kommen ({n})', notTitle: 'Können nicht ({n})', openTitle: 'Noch keine Antwort ({n})', plus: '+{n}', byHand: 'von den Verantwortlichen eingetragen',
+      eventTitle: 'Das Fest', title: 'Was', titleHolder: 'Straßenfest', place: 'Wo (freiwillig)', noteHolder: 'Ein paar Worte für alle (freiwillig)', save: 'Speichern',
+      needAdd: 'Eintragen, was gebraucht wird', needHolder: 'Kartoffelsalat', qty: 'Wie oft', add: 'Eintragen', removeNeed: '{text} entfernen', edit: 'Liste und Namen bearbeiten', done: 'Fertig',
+      guestTitle: 'Leute ohne Board eintragen', guestText: 'Ein Name und wie viele mit ihr oder ihm kommen (0: kann nicht). Um jemanden für etwas einzutragen, trag den Namen als Gast ein und tipp bei der Sache auf „+ Name“.',
+      guestHolder: 'Ein Name', removeGuest: '{name} entfernen', bringFor: 'Für {text} eintragen', startEmpty: 'Leer anfangen (Beispiel entfernen)',
+      nowDay: '{title} heute{time} · {n} kommen', nowTomorrow: '{title} morgen{time}', nowBring: 'Du bringst mit: {list}', nowAsk: '{title}{time}: kommst du?',
+      line: '{when} · {n} kommen · {missing}', lineMissing: 'es fehlt {list}', lineAll: 'alles da',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return null;
+    if (DATE.test(value)) return value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : null;
+  }
+  const at = (iso, hhmm) => new Date(`${iso}T${hhmm || '00:00'}:00`);
+  function dayText(iso) {
+    if (iso === today()) return T.today;
+    if (iso === addDays(today(), 1)) return T.tomorrow;
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  const int = (v, lo, hi, d) => (Number.isInteger(v) ? Math.min(hi, Math.max(lo, v)) : d);
+
+  // ---- the data
+  function normalize(data) {
+    const x = asObject(data);
+    const e = asObject(x.event);
+    const event = realDate(e.date) ? { title: typeof e.title === 'string' ? e.title : '', date: realDate(e.date), time: typeof e.time === 'string' && /^\d{2}:\d{2}$/.test(e.time) ? e.time : '', place: typeof e.place === 'string' ? e.place : '', note: typeof e.note === 'string' ? e.note : '' } : null;
+    const needs = (Array.isArray(x.needs) ? x.needs : []).map(asObject).filter((n) => typeof n.id === 'string' && typeof n.text === 'string' && n.text.trim()).map((n) => ({ id: n.id, text: n.text, qty: int(n.qty, 1, 50, 1) }));
+    const guests = (Array.isArray(x.guests) ? x.guests : []).map(asObject).filter((g) => typeof g.id === 'string' && typeof g.name === 'string' && g.name.trim()).map((g) => ({ id: g.id, name: g.name, n: int(g.n, 0, 20, 1) }));
+    const brings = {};
+    for (const [k, v] of Object.entries(asObject(x.brings))) if (Array.isArray(v)) brings[k] = v.filter((n) => typeof n === 'string' && n.trim());
+    return { event, needs, guests, brings, example: x.example === true };
+  }
+  const forStore = (s) => { const out = { event: s.event, needs: s.needs, guests: s.guests, brings: s.brings }; if (s.example) out.example = true; return out; };
+
+  // ---- people and marks
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const mayBeOwner = () => knows() && (!me() || me().owner === true);
+  const marksOf = (key) => (knows() && board.marks && board.marks[key]) || [];
+  const needKey = (n) => `bring:${n.id}`;
+  // Each person's answer for this date: how many they come with, 0 for no, null for none.
+  function comes(personId) {
+    const mark = marksOf('come').find((m) => m.by.id === personId);
+    const v = mark && asObject(mark.value);
+    return v && view.event && v.d === view.event.date && Number.isInteger(v.n) ? Math.max(0, Math.min(20, v.n)) : null;
+  }
+  function answers() {
+    const list = [];
+    if (knows()) for (const p of board.people) list.push({ name: p.name, n: comes(p.id), me: Boolean(me() && p.id === me().id), person: true });
+    for (const g of view.guests) list.push({ name: g.name, n: g.n, me: false, person: false, id: g.id });
+    return list;
+  }
+  const total = () => answers().reduce((a, r) => a + (r.n || 0), 0);
+  function bringers(need) {
+    const people = marksOf(needKey(need)).filter((m) => asObject(m.value).t === need.text).sort((a, b) => String(a.at).localeCompare(String(b.at)))
+      .map((m) => ({ name: m.by.name, me: Boolean(me() && m.by.id === me().id) }));
+    return [...people, ...(view.brings[need.id] || []).map((name) => ({ name, me: false }))];
+  }
+  const stillNeeded = (need) => Math.max(0, need.qty - bringers(need).length);
+  const myBrings = () => view.needs.filter((n) => bringers(n).some((b) => b.me));
+
+  // ---- changes
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function showError(message) { $('error').textContent = message; $('error').hidden = false; clearTimeout(errorTimer); errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000); }
+  function failed(err) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast') return showError(T.noPress);
+    if (code === 'unnamed') return showError(T.unnamed);
+    if (code === 'not_owner') return showError(T.notOwner);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => forStore(fn(normalize(data)))))
+      .then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+
+  // One's own: how many come, or a need one brings; each a mark set in this tap.
+  function setComing(n) {
+    if (!me() || !view.event) return;
+    board.setMark('come', { n, d: view.event.date }).then(render, failed);
+  }
+  function toggleBring(need) {
+    if (!me()) return;
+    const mine = bringers(need).some((b) => b.me);
+    (mine ? board.clearMark(needKey(need)) : board.setMark(needKey(need), { t: need.text })).then(render, failed);
+  }
+
+  // ---- drawing
+  function myControls() {
+    const box = $('me');
+    box.hidden = !me() || !view.event;
+    if (box.hidden) return;
+    const n = comes(me().id);
+    const btn = (text, cls, fn, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = `t-button ${cls}`; b.textContent = text; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; };
+    if (n === null) box.replaceChildren(btn(T.comeIn, 't-primary grow', () => setComing(1)), btn(T.cannot, 'grow', () => setComing(0)));
+    else if (n === 0) {
+      const s = document.createElement('span'); s.className = 'count t-muted'; s.textContent = T.youNot;
+      box.replaceChildren(s, btn(T.comeIn, '', () => setComing(1)));
+    } else {
+      const s = document.createElement('span'); s.className = 'count'; s.textContent = n === 1 ? T.you : fill(T.youN, { n: n - 1 });
+      box.replaceChildren(btn('−', '', () => setComing(n - 1), T.fewer), s, btn('+', '', () => setComing(Math.min(20, n + 1)), T.more));
+    }
+  }
+
+  function needRow(need) {
+    const li = document.createElement('li');
+    const left = stillNeeded(need);
+    li.className = left ? 't-row need' : 't-row need full';
+    const body = document.createElement('div');
+    body.className = 'body';
+    const what = document.createElement('div');
+    what.className = 'what';
+    what.textContent = need.qty > 1 ? `${need.text} ×${need.qty}` : need.text;
+    const who = document.createElement('div');
+    who.className = 'who t-muted';
+    const list = bringers(need);
+    list.forEach((b, i) => { if (i) who.append(', '); const s = document.createElement('span'); if (b.me) s.className = 'mine'; s.textContent = b.name; who.append(s); });
+    if (left) { const s = document.createElement('span'); s.style.color = 'var(--board-warning)'; s.style.fontWeight = '600'; s.textContent = (list.length ? ' · ' : '') + fill(T.open, { n: left }); who.append(s); }
+    body.append(what, who);
+    li.append(body);
+    const mine = list.some((b) => b.me);
+    if (me() && (mine || left)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = mine ? 't-button' : 't-button t-primary';
+      b.textContent = mine ? T.notMe : T.bring;
+      b.setAttribute('aria-label', mine ? `${T.notMe}: ${need.text}` : fill(T.bringWhat, { text: need.text }));
+      b.addEventListener('click', () => toggleBring(need));
+      li.append(b);
+    }
+    if (!board.readOnly && editing) {
+      // The organisers write in a guest for a need, or take the need away.
+      if (left && view.guests.length) {
+        const sel = document.createElement('select');
+        sel.className = 't-field edit';
+        sel.style.width = 'auto';
+        sel.setAttribute('aria-label', fill(T.bringFor, { text: need.text }));
+        const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '+ …'; sel.append(o0);
+        for (const g of view.guests) { const o = document.createElement('option'); o.value = g.name; o.textContent = g.name; sel.append(o); }
+        sel.addEventListener('change', () => { const name = sel.value; if (name) change((s) => ({ ...s, brings: { ...s.brings, [need.id]: [...(s.brings[need.id] || []).filter((x) => x !== name), name] } })); });
+        li.append(sel);
+      }
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'x edit';
+      x.textContent = '×';
+      x.setAttribute('aria-label', fill(T.removeNeed, { text: need.text }));
+      x.addEventListener('click', () => {
+        if (mayBeOwner() && marksOf(needKey(need)).length) board.clearMarks(needKey(need)).catch((e) => { if (!e || e.code !== 'not_owner') failed(e); });
+        change((s) => { const brings = { ...s.brings }; delete brings[need.id]; return { ...s, needs: s.needs.filter((n) => n.id !== need.id), brings }; });
+      });
+      li.append(x);
+    }
+    return li;
+  }
+
+  function chips(box, list) {
+    box.replaceChildren(...list.map((r) => {
+      const removable = !r.person && !board.readOnly && editing;
+      const el = document.createElement(removable ? 'button' : 'span');
+      if (r.me) el.className = 'mine';
+      el.textContent = r.n > 1 ? `${r.name} ${fill(T.plus, { n: r.n - 1 })}` : r.name;
+      if (!r.person) el.title = T.byHand;
+      if (removable) {
+        el.type = 'button';
+        el.textContent += ' ×';
+        el.setAttribute('aria-label', fill(T.removeGuest, { name: r.name }));
+        el.addEventListener('click', () => change((s) => ({ ...s, guests: s.guests.filter((g) => g.id !== r.id) })));
+      }
+      return el;
+    }));
+  }
+
+  let said = null;
+  function sayNow() {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const e = view.event;
+    const t = today();
+    if (e && e.date >= t && e.date <= addDays(t, 1)) {
+      const time = e.time ? ` ${e.time}` : '';
+      const title = (e.title || T.titleHolder).slice(0, 36);
+      const end = e.time ? new Date(at(e.date, e.time).getTime() + 4 * 3600e3) : at(addDays(e.date, 1));
+      const window = e.date === t ? { from: at(t), until: end } : { from: at(t), until: at(e.date) };
+      if (me() && comes(me().id) === null) lines.push({ text: fill(T.nowAsk, { title, time }), ...window });
+      else lines.push({ text: e.date === t ? fill(T.nowDay, { title, time, n: total() }) : fill(T.nowTomorrow, { title, time }), ...window });
+      const mine = myBrings().map((n) => n.text).join(', ');
+      if (mine) lines.push({ text: fill(T.nowBring, { list: mine }).slice(0, 80), from: at(addDays(e.date, -1)), until: end });
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((err) => console.error(err.message));
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const e = view.event;
+    $('example').hidden = !view.example;
+    $('example').textContent = T.example;
+    $('empty').hidden = !loaded || Boolean(e);
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : T.emptyText;
+    $('hint').hidden = !(knows() && !me());
+    $('hint').textContent = T.unnamed;
+    for (const id of ['when', 'lead', 'missing']) $(id).hidden = !e;
+    if (e) {
+      const n = total();
+      const past = e.date < today();
+      $('when').textContent = [dayText(e.date), e.time, e.title, e.place].filter(Boolean).join(' · ');
+      const b = document.createElement('b');
+      b.textContent = n === 1 ? T.comingOne : fill(T.coming, { n });
+      const homes = answers().filter((r) => r.n > 0).length;
+      const s = document.createElement('span');
+      s.className = 't-muted';
+      s.textContent = homes > 1 ? fill(T.of, { n: homes }) : '';
+      $('lead').replaceChildren(b, s);
+      const missing = view.needs.filter(stillNeeded);
+      const mb = document.createElement('b');
+      mb.textContent = missing.map((m) => m.text).join(', ');
+      $('missing').classList.toggle('done', missing.length === 0);
+      if (missing.length) $('missing').replaceChildren(fill(T.missing, { list: '' }).trim(), ' ', mb);
+      else if (view.needs.length) { mb.textContent = T.allThere; $('missing').replaceChildren(mb); }
+      else $('missing').replaceChildren();
+      if (past) { $('missing').classList.add('past'); $('missing').textContent = fill(T.was, { date: new Date(`${e.date}T12:00:00`).toLocaleDateString(T.locale, { day: 'numeric', month: 'long' }) }); }
+      $('line').textContent = fill(T.line, { when: [dayText(e.date), e.time].filter(Boolean).join(' '), n, missing: missing.length ? fill(T.lineMissing, { list: missing.map((m) => m.text).join(', ') }) : T.lineAll });
+    } else $('line').textContent = T.emptyTitle;
+    myControls();
+    if (!COVER) {
+      $('note').hidden = !e || !e.note;
+      $('note').textContent = e ? e.note : '';
+      $('needs').replaceChildren(...view.needs.map(needRow));
+      const all = answers();
+      const coming = all.filter((r) => r.n > 0), not = all.filter((r) => r.n === 0), open = all.filter((r) => r.n === null);
+      $('coming-title').textContent = fill(T.comingTitle, { n: total() });
+      chips($('coming'), coming);
+      $('not-box').hidden = not.length === 0;
+      $('not-title').textContent = fill(T.notTitle, { n: not.length });
+      chips($('not'), not);
+      $('open-box').hidden = open.length === 0;
+      $('open-title').textContent = fill(T.openTitle, { n: open.length });
+      chips($('open'), open);
+      $('start-empty').hidden = !view.example;
+      $('edit').textContent = editing ? T.done : T.edit;
+      $('edit').setAttribute('aria-expanded', String(editing));
+      if (e && !formTouched) {
+        $('e-title').value = e.title; $('e-date').value = e.date; $('e-time').value = e.time; $('e-place').value = e.place; $('e-note').value = e.note;
+      }
+    }
+    sayNow();
+  }
+  let formTouched = false;
+  let editing = false;
+  $('edit').addEventListener('click', () => { editing = !editing; render(); });
+
+  // ---- the organisers' forms
+  const texts = { 'needs-title': T.needs, 'event-title': T.eventTitle, 'e-save': T.save, 'need-add-title': T.needAdd, 'n-add': T.add, 'guest-title': T.guestTitle, 'guest-text': T.guestText, 'g-add': T.add, 'start-empty': T.startEmpty };
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
+  const holders = { 'e-title': [T.titleHolder, T.title], 'e-place': [T.place, T.place], 'e-note': [T.noteHolder, T.noteHolder], 'n-text': [T.needHolder, T.needAdd], 'g-name': [T.guestHolder, T.guestHolder] };
+  for (const [id, [p, l]] of Object.entries(holders)) { $(id).placeholder = p; $(id).setAttribute('aria-label', l); }
+  $('e-date').setAttribute('aria-label', 'Date');
+  $('e-time').setAttribute('aria-label', 'Time');
+  $('n-qty').setAttribute('aria-label', T.qty);
+  $('g-n').setAttribute('aria-label', T.qty);
+  $('event').addEventListener('input', () => { formTouched = true; });
+  $('event').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!DATE.test($('e-date').value)) return;
+    const ev = { title: $('e-title').value.trim(), date: $('e-date').value, time: $('e-time').value || '', place: $('e-place').value.trim(), note: $('e-note').value.trim() };
+    formTouched = false;
+    change((s) => ({ ...s, event: ev }));
+  });
+  $('need-add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = $('n-text').value.trim();
+    if (!text) return;
+    const need = { id: newId(), text, qty: int(Number($('n-qty').value), 1, 50, 1) };
+    change((s) => (s.needs.some((n) => n.id === need.id) ? s : { ...s, needs: [...s.needs, need] }));
+    $('n-text').value = '';
+    $('n-qty').value = '1';
+  });
+  $('guest-add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = $('g-name').value.trim();
+    if (!name) return;
+    const g = { id: newId(), name, n: int(Number($('g-n').value), 0, 20, 1) };
+    change((s) => (s.guests.some((x) => x.id === g.id) ? s : { ...s, guests: [...s.guests, g] }));
+    $('g-name').value = '';
+  });
+  $('start-empty').addEventListener('click', () => change((s) => ({ event: s.event ? { ...s.event, note: '' } : null, needs: [], guests: [], brings: {}, example: false })));
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+</script>
+</body>
+</html>
