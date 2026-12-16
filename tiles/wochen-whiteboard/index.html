@@ -433,6 +433,52 @@
     .stage, .caption, .empty-state { display: none !important; }
     .line { display: block; }
   }
+  /* Under a finger: tools, page tabs, zoom and colours 44 px. On a narrow screen the tools wrap into rows
+     the width of the screen (never past its side), the style bar and the pop-ups stand below them, the
+     page tabs take the bottom row and zoom stands above them. */
+  @media (pointer: coarse) {
+    .tbtn, .page-tab { min-height: 44px; min-width: 44px; justify-content: center; }
+    .pop-item { min-height: 44px; justify-content: center; }
+    .page-pop input { font-size: 16px; min-height: 44px; }
+    .sub-hud { gap: 8px; }
+    .swatch { width: 36px; height: 36px; }
+  }
+  @media (pointer: coarse) and (max-width: 820px) {
+    .tools-hud { left: 10px; right: 10px; transform: none; flex-wrap: wrap; justify-content: center; }
+    .sub-hud, .popover { top: 118px; max-width: calc(100% - 20px); flex-wrap: wrap; }
+    .page-pop { top: 118px; }
+    .pages-hud { max-width: calc(100% - 20px); }
+    .zoom-hud { bottom: 68px; }
+    .toast { bottom: 126px; }
+  }
+  /* A phone's cover: what is on the current page as a list to read, filled from the top (read only; a press
+     opens the whiteboard). Elsewhere the cover stays the fitted picture. */
+  .phone-list { display: none; }
+  @media (pointer: coarse) and (max-width: 560px) and (min-height: 101px) {
+    :root[data-view='cover'] .stage, :root[data-view='cover'] .caption { display: none !important; }
+    :root[data-view='cover'] .phone-list:not([hidden]) { display: flex; }
+  }
+  .phone-list {
+    position: absolute; inset: 0; flex-direction: column; gap: 8px; padding: 12px 14px;
+    overflow: hidden; pointer-events: none; font-size: 14px; line-height: 1.3;
+  }
+  .phone-list > * { flex: none; }
+  .pl-head { margin: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl-head span { color: var(--board-muted); font-weight: 500; }
+  .pl-sec { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 10px; row-gap: 5px; align-items: baseline; }
+  .pl-title { grid-column: 1 / -1; margin: 0; font-size: 12px; font-weight: 650; color: var(--board-muted); }
+  .pl-sec > .wide { grid-column: 1 / -1; }
+  .pl-lbl { font-weight: 700; min-width: 26px; }
+  .pl-lbl.today { color: var(--board-accent); }
+  .pl-lbl em { display: block; font-style: normal; font-size: 11px; font-weight: 600; }
+  .pl-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .pl-note {
+    position: relative; padding-left: 15px; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  .pl-note::before { content: ''; position: absolute; left: 0; top: 0.4em; width: 8px; height: 8px; border-radius: 50%; background: var(--t-stroke, var(--board-muted)); }
+  .pl-where { color: var(--board-muted); font-size: 12px; margin-left: 6px; white-space: nowrap; }
+  .pl-none, .pl-more { margin: 0; color: var(--board-muted); font-size: 13px; }
 </style>
 </head>
 <body>
@@ -462,6 +508,7 @@
 
 <p class="caption t-cover" id="caption" hidden></p>
 <p class="line" id="line">Noch kein Whiteboard angelegt</p>
+<div class="phone-list t-cover" id="phoneList" hidden></div>
 
 <!-- Pages HUD -->
 <div class="hud pages-hud t-detail" id="pagesHud"></div>
@@ -773,12 +820,8 @@
     applyTransform();
   }
 
-  function fitView() {
-    const b = currentBoard();
-    const rect = $('stage').getBoundingClientRect();
-    if (!b || !b.items.length || rect.width < 20 || rect.height < 20) {
-      scale = 0.9; tx = 40; ty = 70; applyTransform(); return;
-    }
+  // The box around what is drawn on a page, or null.
+  function drawnBox(b) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const it of b.items) {
       if (it.type === 'grid' || it.type === 'sticky' || it.type === 'text') {
@@ -794,7 +837,18 @@
         }
       }
     }
-    if (!Number.isFinite(minX)) { scale = 0.9; tx = 40; ty = 70; applyTransform(); return; }
+    return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+  }
+
+  function fitView() {
+    const b = currentBoard();
+    const rect = $('stage').getBoundingClientRect();
+    if (!b || !b.items.length || rect.width < 20 || rect.height < 20) {
+      scale = 0.9; tx = 40; ty = 70; applyTransform(); return;
+    }
+    const box = drawnBox(b);
+    if (!box) { scale = 0.9; tx = 40; ty = 70; applyTransform(); return; }
+    const { minX, minY, maxX, maxY } = box;
     const padX = COVER ? 10 : 48, padTop = COVER ? 10 : 76, padBot = COVER ? 40 : 52;
     const availW = Math.max(COVER ? 20 : 100, rect.width - padX * 2);
     const availH = Math.max(COVER ? 20 : 100, rect.height - padTop - padBot);
@@ -803,6 +857,147 @@
     scale = Math.min(1.25, Math.max(COVER ? 0.05 : 0.28, Math.min(availW / bw, availH / bh)));
     tx = padX + (availW - bw * scale) / 2 - minX * scale;
     ty = padTop + (availH - bh * scale) / 2 - minY * scale;
+    applyTransform();
+  }
+
+  // ---------- On a phone ----------
+  // A grid's cells as renderGrids draws them, and the weekday (0 = Sunday) each column stands for.
+  const PHONE = matchMedia('(pointer: coarse) and (max-width: 560px)');
+  const WEEKDAYS = [
+    ['so', 'sonntag', 'su', 'sun', 'sunday'], ['mo', 'montag', 'mon', 'monday'], ['di', 'dienstag', 'tu', 'tue', 'tuesday'],
+    ['mi', 'mittwoch', 'we', 'wed', 'wednesday'], ['do', 'donnerstag', 'th', 'thu', 'thursday'], ['fr', 'freitag', 'fri', 'friday'],
+    ['sa', 'samstag', 'sat', 'saturday'],
+  ];
+  const weekday = (label) => { const s = String(label ?? '').trim().toLowerCase().replace(/\.$/, ''); return WEEKDAYS.findIndex((d) => d.includes(s)); };
+  function gridLayout(g) {
+    const cols = Array.isArray(g.cols) && g.cols.length ? g.cols : [''];
+    const rows = Array.isArray(g.rows) && g.rows.length ? g.rows : [''];
+    const rowLblW = rows.some((r) => String(r).trim() !== '') ? 86 : 0;
+    const days = cols.map(weekday);
+    return {
+      cols, rows, rowLblW, days,
+      bodyTop: g.y + 34 + 30,
+      colW: Math.max(40, g.w - rowLblW) / cols.length,
+      rowH: Math.max(40, g.h - 34 - 30) / rows.length,
+      week: days.filter((d) => d >= 0).length >= 5,
+    };
+  }
+  const readingOrder = (a, c) => a.y - c.y || a.x - c.x;
+
+  // The cover on a phone: the current page as a list. Each note goes to the cell its middle lies in (the grid
+  // drawn last, as on the board); a week's days in their order, those with notes and today; then the notes on
+  // no grid, in reading order. What does not fit is counted at the end.
+  function renderPhoneList() {
+    const el = $('phoneList');
+    const b = currentBoard();
+    el.hidden = !COVER || !b;
+    if (el.hidden) return;
+    el.replaceChildren();
+    const make = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
+    const grids = b.items.filter((i) => i.type === 'grid').map((g) => ({ g, L: gridLayout(g), cells: new Map() }));
+    const notes = b.items.filter((i) => (i.type === 'sticky' || i.type === 'text') && String(i.text ?? '').trim()).sort(readingOrder);
+    const loose = [];
+    for (const it of notes) {
+      const cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+      let home = null;
+      for (let k = grids.length - 1; k >= 0 && !home; k--) {
+        const { g, L } = grids[k];
+        if (cx < g.x || cx > g.x + g.w || cy < g.y || cy > g.y + g.h) continue;
+        const col = Math.min(L.cols.length - 1, Math.max(0, Math.floor((cx - g.x - L.rowLblW) / L.colW)));
+        const row = Math.min(L.rows.length - 1, Math.max(0, Math.floor((cy - L.bodyTop) / L.rowH)));
+        home = { k, col, row };
+      }
+      if (!home) { loose.push(it); continue; }
+      const cells = grids[home.k].cells;
+      if (!cells.has(home.col)) cells.set(home.col, []);
+      cells.get(home.col).push({ it, row: home.row });
+    }
+    const noteList = (list, rows, wide) => {
+      const ul = make('ul', `pl-notes${wide ? ' wide' : ''}`);
+      for (const { it, row } of list) {
+        const li = make('li', `pl-note tone-${it.type === 'sticky' ? it.tone : 'none'}`);
+        li.append(make('span', 'pl-text', String(it.text).trim().replace(/\s+/g, ' ')));
+        const where = rows && row != null ? String(rows[row] ?? '').trim() : '';
+        if (where) li.append(make('span', 'pl-where', where));
+        ul.append(li);
+      }
+      return ul;
+    };
+    const head = make('p', 'pl-head', b.name);
+    head.append(make('span', null, ` · ${notes.length} ${notes.length === 1 ? 'Notiz' : 'Notizen'}${doc.boards.length > 1 ? ` · ${doc.boards.length} Seiten` : ''}`));
+    el.append(head);
+    const today = new Date().getDay();
+    let shown = 0;
+    for (const { g, L, cells } of grids.sort((a, c) => readingOrder(a.g, c.g))) {
+      const sec = make('div', 'pl-sec');
+      sec.append(make('p', 'pl-title', g.title || 'Raster'));
+      const labelled = L.rowLblW > 0 ? L.rows : null;
+      if (L.cols.length === 1) {
+        const list = (cells.get(0) ?? []).sort((a, c) => a.row - c.row || readingOrder(a.it, c.it));
+        if (list.length) sec.append(noteList(list, labelled, true));
+      } else {
+        L.cols.forEach((label, ci) => {
+          const list = (cells.get(ci) ?? []).sort((a, c) => a.row - c.row || readingOrder(a.it, c.it));
+          const isToday = L.week && L.days[ci] === today;
+          if (!list.length && !isToday) return;
+          const lbl = make('span', `pl-lbl${isToday ? ' today' : ''}`, String(label).trim() || '–');
+          if (isToday) lbl.append(make('em', null, 'heute'));
+          sec.append(lbl, list.length ? noteList(list, labelled, false) : make('p', 'pl-none', 'nichts geplant'));
+        });
+      }
+      if (sec.children.length > 1) { el.append(sec); shown++; }
+    }
+    if (loose.length) {
+      const sec = make('div', 'pl-sec');
+      if (grids.length) sec.append(make('p', 'pl-title', 'Sonst auf der Seite'));
+      sec.append(noteList(loose.map((it) => ({ it })), null, true));
+      el.append(sec);
+      shown++;
+    }
+    if (!shown) el.append(make('p', 'pl-none', 'Noch keine Notizen auf dieser Seite'));
+    // Only when the list is what shows (a phone's cover): leave out notes from the end until it fits.
+    if (!el.offsetHeight) return;
+    const items = [...el.querySelectorAll('.pl-note')];
+    let more = null, cut = 0;
+    while (el.scrollHeight > el.clientHeight + 1 && items.length) {
+      const li = items.pop();
+      const ul = li.parentElement;
+      li.remove();
+      cut++;
+      if (!ul.children.length) {
+        if (ul.previousElementSibling?.classList.contains('pl-lbl')) ul.previousElementSibling.remove();
+        const sec = ul.parentElement;
+        ul.remove();
+        if (sec.children.length <= 1) sec.remove();
+      }
+      if (!more) { more = make('p', 'pl-more'); el.append(more); }
+      more.textContent = `+ ${cut} weitere`;
+    }
+  }
+
+  // Opened on a phone: the whiteboard itself, at its own size so that a note reads, below the tools, at today's
+  // column of a week's grid, else at the top left of what is drawn. "Einpassen" still fits the whole page; on
+  // a larger screen a page opens fitted, as before.
+  function startView() {
+    const b = currentBoard();
+    const rect = $('stage').getBoundingClientRect();
+    const box = b && drawnBox(b);
+    if (COVER || !PHONE.matches || !box || rect.width < 20 || rect.height < 20) { fitView(); return; }
+    scale = 1;
+    const tools = $('toolsHud');
+    const top = (tools.hidden ? 0 : Math.max(0, tools.getBoundingClientRect().bottom - rect.top)) + 16;
+    const day = new Date().getDay();
+    const week = b.items.filter((i) => i.type === 'grid').sort(readingOrder)
+      .map((g) => ({ g, L: gridLayout(g) })).find(({ L }) => L.week && L.days.includes(day));
+    if (week) {
+      const { g, L } = week;
+      tx = rect.width / 2 - (g.x + L.rowLblW + (L.days.indexOf(day) + 0.5) * L.colW) * scale;
+      ty = top - g.y * scale;
+    } else {
+      tx = 16 - box.minX * scale;
+      ty = top - box.minY * scale;
+    }
+    tx = Math.min(Math.max(tx, rect.width - 16 - box.maxX * scale), 16 - box.minX * scale);
     applyTransform();
   }
 
@@ -830,7 +1025,7 @@
         editingId = null;
         confirmDeletePage = false;
         render();
-        fitView();
+        startView();
       });
       hud.appendChild(btn);
     }
@@ -1351,6 +1546,7 @@
     $('emptyState').hidden = !empty;
     $('toolsHud').hidden = board.readOnly || empty;
     $('pagesHud').hidden = empty;
+    renderPhoneList();
     if (empty) {
       $('gridsLayer').replaceChildren();
       $('strokesLayer').replaceChildren();
@@ -1729,7 +1925,7 @@
       (d) => ({ ...d, boards: [...d.boards, { id: newId, name, items: [grid] }] }),
       (d) => ({ ...d, boards: d.boards.filter((x) => x.id !== newId) })
     );
-    queueMicrotask(fitView);
+    queueMicrotask(startView);
   });
   $('pageCancel').addEventListener('click', () => { $('pagePop').hidden = true; });
 
@@ -1737,7 +1933,7 @@
     const starter = makeStarterDoc();
     activeBoardId = starter.boards[0].id;
     commit(() => starter);
-    queueMicrotask(fitView);
+    queueMicrotask(startView);
   });
 
   // Keyboard shortcuts
@@ -1777,6 +1973,10 @@
     if (e.code === 'Space') { spaceDown = false; if (!action) stage.classList.remove('panning'); }
   });
 
+  // The cover shows the page fitted (on a phone, the list), again when its frame changes size. Opened, the view stays where the
+  // person put it (the on-screen keyboard changes the size too).
+  window.addEventListener('resize', () => { if (COVER) requestAnimationFrame(() => { fitView(); renderPhoneList(); }); });
+
   // ---------- Incoming data ----------
   board.onData((data) => {
     stored = data;
@@ -1784,7 +1984,7 @@
     render();
     if (!viewInitialized && doc.boards.length) {
       viewInitialized = true;
-      requestAnimationFrame(fitView);
+      requestAnimationFrame(startView);
     } else if (board.by && !board.byMe) {
       showToast('Gerade aktualisiert');
     }
