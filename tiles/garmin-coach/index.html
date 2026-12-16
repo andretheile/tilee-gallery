@@ -96,7 +96,6 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     gap: 10px;
     overflow-y: auto;
   }
@@ -326,14 +325,15 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
+    overflow: hidden;
     padding: 6px 4px 2px;
     border-radius: calc(var(--board-radius, 12px) * 0.65);
     background: color-mix(in srgb, var(--board-fg) 2.5%, var(--board-surface));
     border: 1px solid var(--board-border);
   }
+  /* A chart is drawn for the pixels of its box, its text at real size (drawCharts). */
   svg.chart {
-    width: 100%;
-    height: 100%;
+    flex: none;
     display: block;
     overflow: visible;
   }
@@ -347,9 +347,11 @@
     flex-wrap: wrap;
   }
   .years-chart-wrap {
-    flex: 0 0 155px;
+    flex: 1 1 160px;
+    min-height: 160px;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     padding: 6px 6px 2px;
     border-radius: calc(var(--board-radius, 12px) * 0.65);
     background: color-mix(in srgb, var(--board-fg) 2.5%, var(--board-surface));
@@ -371,9 +373,20 @@
   }
   .empty strong { color: var(--board-fg); font-size: 14.5px; }
 
+  #yearsList { flex: 0 1 auto; }
+  .yr-sw { width: 18px; height: 0; border-top: 2.6px solid var(--board-accent); align-self: center; flex: none; }
+  .yr-sw.old { border-top: 1.5px dashed var(--board-muted); }
+
   @media (max-width: 460px) {
     .tiles-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .kpis-2 { grid-template-columns: 1fr; }
+  }
+  /* Under a finger: tabs of 44 px; on a narrow screen the six main tabs stand in two rows of three. */
+  @media (pointer: coarse) {
+    .tab { min-height: 44px; font-size: 13px; padding: 4px 12px; }
+  }
+  @media (pointer: coarse) and (max-width: 520px) {
+    .nav > #mainTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   }
   @media (max-height: 220px) {
     .footer-strip { display: none; }
@@ -384,6 +397,8 @@
      opened, the tabs (night, runs, trends, shoes, years) and the most used shoe. */
   :root[data-view='cover'] .sync-pill { margin-left: auto; }
   :root[data-view='cover'] .footer-strip { display: none; }
+  /* The cover is short: its figures at the top, the three tiles at the bottom. Opened, all from the top. */
+  :root[data-view='cover'] .overview-wrap { justify-content: space-between; }
   :root[data-view='cover'] .tiles-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   :root[data-view='cover'] .tile { padding: 7px 8px; }
   .line { display: none; flex: none; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -528,6 +543,17 @@
     if (text != null) node.textContent = text;
     return node;
   }
+
+  // A chart is drawn for the pixels its box has (emptied first, less its padding), its text at 11 px,
+  // and drawn again when the window changes size. 0 by 0 while it is hidden.
+  const FS = 11;
+  function chartArea(box) {
+    const cs = getComputedStyle(box);
+    const W = Math.floor(box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+    const H = Math.floor(box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
+    return W > 40 && H > 40 ? { W, H } : { W: 0, H: 0 };
+  }
+  const chartSvg = (W, H) => svgEl('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, width: W, height: H });
 
   function fmtNum(n, digits = 1) {
     if (n == null || !Number.isFinite(Number(n))) return '–';
@@ -850,10 +876,14 @@
         return;
       }
 
-      const W = 520, H = 180, padL = 12, padR = 12, padT = 22, padB = 26;
+      note.append(el('span', '', 'Gestrichelte Linie: 12-Wochen-Schnitt'), el('span', '', 'Aktuelle Woche hervorgehoben'));
+      const { W, H } = chartArea(box);
+      if (!W) return;
+      const padL = 12, padR = 12, padT = 22, padB = 26;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      const svg = svgEl('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}` });
+      const svg = chartSvg(W, H);
+      const every = Math.max(1, Math.ceil(weeks.length / Math.max(1, Math.floor(plotW / 48))));
 
       // Avg reference line
       if (avg > 0) {
@@ -865,7 +895,7 @@
       }
 
       const slot = plotW / weeks.length;
-      const barW = Math.max(10, slot * 0.62);
+      const barW = Math.min(slot - 2, Math.max(10, slot * 0.62));
       weeks.forEach((w, idx) => {
         const km = w.km || 0;
         const h = Math.max(km > 0 ? 3 : 0, (km / maxKm) * plotH);
@@ -879,26 +909,25 @@
           'fill-opacity': isLast ? 1 : 0.42,
         }));
 
-        if (km > 0) {
+        if (km > 0 && (slot >= 22 || isLast)) {
           svg.appendChild(svgEl('text', {
             x: x + barW / 2, y: y - 5, 'text-anchor': 'middle',
             fill: isLast ? 'var(--board-fg)' : 'var(--board-muted)',
-            'font-size': 10, 'font-weight': isLast ? 700 : 500, 'font-family': 'var(--board-font)',
+            'font-size': FS, 'font-weight': isLast ? 700 : 500, 'font-family': 'var(--board-font)',
           }, fmtNum(km, 0)));
         }
 
-        if (idx % 2 === 0 || isLast) {
+        if ((weeks.length - 1 - idx) % every === 0) {
           const p = (w.weekStart || '').split('-');
           const lbl = p.length === 3 ? `${p[2]}.${p[1]}.` : '';
           svg.appendChild(svgEl('text', {
             x: x + barW / 2, y: H - 7, 'text-anchor': 'middle',
-            fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)',
+            fill: 'var(--board-muted)', 'font-size': FS, 'font-family': 'var(--board-font)',
           }, lbl));
         }
       });
 
       box.appendChild(svg);
-      note.append(el('span', '', 'Gestrichelte Linie: 12-Wochen-Schnitt'), el('span', '', 'Aktuelle Woche hervorgehoben'));
       return;
     }
 
@@ -926,12 +955,15 @@
       const maxV = Math.ceil(Math.max(...allVals) + 4);
       const span = Math.max(10, maxV - minV);
 
-      const W = 520, H = 180, padL = 32, padR = 14, padT = 16, padB = 24;
+      note.append(el('span', '', 'Durchgezogen: HRV (ms) · Gestrichelt: Ruhepuls (bpm)'), el('span', '', 'Grünes Band: HRV-Basisbereich'));
+      const { W, H } = chartArea(box);
+      if (!W) return;
+      const padL = 32, padR = 14, padT = 16, padB = 24;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
       const xOf = (i) => padL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2);
       const yOf = (v) => padT + plotH * (1 - (v - minV) / span);
-      const svg = svgEl('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}` });
+      const svg = chartSvg(W, H);
 
       if (latestBand) {
         const yTop = yOf(latestBand.hrvHigh);
@@ -947,7 +979,7 @@
         svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: 'var(--board-border)', 'stroke-width': 1 }));
         svg.appendChild(svgEl('text', {
           x: padL - 6, y: y + 3, 'text-anchor': 'end',
-          fill: 'var(--board-muted)', 'font-size': 9.5, 'font-family': 'var(--board-font)',
+          fill: 'var(--board-muted)', 'font-size': FS, 'font-family': 'var(--board-font)',
         }, String(tick)));
       }
 
@@ -971,11 +1003,10 @@
 
       const firstD = fmtDateShort(pts[0].date);
       const lastD = fmtDateShort(pts[pts.length - 1].date);
-      svg.appendChild(svgEl('text', { x: padL, y: H - 6, fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)' }, firstD));
-      svg.appendChild(svgEl('text', { x: W - padR, y: H - 6, 'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)' }, lastD));
+      svg.appendChild(svgEl('text', { x: padL, y: H - 6, fill: 'var(--board-muted)', 'font-size': FS, 'font-family': 'var(--board-font)' }, firstD));
+      svg.appendChild(svgEl('text', { x: W - padR, y: H - 6, 'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': FS, 'font-family': 'var(--board-font)' }, lastD));
 
       box.appendChild(svg);
-      note.append(el('span', '', 'Durchgezogen: HRV (ms) · Gestrichelt: Ruhepuls (bpm)'), el('span', '', 'Grünes Band: HRV-Basisbereich'));
       return;
     }
 
@@ -990,10 +1021,13 @@
     }
 
     const maxH = Math.max(9.5, ...sPts.map((x) => x.sleepH));
-    const W = 520, H = 180, padL = 26, padR = 12, padT = 16, padB = 24;
+    note.append(el('span', '', 'Grüne Linie: 7 Stunden Ziel'), el('span', '', 'Gelb: unter 7 h'));
+    const { W, H } = chartArea(box);
+    if (!W) return;
+    const padL = 26, padR = 12, padT = 16, padB = 24;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const svg = svgEl('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}` });
+    const svg = chartSvg(W, H);
 
     // 7h reference line
     const y7 = padT + plotH * (1 - 7 / maxH);
@@ -1003,7 +1037,7 @@
     }));
     svg.appendChild(svgEl('text', {
       x: padL - 5, y: y7 + 3, 'text-anchor': 'end',
-      fill: 'var(--board-muted)', 'font-size': 9.5, 'font-family': 'var(--board-font)',
+      fill: 'var(--board-muted)', 'font-size': FS, 'font-family': 'var(--board-font)',
     }, '7h'));
 
     const slot = plotW / sPts.length;
@@ -1020,10 +1054,9 @@
       }));
     });
 
-    svg.appendChild(svgEl('text', { x: padL, y: H - 6, fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)' }, fmtDateShort(sPts[0].date)));
-    svg.appendChild(svgEl('text', { x: W - padR, y: H - 6, 'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': 10, 'font-family': 'var(--board-font)' }, fmtDateShort(sPts[sPts.length - 1].date)));
+    svg.appendChild(svgEl('text', { x: padL, y: H - 6, fill: 'var(--board-muted)', 'font-size': FS, 'font-family': 'var(--board-font)' }, fmtDateShort(sPts[0].date)));
+    svg.appendChild(svgEl('text', { x: W - padR, y: H - 6, 'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': FS, 'font-family': 'var(--board-font)' }, fmtDateShort(sPts[sPts.length - 1].date)));
     box.appendChild(svg);
-    note.append(el('span', '', 'Grüne Linie: 7 Stunden Ziel'), el('span', '', 'Gelb: unter 7 h'));
   }
 
   // ---- 5. Shoes ----
@@ -1109,28 +1142,54 @@
       return { year: y.year, pts, isCur: y.year === curYear };
     });
 
+    // The years' rows first, with the line each is drawn with: the chart takes the room they leave.
+    const curEntry = years.find((y) => y.year === curYear);
+    for (const y of years) {
+      const card = el('div', 'card');
+      const top = el('div', 'card-row');
+      const left = el('div', 'hero-num-row');
+      if (cumSeries.some((c) => c.year === y.year)) left.appendChild(el('span', y.year === curYear ? 'yr-sw' : 'yr-sw old'));
+      left.appendChild(el('span', 'card-title', String(y.year)));
+      if (y.year !== curYear && curEntry) {
+        const diff = curEntry.ytdKm - y.ytdKm;
+        const sign = diff >= 0 ? '+' : '';
+        left.appendChild(el('span', `delta ${diff >= 0 ? 'up' : 'down'}`, `${curYear} YTD: ${sign}${fmtNum(diff, 0)} km`));
+      }
+      top.append(left, el('div', 'card-val', `${fmtNum(y.totalKm, 0)} km`));
+      card.appendChild(top);
+
+      const meta = el('div', 'meta-row');
+      meta.textContent = `${y.runs} Läufe · Ø ${fmtNum(y.avgKm, 1)} km/Lauf · Längster: ${fmtNum(y.longestKm, 1)} km · Bis heute: ${fmtNum(y.ytdKm, 0)} km`;
+      card.appendChild(meta);
+      list.appendChild(card);
+    }
+
+    const { W, H } = chartArea(chartBox);
+    if (!W) return;
     const maxY = Math.max(100, ...cumSeries.flatMap((s) => s.pts));
-    const W = 520, H = 140, padL = 38, padR = 18, padT = 14, padB = 22;
+    const padL = 38, padR = 18, padT = 14, padB = 24;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const xOf = (m) => padL + (m / 11) * plotW;
     const yOf = (v) => padT + plotH * (1 - v / maxY);
-    const svg = svgEl('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}` });
+    const svg = chartSvg(W, H);
 
     for (const frac of [0, 0.5, 1]) {
       const val = Math.round(maxY * frac);
       const y = yOf(val);
       svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: 'var(--board-border)', 'stroke-width': 1 }));
       svg.appendChild(svgEl('text', {
-        x: padL - 6, y: y + 3, 'text-anchor': 'end',
-        fill: 'var(--board-muted)', 'font-size': 9.5, 'font-family': 'var(--board-font)',
+        x: padL - 6, y: y + 4, 'text-anchor': 'end',
+        fill: 'var(--board-muted)', 'font-size': FS, 'font-family': 'var(--board-font)',
       }, `${val}`));
     }
 
-    for (let m = 0; m < 12; m += 2) {
+    // A month's name every 40 px or more.
+    const step = Math.max(1, Math.ceil(12 / Math.max(1, Math.floor(plotW / 40))));
+    for (let m = 0; m < 12; m += step) {
       svg.appendChild(svgEl('text', {
-        x: xOf(m), y: H - 5, 'text-anchor': 'middle',
-        fill: 'var(--board-muted)', 'font-size': 9.5, 'font-family': 'var(--board-font)',
+        x: xOf(m), y: H - 6, 'text-anchor': 'middle',
+        fill: 'var(--board-muted)', 'font-size': FS, 'font-family': 'var(--board-font)',
       }, MONTHS_SHORT[m]));
     }
 
@@ -1154,26 +1213,6 @@
       }));
     });
     chartBox.appendChild(svg);
-
-    const curEntry = years.find((y) => y.year === curYear);
-    for (const y of years) {
-      const card = el('div', 'card');
-      const top = el('div', 'card-row');
-      const left = el('div', 'hero-num-row');
-      left.appendChild(el('span', 'card-title', String(y.year)));
-      if (y.year !== curYear && curEntry) {
-        const diff = curEntry.ytdKm - y.ytdKm;
-        const sign = diff >= 0 ? '+' : '';
-        left.appendChild(el('span', `delta ${diff >= 0 ? 'up' : 'down'}`, `${curYear} YTD: ${sign}${fmtNum(diff, 0)} km`));
-      }
-      top.append(left, el('div', 'card-val', `${fmtNum(y.totalKm, 0)} km`));
-      card.appendChild(top);
-
-      const meta = el('div', 'meta-row');
-      meta.textContent = `${y.runs} Läufe · Ø ${fmtNum(y.avgKm, 1)} km/Lauf · Längster: ${fmtNum(y.longestKm, 1)} km · Bis heute: ${fmtNum(y.ytdKm, 0)} km`;
-      card.appendChild(meta);
-      list.appendChild(card);
-    }
   }
 
   // The one line of a frame at most 100 px high: this year's kilometres, and the last run.
@@ -1248,6 +1287,17 @@
   board.onData((data) => {
     currentData = data;
     render();
+  });
+
+  // The charts are drawn again for their new box when the window changes size.
+  let redraw = 0;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(redraw);
+    redraw = requestAnimationFrame(() => {
+      if (!hasPayload(currentData)) return;
+      if (activeTab === 'trends') renderTrends(currentData);
+      else if (activeTab === 'years') renderYears(currentData);
+    });
   });
 </script>
 </body>
