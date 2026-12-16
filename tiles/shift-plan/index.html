@@ -66,6 +66,25 @@
     .caption, .lead, .lineup, .more, .hint, .example, .t-empty, .t-detail { display: none !important; }
     .line { display: block; }
   }
+  /* Under a finger (manual: phone): the cross that takes a person off the team takes 44 px. On a phone the
+     week's plan gives each person a row of their own name above their seven days, so that the days take the
+     whole width and every day and shift is 44 px; on the smallest phones the plan reaches a little into the
+     margin for that. */
+  @media (pointer: coarse) {
+    .x-del { min-width: 44px !important; min-height: 44px !important; }
+  }
+  @media (pointer: coarse) and (max-width: 560px) {
+    .plan { display: block; }
+    .plan tr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .plan th.who { display: none; }
+    .plan td.who { grid-column: 1 / -1; padding: 8px 0 2px; }
+    .plan th, .plan td { padding: 0; }
+    .plan th button, .cell { min-height: 44px; }
+    .plan td .cell { padding: 2px; background-clip: content-box; }
+  }
+  @media (pointer: coarse) and (max-width: 340px) {
+    .plan { margin: 0 -10px; width: calc(100% + 20px); }
+  }
 </style>
 </head>
 <body>
