@@ -49,6 +49,20 @@
     .when, .lead, .roles, .more, .hint, .example, .mine-chip, .t-empty, .t-detail { display: none !important; }
     .line { display: block; }
   }
+  /* Under a finger (manual: phone): "I'll do it", the crosses, the names written in by hand and the
+     links to edit or delete a date take 44 px. Where a role's row is too narrow, its button goes below the
+     names, and on a small phone the role to write a name in for stands on a row of its own. */
+  @media (pointer: coarse) {
+    .role .take { min-height: 44px; }
+    .x { min-width: 44px; min-height: 44px; }
+    .link { min-height: 44px; min-width: 44px; text-align: left; }
+    .date .role .who { flex: 1 1 7em; }
+    .date .role .take { margin-left: auto; }
+  }
+  @media (pointer: coarse) and (max-width: 420px) {
+    .hand { flex-wrap: wrap; }
+    .hand > select { flex: 1 1 100% !important; }
+  }
 </style>
 </head>
 <body>
