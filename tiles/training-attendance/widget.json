@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Training attendance",
+  "description": "The coming trainings and matches: everyone answers in, out or maybe with one tap, and the trainer sees the count and who has not answered.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}
