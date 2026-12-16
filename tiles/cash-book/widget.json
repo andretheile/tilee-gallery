@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "title": "Cash book",
+  "description": "Income and spending with a category and a note, the balance, and a month and a year view. Paste rows from a spreadsheet and copy them back.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1
+}

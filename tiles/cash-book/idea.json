@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "size": {
+    "w": 3,
+    "h": 3
+  },
+  "tags": [
+    "club",
+    "association",
+    "cash",
+    "money",
+    "treasurer",
+    "budget",
+    "spreadsheet",
+    "group",
+    "small-business"
+  ],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Cash book",
+    "description": "The cash box of a club, a kiosk, a class trip or a small office: what came in and went out, with a category and a note, the balance, and a month and a year view. Paste rows from Excel or LibreOffice and copy them back for the yearly report. Share it to view with whoever should see the money. A simple book for a group, not bookkeeping for the tax office, and no place for bank details."
+  },
+  "de": {
+    "title": "Kassenbuch",
+    "description": "Die Kasse eines Vereins, eines Kiosks, einer Klassenfahrt oder eines kleinen Büros: was hereinkam und hinausging, mit Kategorie und Notiz, der Kassenstand und ein Monats- und ein Jahresblick. Füg Zeilen aus Excel oder LibreOffice ein und kopier sie für den Jahresbericht zurück. Teil es zum Ansehen mit allen, die das Geld sehen sollen. Ein einfaches Buch für eine Gruppe, keine Buchhaltung fürs Finanzamt und kein Ort für Bankdaten."
+  }
+}

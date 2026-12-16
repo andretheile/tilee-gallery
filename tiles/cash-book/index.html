@@ -1,0 +1,673 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  :root:not([data-view='cover']) body > * { flex-shrink: 0; }
+  p { margin: 0; }
+  .caption { font-size: var(--t-s); }
+  .lead { font-size: var(--t-2xl); font-weight: 650; line-height: 1.1; }
+  .lead.minus { color: var(--board-danger); }
+  .month { font-size: var(--t-s); display: flex; gap: 10px; flex-wrap: wrap; }
+  .in { color: var(--board-success); }
+  .out { color: var(--board-danger); }
+  .last { list-style: none; margin: 0; padding: 0; font-size: var(--t-s); }
+  .last li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+  .last li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .last li span:last-child { flex: none; white-space: nowrap; }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .error, .notice { font-size: var(--t-s); }
+  .error { color: var(--board-danger); }
+  .example { align-self: flex-start; }
+
+  .detail { display: flex; flex-direction: column; gap: 10px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .nav { display: flex; align-items: center; gap: 4px; }
+  .nav strong { font-size: var(--t-l); min-width: 8.5em; text-align: center; }
+  .icon { min-width: 40px; }
+  .seg { display: flex; gap: 6px; }
+  .seg button[aria-pressed='true'] { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+  .sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .sums div { padding: 8px; border: 1px solid var(--board-border); border-radius: var(--t-radius); }
+  .sums b { display: block; font-size: var(--t-l); }
+  .entries { list-style: none; margin: 0; padding: 0; }
+  .entry .body { flex: 1; min-width: 0; }
+  .entry .what { overflow-wrap: anywhere; }
+  .entry .sub { font-size: var(--t-xs); }
+  .entry .amount { font-weight: 650; white-space: nowrap; }
+  .del { border: 0; background: none; color: var(--board-muted); cursor: pointer; font-size: var(--t-xl); min-width: 36px; min-height: 36px; border-radius: 50%; }
+  .del.armed { background: var(--board-danger); color: var(--board-surface); }
+  .cats { width: 100%; border-collapse: collapse; font-size: var(--t-s); }
+  .cats td, .cats th { padding: 5px 4px; border-bottom: 1px solid var(--board-border); text-align: right; }
+  .cats td:first-child, .cats th:first-child { text-align: left; }
+  .bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; align-items: end; height: 70px; }
+  .bars div { display: flex; gap: 1px; align-items: end; height: 100%; }
+  .bars span { flex: 1; border-radius: 2px 2px 0 0; min-height: 1px; }
+  .bars .bi { background: var(--board-success); }
+  .bars .bo { background: var(--board-danger); }
+  .months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; font-size: var(--t-xs); text-align: center; color: var(--board-muted); }
+  .section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--board-border); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid .wide { grid-column: 1 / -1; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  label.notice { display: flex; flex-direction: column; gap: 2px; color: var(--board-muted); }
+  textarea.t-field { min-height: 90px; resize: vertical; font-size: var(--t-s); }
+  .preview { overflow-x: auto; border: 1px solid var(--board-border); border-radius: var(--t-radius); }
+  .preview table { border-collapse: collapse; font-size: var(--t-xs); width: 100%; }
+  .preview th, .preview td { padding: 4px 6px; border-bottom: 1px solid var(--board-border); text-align: left; white-space: nowrap; }
+  .preview select { font-size: var(--t-xs); padding: 2px; min-height: 0; min-width: 7.5em; }
+  .preview tr.skip td { color: var(--board-muted); text-decoration: line-through; }
+  body.read-only .edit { display: none !important; }
+
+  @media (max-height: 170px) { :root[data-view='cover'] .last, :root[data-view='cover'] .example { display: none; } }
+  @media (max-height: 120px) { :root[data-view='cover'] .caption { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .caption, .lead, .month, .last, .example, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip example" id="example" hidden></span>
+<p class="line" id="line"></p>
+<p class="caption t-muted t-cover" id="caption"></p>
+<p class="lead t-cover" id="lead"></p>
+<p class="month t-cover" id="month"></p>
+<ul class="last t-cover" id="last"></ul>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+
+<div class="t-detail detail" id="detail">
+  <div class="head">
+    <div class="seg" id="seg"></div>
+    <div class="nav">
+      <button class="t-button icon" type="button" id="prev" aria-label="‹">‹</button>
+      <strong id="period"></strong>
+      <button class="t-button icon" type="button" id="next" aria-label="›">›</button>
+    </div>
+  </div>
+  <div class="sums" id="sums"></div>
+  <div id="year-view" hidden style="display:flex;flex-direction:column;gap:8px">
+    <div class="bars" id="bars" role="img"></div>
+    <div class="months" id="months"></div>
+    <table class="cats" id="cats"></table>
+  </div>
+  <ul class="entries" id="entries"></ul>
+  <p class="t-muted notice" id="none" hidden></p>
+
+  <div class="section edit">
+    <p class="t-label" id="add-title"></p>
+    <form class="grid" id="add" autocomplete="off">
+      <div class="seg wide" id="kind"></div>
+      <input class="t-field" id="f-amount" inputmode="decimal" required>
+      <input class="t-field" id="f-date" type="date" required>
+      <input class="t-field" id="f-cat" maxlength="40" list="cats-list">
+      <input class="t-field" id="f-note" maxlength="120">
+      <button class="t-button t-primary wide" type="submit" id="f-add"></button>
+    </form>
+    <datalist id="cats-list"></datalist>
+  </div>
+
+  <div class="section">
+    <p class="t-label" id="sheet-title"></p>
+    <div class="tools">
+      <button class="t-button edit" type="button" id="paste-open"></button>
+      <button class="t-button" type="button" id="copy"></button>
+      <button class="t-button" type="button" id="csv-open"></button>
+    </div>
+    <p class="t-muted notice" id="copied" role="status" hidden></p>
+    <div id="paste" hidden style="display:flex;flex-direction:column;gap:8px">
+      <p class="t-muted notice" id="paste-text"></p>
+      <textarea class="t-field" id="paste-field" spellcheck="false"></textarea>
+      <label class="notice" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="heading"> <span id="heading-text"></span></label>
+      <div class="preview" id="preview" hidden></div>
+      <p class="t-muted notice" id="paste-sum"></p>
+      <div class="tools">
+        <button class="t-button t-primary" type="button" id="paste-add" disabled></button>
+        <button class="t-button" type="button" id="paste-cancel"></button>
+      </div>
+    </div>
+    <div id="csv" hidden style="display:flex;flex-direction:column;gap:6px">
+      <p class="t-muted notice" id="csv-text"></p>
+      <textarea class="t-field" id="csv-field" readonly spellcheck="false"></textarea>
+      <div class="tools"><button class="t-button" type="button" id="csv-copy"></button></div>
+    </div>
+  </div>
+
+  <div class="section edit">
+    <p class="t-label" id="settings-title"></p>
+    <form class="grid" id="settings" autocomplete="off">
+      <label class="notice"><span id="s-start-label"></span><input class="t-field" id="s-start" inputmode="decimal"></label>
+      <label class="notice"><span id="s-cur-label"></span><input class="t-field" id="s-cur" maxlength="4"></label>
+      <button class="t-button wide" type="submit" id="s-save"></button>
+    </form>
+    <div class="tools"><button class="t-button" type="button" id="start-empty" hidden></button></div>
+  </div>
+  <p class="t-muted notice" id="limits"></p>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "currency": string,                 a short sign such as "€"
+  //   "start": number,                    the balance before the first entry (the cash box when the book began)
+  //   "entries": [ { "id": string, "date": "YYYY-MM-DD", "amount": number, "category": string, "note": string } ],
+  //                                       amount > 0 came in, amount < 0 went out
+  //   "example"?: true                    made-up example data; "Start empty" clears it
+  // }
+  // A date may also be written "@today-3d" (the example is): that day counted from the viewer's today;
+  // the next change stores it as a real date.
+  // A simple book of a club's or a group's cash: not bookkeeping for the tax office, and no bank details.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', balance: 'Balance', example: 'Example', inOut: '{month}: {in} in · {out} out', line: 'Balance {sum} · {month} {in} in, {out} out',
+      emptyTitle: 'No entries yet', emptyText: 'Open the tile to write the first income or spending.',
+      month: 'Month', year: 'Year', income: 'In', spending: 'Out', net: 'Result', none: 'Nothing in this period.', other: 'Other',
+      addTitle: 'New entry', amount: 'Amount', date: 'Date', category: 'Category', note: 'Note (optional)', add: 'Add', remove: 'Delete {what}', confirm: 'Tap again to delete',
+      sheetTitle: 'Spreadsheet', pasteOpen: 'Paste from a spreadsheet', copy: 'Copy for a spreadsheet', csvOpen: 'Show as CSV', csvCopy: 'Copy',
+      copied: 'Copied {n} rows of {period}. Paste them into a spreadsheet.', notCopied: 'This browser did not copy. Select the text below and copy it yourself.',
+      csvText: 'The entries of {period} as CSV. A tile cannot download files: copy it and save it with a text editor as a .csv file.',
+      pasteText: 'Select the rows in Excel or LibreOffice (with the heading line, if there is one), copy them and paste them here. A row needs a date and an amount; separate columns for in and out work too.',
+      heading: 'The first line is headings', pasteAdd: 'Add {n} rows', pasteNone: 'Add rows', cancel: 'Cancel', pasteSum: '{ok} entries, {skip} skipped (no date or amount)',
+      col: { ignore: '–', date: 'Date', amount: 'Amount', in: 'In', out: 'Out', category: 'Category', note: 'Note' },
+      settingsTitle: 'Settings', start: 'Balance before the first entry', currency: 'Currency', save: 'Save', startEmpty: 'Start empty (remove the example)',
+      limits: 'A simple cash book for a group: not bookkeeping for the tax office. Everyone the tile is shared with sees every entry; write no bank details or names of people who paid into it unless they agreed.',
+      heads: { date: ['date', 'day', 'booking date'], amount: ['amount', 'sum', 'value', 'total'], in: ['in', 'income', 'received', 'credit', 'deposit'], out: ['out', 'spending', 'expense', 'expenses', 'paid', 'debit', 'withdrawal'], category: ['category', 'account', 'type', 'group'], note: ['note', 'notes', 'description', 'text', 'purpose', 'what', 'comment'] },
+    },
+    de: {
+      locale: 'de-DE', balance: 'Kassenstand', example: 'Beispiel', inOut: '{month}: {in} ein · {out} aus', line: 'Kassenstand {sum} · {month} {in} ein, {out} aus',
+      emptyTitle: 'Noch keine Buchungen', emptyText: 'Öffne die Kachel und trag die erste Einnahme oder Ausgabe ein.',
+      month: 'Monat', year: 'Jahr', income: 'Ein', spending: 'Aus', net: 'Ergebnis', none: 'Nichts in diesem Zeitraum.', other: 'Sonstiges',
+      addTitle: 'Neue Buchung', amount: 'Betrag', date: 'Datum', category: 'Kategorie', note: 'Notiz (freiwillig)', add: 'Eintragen', remove: '{what} löschen', confirm: 'Noch einmal tippen zum Löschen',
+      sheetTitle: 'Tabelle', pasteOpen: 'Aus einer Tabelle einfügen', copy: 'Für eine Tabelle kopieren', csvOpen: 'Als CSV zeigen', csvCopy: 'Kopieren',
+      copied: '{n} Zeilen von {period} kopiert. Füg sie in eine Tabelle ein.', notCopied: 'Dieser Browser hat nicht kopiert. Markier den Text unten und kopier ihn selbst.',
+      csvText: 'Die Buchungen von {period} als CSV. Eine Kachel kann keine Dateien herunterladen: kopier den Text und speicher ihn mit einem Texteditor als .csv-Datei.',
+      pasteText: 'Markier die Zeilen in Excel oder LibreOffice (mit der Überschriftenzeile, wenn es eine gibt), kopier sie und füg sie hier ein. Eine Zeile braucht ein Datum und einen Betrag; getrennte Spalten für Ein und Aus gehen auch.',
+      heading: 'Die erste Zeile sind Überschriften', pasteAdd: '{n} Zeilen übernehmen', pasteNone: 'Zeilen übernehmen', cancel: 'Abbrechen', pasteSum: '{ok} Buchungen, {skip} übersprungen (kein Datum oder Betrag)',
+      col: { ignore: '–', date: 'Datum', amount: 'Betrag', in: 'Einnahme', out: 'Ausgabe', category: 'Kategorie', note: 'Notiz' },
+      settingsTitle: 'Einstellungen', start: 'Stand vor der ersten Buchung', currency: 'Währung', save: 'Speichern', startEmpty: 'Leer anfangen (Beispiel entfernen)',
+      limits: 'Ein einfaches Kassenbuch für eine Gruppe: keine Buchhaltung fürs Finanzamt. Alle, mit denen die Kachel geteilt ist, sehen jede Buchung; schreib keine Bankdaten hinein und keine Namen von Zahlenden, wenn sie nicht zugestimmt haben.',
+      heads: { date: ['datum', 'tag', 'buchungsdatum', 'belegdatum'], amount: ['betrag', 'summe', 'wert'], in: ['einnahme', 'einnahmen', 'ein', 'eingang', 'haben', 'soll ein'], out: ['ausgabe', 'ausgaben', 'aus', 'ausgang', 'soll'], category: ['kategorie', 'konto', 'art', 'bereich', 'gruppe'], note: ['notiz', 'text', 'beschreibung', 'verwendungszweck', 'zweck', 'bemerkung', 'buchungstext'] },
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return null;
+    if (DATE.test(value)) return value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : null;
+  }
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : 0);
+  const monthName = (ym, long) => new Date(`${ym}-15T12:00:00`).toLocaleDateString(T.locale, { month: long ? 'long' : 'short', year: long ? 'numeric' : undefined });
+  const dateText = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, { day: 'numeric', month: 'short' });
+  // ---- the bridge to a spreadsheet: no library, nothing leaves the page but through the clipboard
+  // Cells copied in Excel, LibreOffice or Numbers arrive as lines of cells split by tabs; a cell with
+  // a tab, a line break or a quote comes in quotes, with quotes doubled. A CSV line (; or ,) is read too.
+  function readCells(text) {
+    const src = String(text || '').replace(/\r\n?/g, '\n');
+    const firstLine = src.split('\n').find((l) => l.trim()) || '';
+    const sep = firstLine.includes('\t') ? '\t' : (firstLine.split(';').length > firstLine.split(',').length ? ';' : (firstLine.includes(',') && !/\d,\d/.test(firstLine) ? ',' : '\t'));
+    const rows = [];
+    let row = [], cell = '', quoted = false, i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (quoted) {
+        if (ch === '"' && src[i + 1] === '"') { cell += '"'; i += 2; continue; }
+        if (ch === '"') { quoted = false; i++; continue; }
+        cell += ch; i++; continue;
+      }
+      if (ch === '"' && cell.trim() === '') { quoted = true; cell = ''; i++; continue; }
+      if (ch === sep) { row.push(cell); cell = ''; i++; continue; }
+      if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; i++; continue; }
+      cell += ch; i++;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    // Empty lines are no rows; a line break inside a cell becomes a space.
+    return rows.map((r) => r.map((c) => c.replace(/\s*\n\s*/g, ' ').trim())).filter((r) => r.some((c) => c !== ''));
+  }
+  // An amount as either way of writing it: 1.234,56 and 1,234.56, a sign or brackets, a currency sign.
+  // `comma` says which of . and , is the decimal sign where one cell alone cannot tell (1.234).
+  function readAmount(text, comma) {
+    let s = String(text || '').replace(/[\s  ']/g, '').replace(/[€$£¥]|EUR|CHF|USD|GBP/gi, '');
+    if (!s) return null;
+    let sign = 1;
+    if (/^\(.*\)$/.test(s)) { sign = -1; s = s.slice(1, -1); }
+    if (/^[-−–]/.test(s)) { sign = -sign; s = s.slice(1); } else if (s.startsWith('+')) s = s.slice(1);
+    if (/[-−–]$/.test(s)) { sign = -sign; s = s.slice(0, -1); }
+    if (!/^[\d.,]+$/.test(s)) return null;
+    const lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
+    let decimal = null;
+    if (lastDot >= 0 && lastComma >= 0) decimal = lastDot > lastComma ? '.' : ',';
+    else if (lastComma >= 0) decimal = s.split(',').length === 2 && (s.length - lastComma - 1 !== 3 || comma) ? ',' : null;
+    else if (lastDot >= 0) decimal = s.split('.').length === 2 && (s.length - lastDot - 1 !== 3 || !comma) ? '.' : null;
+    const whole = decimal ? s.slice(0, s.lastIndexOf(decimal)) : s;
+    const frac = decimal ? s.slice(s.lastIndexOf(decimal) + 1) : '';
+    const n = Number(whole.replace(/[.,]/g, '') + (frac ? '.' + frac : ''));
+    return Number.isFinite(n) ? Math.round(sign * n * 100) / 100 : null;
+  }
+  // Whether a column of amounts writes the decimal with a comma: told by its own cells where one can.
+  function commaColumn(cells) {
+    for (const c of cells) {
+      const s = String(c || '');
+      const d = s.lastIndexOf('.'), k = s.lastIndexOf(',');
+      if (d >= 0 && k >= 0) return k > d;
+      if (k >= 0 && !/,\d{3}(\D|$)/.test(s)) return true;
+      if (d >= 0 && !/\.\d{3}(\D|$)/.test(s)) return false;
+    }
+    return lang === 'de';
+  }
+  // A date as either way of writing it: 24.12.2026, 24.12.26, 2026-12-24, 24/12/2026 or 12/24/2026.
+  function readDate(text, monthFirst) {
+    const s = String(text || '').trim();
+    let y, m, d, r;
+    if ((r = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(s))) [y, m, d] = [r[1], r[2], r[3]];
+    else if ((r = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(s))) [d, m, y] = [r[1], r[2], r[3]];
+    else if ((r = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s))) [d, m, y] = monthFirst ? [r[2], r[1], r[3]] : [r[1], r[2], r[3]];
+    else return null;
+    y = Number(y); m = Number(m); d = Number(d);
+    if (y < 100) y += 2000;
+    const date = new Date(Date.UTC(y, m - 1, d));
+    if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+    return date.toISOString().slice(0, 10);
+  }
+  // Whether a column of dates with slashes puts the month first: only when a cell says so (13/…).
+  function monthFirstColumn(cells) {
+    for (const c of cells) {
+      const r = /^(\d{1,2})\/(\d{1,2})\//.exec(String(c || '').trim());
+      if (r && Number(r[1]) > 12) return false;
+      if (r && Number(r[2]) > 12) return true;
+    }
+    return /^en-US/i.test(navigator.language || '');
+  }
+  const looksDate = (c) => readDate(c, false) !== null || readDate(c, true) !== null;
+  const looksAmount = (c) => /\d/.test(c) && readAmount(c, false) !== null;
+
+  // Rows back out: tabs for a spreadsheet's cells, or CSV in the way the viewer's spreadsheet reads it
+  // (; and a decimal comma in German, , and a decimal point in English).
+  const DECIMAL = lang === 'de' ? ',' : '.';
+  const plainNumber = (n) => (Math.round(n * 100) / 100).toFixed(2).replace('.', DECIMAL);
+  function asTsv(rows) {
+    return rows.map((r) => r.map((c) => { const s = String(c ?? ''); return /[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join('\t')).join('\n');
+  }
+  function asCsv(rows) {
+    const sep = lang === 'de' ? ';' : ',';
+    return rows.map((r) => r.map((c) => { const s = String(c ?? ''); return s.includes(sep) || /[\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(sep)).join('\r\n');
+  }
+  // The frame may not write the clipboard through navigator.clipboard (the board does not allow it to
+  // a tile), but the browser's copy of a selection in the person's own press works.
+  function copyText(text, field) {
+    const area = field || document.createElement('textarea');
+    if (!field) {
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+      document.body.append(area);
+    }
+    area.focus();
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    if (!field) area.remove();
+    return ok;
+  }
+  const money = (n, signed) => {
+    const s = Math.abs(n).toLocaleString(T.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const sign = n < 0 ? '−' : signed && n > 0 ? '+' : '';
+    return view.currency ? (lang === 'de' ? `${sign}${s} ${view.currency}` : `${sign}${view.currency}${s}`) : sign + s;
+  };
+
+  // ---- the data
+  function normalize(data) {
+    const d = asObject(data);
+    const entries = (Array.isArray(d.entries) ? d.entries : []).map(asObject)
+      .filter((e) => typeof e.id === 'string' && realDate(e.date) && typeof e.amount === 'number' && Number.isFinite(e.amount))
+      .map((e) => ({ id: e.id, date: realDate(e.date), amount: num(e.amount), category: typeof e.category === 'string' ? e.category : '', note: typeof e.note === 'string' ? e.note : '' }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    return { currency: typeof d.currency === 'string' ? d.currency.slice(0, 4) : '€', start: num(d.start), entries, example: d.example === true };
+  }
+  const forStore = (s) => { const out = { currency: s.currency, start: s.start, entries: s.entries }; if (s.example) out.example = true; return out; };
+  const balance = (s) => num(s.start + s.entries.reduce((a, e) => a + e.amount, 0));
+  function sums(list) {
+    let i = 0, o = 0;
+    for (const e of list) if (e.amount > 0) i += e.amount; else o -= e.amount;
+    return { in: num(i), out: num(o), net: num(i - o) };
+  }
+
+  // ---- changes
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function failed(err) {
+    $('error').textContent = err && err.message ? err.message : String(err);
+    $('error').hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000);
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => forStore(fn(normalize(data)))))
+      .then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  const addEntries = (list) => (s) => ({ ...s, entries: [...s.entries, ...list.filter((n) => !s.entries.some((e) => e.id === n.id))] });
+  const dropEntry = (id) => (s) => ({ ...s, entries: s.entries.filter((e) => e.id !== id) });
+
+  // ---- drawing
+  let mode = 'month';
+  let month = today().slice(0, 7);
+  let year = today().slice(0, 4);
+  let kind = 'out';
+  let armed = null;
+  const inPeriod = () => view.entries.filter((e) => (mode === 'month' ? e.date.startsWith(month) : e.date.startsWith(year)));
+  const periodText = () => (mode === 'month' ? monthName(month, true) : year);
+  const what = (e) => [e.category, e.note].filter(Boolean).join(' · ') || T.other;
+
+  function entryRow(e) {
+    const li = document.createElement('li');
+    li.className = 't-row entry';
+    const body = document.createElement('div');
+    body.className = 'body';
+    const w = document.createElement('div');
+    w.className = 'what';
+    w.textContent = e.note || e.category || T.other;
+    const sub = document.createElement('div');
+    sub.className = 'sub t-muted';
+    sub.textContent = [dateText(e.date), e.note ? e.category : ''].filter(Boolean).join(' · ');
+    body.append(w, sub);
+    const amount = document.createElement('span');
+    amount.className = e.amount > 0 ? 'amount in' : 'amount out';
+    amount.textContent = money(e.amount, true);
+    li.append(body, amount);
+    if (!board.readOnly) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = armed === e.id ? 'del armed' : 'del';
+      del.textContent = '×';
+      del.setAttribute('aria-label', armed === e.id ? T.confirm : fill(T.remove, { what: what(e) }));
+      del.addEventListener('click', () => { if (armed !== e.id) { armed = e.id; render(); return; } armed = null; change(dropEntry(e.id)); });
+      li.append(del);
+    }
+    return li;
+  }
+
+  function yearView(list) {
+    const per = Array.from({ length: 12 }, () => ({ in: 0, out: 0 }));
+    for (const e of list) { const m = Number(e.date.slice(5, 7)) - 1; if (e.amount > 0) per[m].in += e.amount; else per[m].out -= e.amount; }
+    const top = Math.max(1, ...per.map((p) => Math.max(p.in, p.out)));
+    $('bars').replaceChildren(...per.map((p) => {
+      const d = document.createElement('div');
+      const a = document.createElement('span'); a.className = 'bi'; a.style.height = `${(100 * p.in) / top}%`;
+      const b = document.createElement('span'); b.className = 'bo'; b.style.height = `${(100 * p.out) / top}%`;
+      d.append(a, b);
+      return d;
+    }));
+    $('bars').setAttribute('aria-label', per.map((p, i) => `${monthName(`${year}-${String(i + 1).padStart(2, '0')}`)}: ${money(p.in)} / ${money(-p.out)}`).join('; '));
+    $('months').replaceChildren(...per.map((_, i) => { const s = document.createElement('span'); s.textContent = monthName(`${year}-${String(i + 1).padStart(2, '0')}`).slice(0, 1); return s; }));
+    const cats = new Map();
+    for (const e of list) { const k = e.category || T.other; const c = cats.get(k) || { in: 0, out: 0 }; if (e.amount > 0) c.in += e.amount; else c.out -= e.amount; cats.set(k, c); }
+    const head = document.createElement('tr');
+    for (const t of [T.category, T.income, T.spending]) { const th = document.createElement('th'); th.textContent = t; head.append(th); }
+    const rows = [...cats.entries()].sort((a, b) => (b[1].in + b[1].out) - (a[1].in + a[1].out)).map(([k, c]) => {
+      const tr = document.createElement('tr');
+      for (const [t, cls] of [[k, ''], [c.in ? money(c.in) : '', 'in'], [c.out ? money(-c.out) : '', 'out']]) { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; tr.append(td); }
+      return tr;
+    });
+    $('cats').replaceChildren(head, ...rows);
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const has = view.entries.length > 0 || view.start !== 0;
+    const bal = balance(view);
+    const thisMonth = today().slice(0, 7);
+    const m = sums(view.entries.filter((e) => e.date.startsWith(thisMonth)));
+    $('example').hidden = !view.example;
+    $('example').textContent = T.example;
+    $('empty').hidden = !loaded || has;
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = T.emptyText;
+    for (const id of ['caption', 'lead', 'month', 'last']) $(id).hidden = !has;
+    $('caption').textContent = T.balance;
+    $('lead').textContent = money(bal);
+    $('lead').classList.toggle('minus', bal < 0);
+    const a = document.createElement('span'); a.className = 'in'; a.textContent = money(m.in, true);
+    const b = document.createElement('span'); b.className = 'out'; b.textContent = money(-m.out);
+    const mn = document.createElement('span'); mn.className = 't-muted'; mn.textContent = monthName(thisMonth, true).split(' ')[0];
+    $('month').replaceChildren(mn, a, b);
+    $('last').replaceChildren(...view.entries.slice(-3).reverse().map((e) => {
+      const li = document.createElement('li');
+      const x = document.createElement('span'); x.textContent = `${dateText(e.date)} · ${e.note || e.category || T.other}`;
+      const y = document.createElement('span'); y.className = e.amount > 0 ? 'in' : 'out'; y.textContent = money(e.amount, true);
+      li.append(x, y);
+      return li;
+    }));
+    $('line').textContent = has ? fill(T.line, { sum: money(bal), month: monthName(thisMonth, true).split(' ')[0], in: money(m.in), out: money(m.out) }) : T.emptyTitle;
+    if (!COVER) {
+      const list = inPeriod();
+      const s = sums(list);
+      $('seg').replaceChildren(...[['month', T.month], ['year', T.year]].map(([k, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 't-button'; btn.textContent = label;
+        btn.setAttribute('aria-pressed', String(mode === k));
+        btn.addEventListener('click', () => { mode = k; if (k === 'month') month = `${year}-${month.slice(5)}`; else year = month.slice(0, 4); render(); });
+        return btn;
+      }));
+      $('period').textContent = periodText();
+      $('sums').replaceChildren(...[[T.income, money(s.in), 'in'], [T.spending, money(-s.out), 'out'], [T.net, money(s.net, true), s.net < 0 ? 'out' : '']].map(([label, value, cls]) => {
+        const d = document.createElement('div');
+        const l = document.createElement('span'); l.className = 't-label'; l.textContent = label;
+        const v = document.createElement('b'); v.textContent = value; if (cls) v.className = cls;
+        d.append(l, v);
+        return d;
+      }));
+      $('year-view').hidden = mode !== 'year';
+      if (mode === 'year') yearView(list);
+      $('entries').hidden = mode !== 'month';
+      $('entries').replaceChildren(...list.slice().reverse().map(entryRow));
+      $('none').hidden = list.length > 0;
+      $('none').textContent = T.none;
+      $('kind').replaceChildren(...[['in', T.income], ['out', T.spending]].map(([k, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 't-button'; btn.textContent = label; btn.style.flex = '1';
+        btn.setAttribute('aria-pressed', String(kind === k));
+        btn.addEventListener('click', () => { kind = k; render(); });
+        return btn;
+      }));
+      $('cats-list').replaceChildren(...[...new Set(view.entries.map((e) => e.category).filter(Boolean))].map((c) => { const o = document.createElement('option'); o.value = c; return o; }));
+      $('start-empty').hidden = !view.example;
+      if (document.activeElement !== $('s-start')) $('s-start').value = String(view.start).replace('.', DECIMAL);
+      if (document.activeElement !== $('s-cur')) $('s-cur').value = view.currency;
+      if (!$('csv').hidden) { $('csv-field').value = asCsv(sheetRows()); $('csv-text').textContent = fill(T.csvText, { period: periodText() }); }
+    }
+  }
+
+  // ---- out to a spreadsheet: the shown month or year, one row per entry, in and out in their own columns
+  function sheetRows() {
+    const head = [T.col.date, T.col.in, T.col.out, T.col.category, T.col.note];
+    return [head, ...inPeriod().map((e) => [e.date, e.amount > 0 ? plainNumber(e.amount) : '', e.amount < 0 ? plainNumber(-e.amount) : '', e.category, e.note])];
+  }
+  function notice(text) { $('copied').textContent = text; $('copied').hidden = false; setTimeout(() => { $('copied').hidden = true; }, 6000); }
+  function openCsv() { $('csv').hidden = false; $('csv-field').value = asCsv(sheetRows()); $('csv-text').textContent = fill(T.csvText, { period: periodText() }); }
+  $('copy').addEventListener('click', () => {
+    const rows = sheetRows();
+    if (copyText(asTsv(rows))) notice(fill(T.copied, { n: rows.length - 1, period: periodText() }));
+    else { openCsv(); notice(T.notCopied); }
+  });
+  $('csv-open').addEventListener('click', () => { if ($('csv').hidden) openCsv(); else $('csv').hidden = true; });
+  $('csv-copy').addEventListener('click', () => notice(copyText('', $('csv-field')) ? fill(T.copied, { n: sheetRows().length - 1, period: periodText() }) : T.notCopied));
+
+  // ---- in from a spreadsheet
+  const COLS = ['ignore', 'date', 'amount', 'in', 'out', 'category', 'note'];
+  let cells = [];
+  let roles = [];
+  const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+  function headRole(text) {
+    const h = norm(text);
+    if (!h) return null;
+    const both = [WORDS[lang], WORDS[lang === 'de' ? 'en' : 'de']];
+    for (const L of both) for (const [role, words] of Object.entries(L.heads)) if (words.includes(h)) return role;
+    for (const L of both) for (const [role, words] of Object.entries(L.heads)) if (words.some((w) => w.length > 3 && h.startsWith(w))) return role;
+    return null;
+  }
+  function looksHeading(rows) {
+    if (rows.length < 2) return false;
+    if (rows[0].some((c) => looksAmount(c) || looksDate(c))) return false;
+    return rows[0].some((c) => headRole(c)) || rows.slice(1).some((r) => r.some((c) => looksAmount(c) || looksDate(c)));
+  }
+  function guessRoles(rows, heading) {
+    const width = Math.max(...rows.map((r) => r.length));
+    const body = heading ? rows.slice(1) : rows;
+    const out = [];
+    for (let i = 0; i < width; i++) {
+      const fromHead = heading ? headRole(rows[0][i] || '') : null;
+      if (fromHead && !out.includes(fromHead)) { out.push(fromHead); continue; }
+      const col = body.map((r) => r[i] || '').filter(Boolean);
+      let role = 'ignore';
+      if (col.length && col.every(looksDate)) role = 'date';
+      else if (col.length && col.every(looksAmount)) role = 'amount';
+      else if (col.length) role = out.includes('category') || col.some((c) => c.length > 24) ? 'note' : 'category';
+      out.push(out.includes(role) && role !== 'ignore' ? 'ignore' : role);
+    }
+    // Two columns of amounts without headings: the first in, the second out.
+    return out;
+  }
+  function understood() {
+    const body = $('heading').checked ? cells.slice(1) : cells;
+    const col = (role) => roles.indexOf(role);
+    const commaOf = (role) => (col(role) >= 0 ? commaColumn(body.map((r) => r[col(role)])) : lang === 'de');
+    const comma = { amount: commaOf('amount'), in: commaOf('in'), out: commaOf('out') };
+    const monthFirst = col('date') >= 0 ? monthFirstColumn(body.map((r) => r[col('date')])) : false;
+    const get = (r, role) => (col(role) >= 0 ? r[col(role)] || '' : '');
+    return body.map((r) => {
+      const date = readDate(get(r, 'date'), monthFirst);
+      let amount = null;
+      if (col('amount') >= 0) amount = readAmount(get(r, 'amount'), comma.amount);
+      if (col('in') >= 0 || col('out') >= 0) {
+        const i = readAmount(get(r, 'in'), comma.in), o = readAmount(get(r, 'out'), comma.out);
+        if (i !== null || o !== null) amount = num((amount ?? 0) + Math.abs(i ?? 0) - Math.abs(o ?? 0));
+      }
+      return { cells: r, date, amount, category: get(r, 'category'), note: get(r, 'note'), ok: Boolean(date) && amount !== null && amount !== 0 };
+    });
+  }
+  function drawPreview() {
+    if (!cells.length) { $('preview').hidden = true; $('paste-add').disabled = true; $('paste-add').textContent = T.pasteNone; $('paste-sum').textContent = ''; return; }
+    const rows = understood();
+    const table = document.createElement('table');
+    const head = document.createElement('tr');
+    roles.forEach((role, i) => {
+      const th = document.createElement('th');
+      const select = document.createElement('select');
+      select.className = 't-field';
+      select.setAttribute('aria-label', `${i + 1}`);
+      for (const c of COLS) { const o = document.createElement('option'); o.value = c; o.textContent = T.col[c]; select.append(o); }
+      select.value = role;
+      select.addEventListener('change', () => { roles[i] = select.value; drawPreview(); });
+      th.append(select);
+      if ($('heading').checked) { const small = document.createElement('div'); small.className = 't-muted'; small.textContent = cells[0][i] || ''; th.append(small); }
+      head.append(th);
+    });
+    const th = document.createElement('th'); th.textContent = '→'; head.append(th);
+    table.append(head);
+    for (const row of rows.slice(0, 50)) {
+      const tr = document.createElement('tr');
+      if (!row.ok) tr.className = 'skip';
+      roles.forEach((_, i) => { const td = document.createElement('td'); td.textContent = row.cells[i] || ''; tr.append(td); });
+      const td = document.createElement('td');
+      if (row.ok) { td.textContent = `${row.date} · ${money(row.amount, true)}`; td.className = row.amount > 0 ? 'in' : 'out'; }
+      tr.append(td);
+      table.append(tr);
+    }
+    $('preview').replaceChildren(table);
+    $('preview').hidden = false;
+    const ok = rows.filter((r) => r.ok).length;
+    $('paste-sum').textContent = fill(T.pasteSum, { ok, skip: rows.length - ok });
+    $('paste-add').disabled = ok === 0;
+    $('paste-add').textContent = fill(T.pasteAdd, { n: ok });
+  }
+  function readPasted() {
+    cells = readCells($('paste-field').value);
+    $('heading').checked = looksHeading(cells);
+    roles = cells.length ? guessRoles(cells, $('heading').checked) : [];
+    drawPreview();
+  }
+  $('paste-field').addEventListener('input', readPasted);
+  $('heading').addEventListener('change', () => { roles = guessRoles(cells, $('heading').checked); drawPreview(); });
+  $('paste-open').addEventListener('click', () => { $('paste').hidden = !$('paste').hidden; if (!$('paste').hidden) $('paste-field').focus(); });
+  $('paste-cancel').addEventListener('click', () => { $('paste-field').value = ''; readPasted(); $('paste').hidden = true; });
+  $('paste-add').addEventListener('click', () => {
+    const base = newId();
+    const list = understood().filter((r) => r.ok).map((r, i) => ({ id: `${base}-${i}`, date: r.date, amount: r.amount, category: r.category, note: r.note }));
+    change(addEntries(list));
+    if (list.length) { mode = 'month'; month = list[list.length - 1].date.slice(0, 7); }
+    $('paste-field').value = '';
+    readPasted();
+    $('paste').hidden = true;
+  });
+
+  // ---- the forms
+  for (const [id, text] of Object.entries({ 'f-amount': T.amount, 'f-cat': T.category, 'f-note': T.note })) { $(id).placeholder = text; $(id).setAttribute('aria-label', text); }
+  $('f-date').setAttribute('aria-label', T.date);
+  $('f-date').value = today();
+  const texts = { 'add-title': T.addTitle, 'f-add': T.add, 'sheet-title': T.sheetTitle, 'paste-open': T.pasteOpen, copy: T.copy, 'csv-open': T.csvOpen, 'csv-copy': T.csvCopy,
+    'paste-text': T.pasteText, 'heading-text': T.heading, 'paste-cancel': T.cancel, 'settings-title': T.settingsTitle, 's-start-label': T.start, 's-cur-label': T.currency, 's-save': T.save, 'start-empty': T.startEmpty, limits: T.limits };
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
+  $('paste-field').setAttribute('aria-label', T.pasteOpen);
+  $('csv-field').setAttribute('aria-label', T.csvOpen);
+  function step(n) {
+    if (mode === 'month') { const d = new Date(`${month}-15T12:00:00`); d.setMonth(d.getMonth() + n); month = d.toLocaleDateString('en-CA').slice(0, 7); }
+    else year = String(Number(year) + n);
+    armed = null;
+    render();
+  }
+  $('prev').addEventListener('click', () => step(-1));
+  $('next').addEventListener('click', () => step(1));
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const amount = readAmount($('f-amount').value, lang === 'de');
+    const date = $('f-date').value;
+    if (!amount || !DATE.test(date)) return;
+    change(addEntries([{ id: newId(), date, amount: kind === 'in' ? Math.abs(amount) : -Math.abs(amount), category: $('f-cat').value.trim(), note: $('f-note').value.trim() }]));
+    $('f-amount').value = '';
+    $('f-note').value = '';
+    mode = 'month';
+    month = date.slice(0, 7);
+  });
+  $('settings').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const start = readAmount($('s-start').value, lang === 'de');
+    const currency = $('s-cur').value.trim().slice(0, 4);
+    change((s) => ({ ...s, start: start ?? s.start, currency }));
+  });
+  $('start-empty').addEventListener('click', () => change((s) => ({ ...s, start: 0, entries: [], example: false })));
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+</script>
+</body>
+</html>
