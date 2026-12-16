@@ -56,6 +56,14 @@
   @media (max-height: 200px) { .reset { display: none; } }
   @media (max-height: 150px) { ul, .more, .empty span, form { display: none; } }
   @media (max-height: 100px) { body { justify-content: center; gap: 4px; } .bar { display: none; } }
+  /* Under a finger: rows, the remove button and the buttons 44 px, the field at 16 px (a phone zooms into a smaller one). */
+  @media (pointer: coarse) {
+    li { padding: 0; }
+    .item { min-height: 44px; padding: 0; }
+    .del { width: 44px; height: 44px; }
+    form input { font-size: 16px; min-height: 44px; padding: 8px 10px; }
+    .pill { min-height: 44px; padding: 6px 16px; }
+  }
 </style>
 </head>
 <body>
