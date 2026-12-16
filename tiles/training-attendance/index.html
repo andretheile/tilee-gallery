@@ -57,6 +57,14 @@
     .when, .count, .answer, .mine, .missing, .hint, .example, .empty, .t-detail { display: none !important; }
     .line { display: block; }
   }
+  /* Under a finger (manual: phone): In, Maybe and Out, the names to press, "Who", and the links to cancel or
+     delete a date take 44 px. */
+  @media (pointer: coarse) {
+    .answer button { min-height: 44px; }
+    button.name { min-height: 44px; min-width: 44px; }
+    details summary { padding: 14px 0; }
+    .link { min-height: 44px; min-width: 44px; text-align: left; }
+  }
 </style>
 </head>
 <body>
