@@ -1,0 +1,529 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  :root:not([data-view='cover']) body > * { flex-shrink: 0; }
+  p, h2, h3 { margin: 0; }
+
+  /* The cover: the next date, the count, and one's own answer. */
+  .when { font-size: var(--t-s); color: var(--board-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+  .count .lead { font-size: var(--t-2xl); font-weight: 650; line-height: 1.1; }
+  .count .rest { color: var(--board-muted); }
+  .cancelled { color: var(--board-danger); font-weight: 600; }
+  .answer { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .answer button { min-height: 40px; padding: 6px 4px; }
+  .answer button[aria-pressed='true'] { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+  .mine, .missing { font-size: var(--t-s); }
+  .missing { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hint { font-size: var(--t-s); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line b { font-weight: 650; }
+  .error { font-size: var(--t-s); color: var(--board-danger); }
+  .example { align-self: flex-start; }
+
+  /* Opened: every coming date, who answered what, and the trainer's part. */
+  .sessions { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .session { padding: 10px 12px; border: 1px solid var(--board-border); border-radius: var(--t-radius); display: flex; flex-direction: column; gap: 8px; }
+  .session.today { border-color: var(--board-accent); }
+  .session h3 { font-size: var(--t-l); font-weight: 650; }
+  .session .sub { font-size: var(--t-s); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  details summary { cursor: pointer; font-size: var(--t-s); color: var(--board-muted); padding: 4px 0; }
+  .group { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+  .names { display: flex; flex-wrap: wrap; gap: 4px; }
+  .name { font-size: var(--t-s); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--board-border); background: none; }
+  button.name { cursor: pointer; min-height: 30px; }
+  .name.me { border-color: var(--board-accent); }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  .link { border: 0; padding: 4px 0; background: none; cursor: pointer; font-size: var(--t-s); color: var(--board-accent); }
+  .link.danger { color: var(--board-danger); }
+  .panel { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--board-border); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid .wide { grid-column: 1 / -1; }
+  .roster { display: flex; flex-wrap: wrap; gap: 4px; }
+  .roster button { font-size: var(--t-s); }
+  body.read-only .edit { display: none !important; }
+
+  @media (max-height: 170px) { :root[data-view='cover'] .missing, :root[data-view='cover'] .mine, :root[data-view='cover'] .hint, :root[data-view='cover'] .example { display: none; } }
+  @media (max-height: 120px) { :root[data-view='cover'] .when { display: none; } :root[data-view='cover'] .answer button { min-height: 30px; padding: 2px 4px; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .when, .count, .answer, .mine, .missing, .hint, .example, .empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+  /* Under a finger (manual: phone): In, Maybe and Out, the names to press, "Who", and the links to cancel or
+     delete a date take 44 px. */
+  @media (pointer: coarse) {
+    .answer button { min-height: 44px; }
+    button.name { min-height: 44px; min-width: 44px; }
+    details summary { padding: 14px 0; }
+    .link { min-height: 44px; min-width: 44px; text-align: left; }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip example" id="example" hidden></span>
+<p class="line" id="line"></p>
+<div class="t-cover" id="cover">
+  <p class="when" id="when"></p>
+  <div class="count" id="count"></div>
+</div>
+<div class="answer t-cover" id="cover-answer" hidden></div>
+<p class="mine t-cover t-muted" id="mine" hidden></p>
+<p class="missing t-cover t-muted" id="missing" hidden></p>
+<p class="hint t-muted" id="hint" hidden></p>
+<div class="t-empty empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="error" id="error" role="status" hidden></div>
+
+<div class="t-detail" id="detail">
+  <ul class="sessions" id="sessions"></ul>
+  <div class="panel edit" id="editor">
+    <p class="t-label" id="add-title"></p>
+    <form class="grid" id="add" autocomplete="off">
+      <input class="t-field" id="f-date" type="date" required>
+      <input class="t-field" id="f-time" type="time">
+      <input class="t-field wide" id="f-title" maxlength="60">
+      <input class="t-field" id="f-place" maxlength="60">
+      <select class="t-field" id="f-repeat"></select>
+      <button class="t-button t-primary wide" type="submit" id="f-add"></button>
+    </form>
+    <p class="t-label" id="roster-title"></p>
+    <p class="t-muted hint" id="roster-text"></p>
+    <div class="roster" id="roster"></div>
+    <form class="grid" id="add-name" autocomplete="off">
+      <input class="t-field" id="f-name" maxlength="40">
+      <button class="t-button" type="submit" id="f-name-add"></button>
+    </form>
+    <div class="tools">
+      <button class="t-button" type="button" id="clear-past" hidden></button>
+      <button class="t-button" type="button" id="start-empty" hidden></button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "sessions": [ { "id": string, "date": "YYYY-MM-DD", "time": "HH:MM" | "", "title": string, "place"?: string, "cancelled"?: boolean } ],
+  //   "names":    [ { "id": string, "name": string } ],          members the trainer answers for (not on the board, or a phone call)
+  //   "answers":  { "<session id>": { "<name id>": "in" | "out" | "maybe" } },   what the trainer entered for them
+  //   "example"?: true                                            made-up example data; "Start empty" clears it
+  // }
+  // A date in the data may also be written "@today", "@today+3d" or "@today-1w" (the example is): it
+  // stands for that day counted from the viewer's today, and the next change stores it as a real date.
+  //
+  // Who answered what is not data: anyone who may change the data could write any name into it. Where
+  // the tile knows its people, each person's answer is their own mark under the session's id,
+  // { "a": "in" | "out" | "maybe", "d": the session's date }; an answer given for another date (the
+  // session was moved) counts as no answer. Everyone sees everyone's answers; only those who may edit
+  // the data (the trainer: share it with the team "to view") add dates and answer for the names above.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', in: 'In', out: 'Out', maybe: 'Maybe', open: 'open', noAnswer: 'No answer yet', missing: 'Not answered: {names}', more: '+{n}',
+      counts: '{in} in · {out} out · {maybe} maybe · {open} open', countsShort: '{out} out · {open} open',
+      leadIn: '{n} in', you: 'You: {a}', youNot: 'You have not answered yet', today: 'Today', tomorrow: 'Tomorrow',
+      cancelled: 'Cancelled', example: 'Example', emptyTitle: 'No dates yet', emptyText: 'Open the tile to add the next training.', emptyRead: 'The trainer adds the coming dates here.',
+      unnamed: 'This tile does not show your name, so you cannot answer here. You can change that in Settings, Your name in tiles.',
+      noPress: 'Tap your answer again in a few seconds.', notOwner: 'Only the tile’s owner can clear everyone’s answers.', couldNotSave: 'Could not save: {reason}',
+      who: 'Who', entered: 'entered by the trainer', addTitle: 'Add a date', date: 'Date', time: 'Time', title: 'What', titleHolder: 'Training', place: 'Where', placeHolder: 'Where (optional)',
+      once: 'Once', weekly: 'Every week, {n} times', add: 'Add', rosterTitle: 'Members not on the board',
+      rosterText: 'Names you answer for yourself, for members without the board. Tap a name under a date to set their answer.',
+      nameHolder: 'A name', addName: 'Add name', removeName: 'Remove {name}', clearPast: 'Clear past dates', startEmpty: 'Start empty (remove the example)',
+      cancel: 'Cancel this date', uncancel: 'Take place after all', remove: 'Delete', confirm: 'Tap again to delete', answerFor: '{name}: {a}. Tap to change',
+      nowToday: '{title} {time}: {in} in, {out} out', nowAsk: '{title} today {time}: in or out?', nowTomorrow: '{title} tomorrow {time}', earlier: 'answered for an earlier date',
+      line: '{when} · {in} in, {out} out, {open} open', training: 'Training', at: 'at',
+    },
+    de: {
+      locale: 'de-DE', in: 'Dabei', out: 'Nicht dabei', maybe: 'Vielleicht', open: 'offen', noAnswer: 'Noch keine Antwort', missing: 'Noch offen: {names}', more: '+{n}',
+      counts: '{in} dabei · {out} nicht · {maybe} vielleicht · {open} offen', countsShort: '{out} nicht · {open} offen',
+      leadIn: '{n} dabei', you: 'Du: {a}', youNot: 'Du hast noch nicht geantwortet', today: 'Heute', tomorrow: 'Morgen',
+      cancelled: 'Fällt aus', example: 'Beispiel', emptyTitle: 'Noch keine Termine', emptyText: 'Öffne die Kachel und trag das nächste Training ein.', emptyRead: 'Hier trägt die Trainerin oder der Trainer die nächsten Termine ein.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du hier nicht antworten. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      noPress: 'Tipp deine Antwort in ein paar Sekunden noch einmal an.', notOwner: 'Nur wem die Kachel gehört, kann die Antworten aller löschen.', couldNotSave: 'Nicht gespeichert: {reason}',
+      who: 'Wer', entered: 'vom Trainer eingetragen', addTitle: 'Termin eintragen', date: 'Datum', time: 'Uhrzeit', title: 'Was', titleHolder: 'Training', place: 'Wo', placeHolder: 'Wo (freiwillig)',
+      once: 'Einmal', weekly: 'Jede Woche, {n} Mal', add: 'Eintragen', rosterTitle: 'Mitglieder ohne Board',
+      rosterText: 'Namen, für die du selbst antwortest, für Mitglieder ohne Board. Tipp unter einem Termin auf einen Namen, um die Antwort zu setzen.',
+      nameHolder: 'Ein Name', addName: 'Name eintragen', removeName: '{name} entfernen', clearPast: 'Vergangene Termine löschen', startEmpty: 'Leer anfangen (Beispiel entfernen)',
+      cancel: 'Termin absagen', uncancel: 'Findet doch statt', remove: 'Löschen', confirm: 'Noch einmal tippen zum Löschen', answerFor: '{name}: {a}. Tippen zum Ändern',
+      nowToday: '{title} {time}: {in} dabei, {out} nicht', nowAsk: '{title} heute {time}: bist du dabei?', nowTomorrow: '{title} morgen {time}', earlier: 'für einen früheren Termin geantwortet',
+      line: '{when} · {in} dabei, {out} nicht, {open} offen', training: 'Training', at: 'um',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // ---- days: the viewer's local calendar
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  // A real date, or a date of the example written from today ("@today+3d").
+  function realDate(value) {
+    if (typeof value !== 'string') return null;
+    if (DATE.test(value)) return value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : null;
+  }
+  const at = (iso, hhmm) => new Date(`${iso}T${hhmm || '00:00'}:00`);
+  function dayText(iso) {
+    if (iso === today()) return T.today;
+    if (iso === addDays(today(), 1)) return T.tomorrow;
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  const whenText = (s) => [dayText(s.date), s.time, s.title].filter(Boolean).join(' · ');
+
+  // ---- the data
+  const ANSWERS = ['in', 'maybe', 'out'];
+  function normalize(data) {
+    const d = asObject(data);
+    const sessions = (Array.isArray(d.sessions) ? d.sessions : [])
+      .map((s) => asObject(s))
+      .filter((s) => typeof s.id === 'string' && realDate(s.date))
+      .map((s) => ({ id: s.id, date: realDate(s.date), time: typeof s.time === 'string' && /^\d{2}:\d{2}$/.test(s.time) ? s.time : '', title: typeof s.title === 'string' && s.title.trim() ? s.title : T.training, place: typeof s.place === 'string' ? s.place : '', cancelled: s.cancelled === true }))
+      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const names = (Array.isArray(d.names) ? d.names : []).map((n) => asObject(n)).filter((n) => typeof n.id === 'string' && typeof n.name === 'string' && n.name.trim()).map((n) => ({ id: n.id, name: n.name }));
+    const answers = {};
+    for (const [sid, list] of Object.entries(asObject(d.answers))) {
+      const clean = {};
+      for (const [nid, a] of Object.entries(asObject(list))) if (ANSWERS.includes(a)) clean[nid] = a;
+      answers[sid] = clean;
+    }
+    return { sessions, names, answers, example: d.example === true };
+  }
+  const forStore = (s) => { const out = { sessions: s.sessions, names: s.names, answers: s.answers }; if (s.example) out.example = true; return out; };
+
+  // ---- people and marks
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const mayBeOwner = () => knows() && (!me() || me().owner === true);
+  const marksOf = (key) => (knows() && board.marks && board.marks[key]) || [];
+  // A person's answer counts only for the date they answered for.
+  function personAnswer(session, personId) {
+    const mark = marksOf(session.id).find((m) => m.by.id === personId);
+    const v = mark && asObject(mark.value);
+    return v && ANSWERS.includes(v.a) && v.d === session.date ? v.a : null;
+  }
+  // Everyone of a session: the people the tile knows, then the names the trainer answers for.
+  function roll(session) {
+    const list = [];
+    if (knows()) for (const p of board.people) list.push({ id: p.id, name: p.name, person: true, a: personAnswer(session, p.id), me: Boolean(me() && me().id === p.id) });
+    const given = view.answers[session.id] || {};
+    for (const n of view.names) list.push({ id: n.id, name: n.name, person: false, a: given[n.id] || null, me: false });
+    return list;
+  }
+  function counts(session) {
+    const c = { in: 0, out: 0, maybe: 0, open: 0 };
+    for (const r of roll(session)) c[r.a || 'open']++;
+    return c;
+  }
+
+  // ---- changes: shown at once, stored with board.update, taken back with a message on failure
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function showError(message) {
+    $('error').textContent = message;
+    $('error').hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000);
+  }
+  function failed(err) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast') return showError(T.noPress);
+    if (code === 'unnamed') return showError(T.unnamed);
+    if (code === 'not_owner') return showError(T.notOwner);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => forStore(fn(normalize(data)))))
+      .then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  const addSessions = (list) => (s) => ({ ...s, sessions: [...s.sessions, ...list.filter((n) => !s.sessions.some((o) => o.id === n.id))] });
+  const editSession = (id, patch) => (s) => ({ ...s, sessions: s.sessions.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  const dropSessions = (ids) => (s) => {
+    const answers = { ...s.answers };
+    for (const id of ids) delete answers[id];
+    return { ...s, sessions: s.sessions.filter((x) => !ids.includes(x.id)), answers };
+  };
+  const setAnswer = (sid, nid, a) => (s) => {
+    const list = { ...(s.answers[sid] || {}) };
+    if (a) list[nid] = a; else delete list[nid];
+    return { ...s, answers: { ...s.answers, [sid]: list } };
+  };
+  const addName = (n) => (s) => (s.names.some((x) => x.id === n.id) ? s : { ...s, names: [...s.names, n] });
+  const dropName = (id) => (s) => {
+    const answers = {};
+    for (const [sid, list] of Object.entries(s.answers)) { const l = { ...list }; delete l[id]; answers[sid] = l; }
+    return { ...s, names: s.names.filter((x) => x.id !== id), answers };
+  };
+
+  // One's own answer: a mark, set in this tap; the same answer again takes it back.
+  function answer(session, a) {
+    if (!me()) return;
+    const mine = personAnswer(session, me().id);
+    const call = mine === a ? board.clearMark(session.id) : board.setMark(session.id, { a, d: session.date });
+    call.then(render, failed);
+  }
+
+  // ---- drawing
+  const upcoming = () => view.sessions.filter((s) => s.date >= today());
+  const next = () => upcoming().find((s) => !s.cancelled) || upcoming()[0] || null;
+  const answerLabel = (a) => (a ? T[a] : T.noAnswer);
+
+  function answerButtons(session, box) {
+    const mine = me() ? personAnswer(session, me().id) : null;
+    box.replaceChildren(...ANSWERS.map((a) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 't-button';
+      b.textContent = T[a];
+      b.setAttribute('aria-pressed', String(mine === a));
+      b.disabled = session.cancelled;
+      b.addEventListener('click', () => answer(session, a));
+      return b;
+    }));
+  }
+
+  let armed = null;
+  function sessionCard(s) {
+    const li = document.createElement('li');
+    li.className = s.date === today() ? 'session today' : 'session';
+    const h = document.createElement('h3');
+    h.textContent = whenText(s);
+    const sub = document.createElement('p');
+    sub.className = 'sub t-muted';
+    const c = counts(s);
+    sub.textContent = [s.place, fill(T.counts, c)].filter(Boolean).join(' · ');
+    li.append(h);
+    if (s.cancelled) {
+      const x = document.createElement('p');
+      x.className = 'cancelled';
+      x.textContent = T.cancelled;
+      li.append(x);
+    }
+    li.append(sub);
+    if (me()) {
+      const box = document.createElement('div');
+      box.className = 'answer';
+      answerButtons(s, box);
+      li.append(box);
+    }
+    // Who answered what; the trainer taps a name of their own list to set its answer.
+    const details = document.createElement('details');
+    if (s.id === openDetails) details.open = true;
+    details.addEventListener('toggle', () => { if (details.open) openDetails = s.id; else if (openDetails === s.id) openDetails = null; });
+    const summary = document.createElement('summary');
+    summary.textContent = T.who;
+    details.append(summary);
+    const people = roll(s);
+    for (const a of [...ANSWERS, null]) {
+      const group = people.filter((r) => r.a === a);
+      if (!group.length) continue;
+      const g = document.createElement('div');
+      g.className = 'group';
+      const label = document.createElement('p');
+      label.className = 't-label';
+      label.textContent = `${a ? T[a] : T.noAnswer} (${group.length})`;
+      const names = document.createElement('div');
+      names.className = 'names';
+      for (const r of group) {
+        const editable = !r.person && !board.readOnly;
+        const el = document.createElement(editable ? 'button' : 'span');
+        el.className = r.me ? 'name me' : 'name';
+        el.textContent = r.name;
+        if (!r.person) el.title = T.entered;
+        if (editable) {
+          el.type = 'button';
+          el.setAttribute('aria-label', fill(T.answerFor, { name: r.name, a: answerLabel(r.a) }));
+          // In, maybe, out, no answer, and round again.
+          el.addEventListener('click', () => {
+            const order = [...ANSWERS, null];
+            change(setAnswer(s.id, r.id, order[(order.indexOf(r.a) + 1) % order.length]));
+          });
+        }
+        names.append(el);
+      }
+      g.append(label, names);
+      details.append(g);
+    }
+    li.append(details);
+    if (!board.readOnly) {
+      const tools = document.createElement('div');
+      tools.className = 'tools edit';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'link';
+      cancel.textContent = s.cancelled ? T.uncancel : T.cancel;
+      cancel.addEventListener('click', () => change(editSession(s.id, { cancelled: !s.cancelled })));
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'link danger';
+      del.textContent = armed === s.id ? T.confirm : T.remove;
+      del.addEventListener('click', () => {
+        if (armed !== s.id) { armed = s.id; render(); return; }
+        armed = null;
+        if (mayBeOwner() && marksOf(s.id).length) board.clearMarks(s.id).catch((e) => { if (!e || e.code !== 'not_owner') failed(e); });
+        change(dropSessions([s.id]));
+      });
+      tools.append(cancel, del);
+      li.append(tools);
+    }
+    return li;
+  }
+  let openDetails;
+
+  let said = null;
+  function sayNow() {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const t = today();
+    for (const s of upcoming()) {
+      if (lines.length >= 3 || s.date > addDays(t, 1)) break;
+      if (s.cancelled) continue;
+      const c = counts(s);
+      const mine = me() ? personAnswer(s, me().id) : 'n/a';
+      const end = s.time ? new Date(at(s.date, s.time).getTime() + 2 * 3600e3) : at(addDays(s.date, 1));
+      const title = s.title.slice(0, 40);
+      if (s.date === t) lines.push({ text: fill(mine === null ? T.nowAsk : T.nowToday, { title, time: s.time, in: c.in, out: c.out }).replace(/\s+:/, ':').trim(), from: at(t), until: end });
+      else lines.push({ text: fill(T.nowTomorrow, { title, time: s.time }).trim(), from: at(t), until: at(s.date) });
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  function render() {
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const s = next();
+    $('example').hidden = !view.example;
+    $('example').textContent = T.example;
+    $('empty').hidden = !loaded || Boolean(s);
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : T.emptyText;
+    $('cover').hidden = !s;
+    $('hint').hidden = !(knows() && !me());
+    $('hint').textContent = T.unnamed;
+    if (s) {
+      const c = counts(s);
+      $('when').textContent = [whenText(s), s.place].filter(Boolean).join(' · ');
+      const lead = document.createElement('span');
+      lead.className = 'lead';
+      lead.textContent = fill(T.leadIn, { n: c.in });
+      const rest = document.createElement('span');
+      rest.className = s.cancelled ? 'cancelled' : 'rest';
+      rest.textContent = s.cancelled ? T.cancelled : fill(T.countsShort, c);
+      $('count').replaceChildren(lead, rest);
+      $('line').textContent = fill(T.line, { when: whenText(s), ...c });
+      $('cover-answer').hidden = !me() || s.cancelled;
+      if (me()) answerButtons(s, $('cover-answer'));
+      const mine = me() ? personAnswer(s, me().id) : null;
+      $('mine').hidden = !me();
+      $('mine').textContent = mine ? fill(T.you, { a: T[mine] }) : T.youNot;
+      // Who has not answered: the trainer's question before every training.
+      const missing = roll(s).filter((r) => !r.a).map((r) => r.name);
+      $('missing').hidden = s.cancelled || missing.length === 0;
+      $('missing').textContent = fill(T.missing, { names: missing.slice(0, 4).join(', ') + (missing.length > 4 ? ' ' + fill(T.more, { n: missing.length - 4 }) : '') });
+    } else {
+      $('cover-answer').hidden = true;
+      $('mine').hidden = true;
+      $('missing').hidden = true;
+      $('line').textContent = T.emptyTitle;
+    }
+    if (!COVER) {
+      if (openDetails === undefined && loaded) openDetails = s ? s.id : null;
+      const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('#sessions') ? document.activeElement.textContent : null;
+      $('sessions').replaceChildren(...upcoming().slice(0, 16).map(sessionCard));
+      if (focused) [...$('sessions').querySelectorAll('button')].find((b) => b.textContent === focused && b.getAttribute('aria-pressed') !== null)?.focus();
+      $('roster').replaceChildren(...view.names.map((n) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 't-button';
+        b.textContent = `${n.name} ×`;
+        b.setAttribute('aria-label', fill(T.removeName, { name: n.name }));
+        b.addEventListener('click', () => change(dropName(n.id)));
+        return b;
+      }));
+      $('clear-past').hidden = !view.sessions.some((x) => x.date < today());
+      $('start-empty').hidden = !view.example;
+    }
+    sayNow();
+  }
+
+  // ---- the trainer's forms
+  $('add-title').textContent = T.addTitle;
+  $('f-date').setAttribute('aria-label', T.date);
+  $('f-time').setAttribute('aria-label', T.time);
+  $('f-title').placeholder = T.titleHolder;
+  $('f-title').setAttribute('aria-label', T.title);
+  $('f-place').placeholder = T.placeHolder;
+  $('f-place').setAttribute('aria-label', T.place);
+  $('f-repeat').replaceChildren(...[1, 4, 8, 12].map((n) => { const o = document.createElement('option'); o.value = String(n); o.textContent = n === 1 ? T.once : fill(T.weekly, { n }); return o; }));
+  $('f-add').textContent = T.add;
+  $('roster-title').textContent = T.rosterTitle;
+  $('roster-text').textContent = T.rosterText;
+  $('f-name').placeholder = T.nameHolder;
+  $('f-name').setAttribute('aria-label', T.nameHolder);
+  $('f-name-add').textContent = T.addName;
+  $('clear-past').textContent = T.clearPast;
+  $('start-empty').textContent = T.startEmpty;
+  $('f-date').value = today();
+  $('f-time').value = '18:30';
+
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const date = $('f-date').value;
+    if (!DATE.test(date)) return;
+    const n = Number($('f-repeat').value) || 1;
+    const base = { time: $('f-time').value || '', title: $('f-title').value.trim() || T.titleHolder, place: $('f-place').value.trim() };
+    const list = [];
+    for (let i = 0; i < n; i++) list.push({ id: newId() + i, date: addDays(date, 7 * i), ...base });
+    change(addSessions(list));
+    $('f-title').value = '';
+  });
+  $('add-name').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = $('f-name').value.trim();
+    if (!name) return;
+    change(addName({ id: newId(), name }));
+    $('f-name').value = '';
+  });
+  $('clear-past').addEventListener('click', () => {
+    const ids = view.sessions.filter((x) => x.date < today()).map((x) => x.id);
+    const keys = ids.filter((id) => marksOf(id).length);
+    if (keys.length && mayBeOwner()) board.clearMarks(keys).catch((e) => { if (!e || e.code !== 'not_owner') failed(e); });
+    change(dropSessions(ids));
+  });
+  $('start-empty').addEventListener('click', () => change(() => ({ sessions: [], names: [], answers: {}, example: false })));
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+</script>
+</body>
+</html>

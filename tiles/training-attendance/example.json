@@ -1,0 +1,145 @@
+{
+ "example": true,
+ "sessions": [
+  {
+   "id": "s1",
+   "date": "@today",
+   "time": "18:30",
+   "title": "Training",
+   "place": "Pitch 2"
+  },
+  {
+   "id": "s2",
+   "date": "@today+2d",
+   "time": "18:30",
+   "title": "Training",
+   "place": "Pitch 2"
+  },
+  {
+   "id": "s3",
+   "date": "@today+4d",
+   "time": "11:00",
+   "title": "Home match",
+   "place": "Main pitch"
+  },
+  {
+   "id": "s4",
+   "date": "@today+7d",
+   "time": "18:30",
+   "title": "Training",
+   "place": "Pitch 2"
+  },
+  {
+   "id": "s5",
+   "date": "@today+9d",
+   "time": "18:30",
+   "title": "Training",
+   "place": "Sports hall",
+   "cancelled": true
+  }
+ ],
+ "names": [
+  {
+   "id": "n01",
+   "name": "Aylin"
+  },
+  {
+   "id": "n02",
+   "name": "Mateo"
+  },
+  {
+   "id": "n03",
+   "name": "Jonas"
+  },
+  {
+   "id": "n04",
+   "name": "Sofia"
+  },
+  {
+   "id": "n05",
+   "name": "Kwame"
+  },
+  {
+   "id": "n06",
+   "name": "Lena"
+  },
+  {
+   "id": "n07",
+   "name": "Yusuf"
+  },
+  {
+   "id": "n08",
+   "name": "Mia"
+  },
+  {
+   "id": "n09",
+   "name": "Tomasz"
+  },
+  {
+   "id": "n10",
+   "name": "Priya"
+  },
+  {
+   "id": "n11",
+   "name": "Lukas"
+  },
+  {
+   "id": "n12",
+   "name": "Amara"
+  },
+  {
+   "id": "n13",
+   "name": "Hannah"
+  },
+  {
+   "id": "n14",
+   "name": "Ravi"
+  },
+  {
+   "id": "n15",
+   "name": "Elif"
+  },
+  {
+   "id": "n16",
+   "name": "Noah"
+  }
+ ],
+ "answers": {
+  "s1": {
+   "n01": "in",
+   "n02": "in",
+   "n03": "in",
+   "n04": "in",
+   "n05": "in",
+   "n06": "in",
+   "n07": "in",
+   "n08": "in",
+   "n09": "in",
+   "n10": "out",
+   "n11": "out",
+   "n12": "out",
+   "n13": "maybe"
+  },
+  "s2": {
+   "n01": "in",
+   "n02": "in",
+   "n03": "maybe",
+   "n04": "in",
+   "n05": "out",
+   "n06": "in",
+   "n08": "in",
+   "n09": "in",
+   "n11": "in",
+   "n13": "out",
+   "n14": "in"
+  },
+  "s3": {
+   "n01": "in",
+   "n02": "maybe",
+   "n04": "in",
+   "n07": "in",
+   "n09": "in",
+   "n15": "in"
+  }
+ }
+}
