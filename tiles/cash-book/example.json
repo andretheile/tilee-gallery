@@ -1,0 +1,189 @@
+{
+ "example": true,
+ "currency": "€",
+ "start": 512.35,
+ "entries": [
+  {
+   "id": "e01",
+   "date": "@today-150d",
+   "amount": 420.0,
+   "category": "Fees",
+   "note": "Membership fees, autumn"
+  },
+  {
+   "id": "e02",
+   "date": "@today-146d",
+   "amount": -89.7,
+   "category": "Equipment",
+   "note": "Six new training balls"
+  },
+  {
+   "id": "e03",
+   "date": "@today-140d",
+   "amount": 186.5,
+   "category": "Kiosk",
+   "note": "Kiosk, home match"
+  },
+  {
+   "id": "e04",
+   "date": "@today-133d",
+   "amount": -45.0,
+   "category": "Room",
+   "note": "Club house, cleaning"
+  },
+  {
+   "id": "e05",
+   "date": "@today-120d",
+   "amount": 142.0,
+   "category": "Kiosk",
+   "note": "Kiosk, home match"
+  },
+  {
+   "id": "e06",
+   "date": "@today-112d",
+   "amount": -212.4,
+   "category": "Events",
+   "note": "Summer party: drinks"
+  },
+  {
+   "id": "e07",
+   "date": "@today-111d",
+   "amount": 318.0,
+   "category": "Events",
+   "note": "Summer party: tickets"
+  },
+  {
+   "id": "e08",
+   "date": "@today-98d",
+   "amount": 100.0,
+   "category": "Donations",
+   "note": "Donation from the bakery"
+  },
+  {
+   "id": "e09",
+   "date": "@today-90d",
+   "amount": -34.95,
+   "category": "Equipment",
+   "note": "First-aid kit refill"
+  },
+  {
+   "id": "e10",
+   "date": "@today-84d",
+   "amount": 164.2,
+   "category": "Kiosk",
+   "note": "Kiosk, home match"
+  },
+  {
+   "id": "e11",
+   "date": "@today-77d",
+   "amount": -60.0,
+   "category": "Referees",
+   "note": "Referee fees, two matches"
+  },
+  {
+   "id": "e12",
+   "date": "@today-70d",
+   "amount": 240.0,
+   "category": "Fees",
+   "note": "Membership fees"
+  },
+  {
+   "id": "e13",
+   "date": "@today-63d",
+   "amount": -120.0,
+   "category": "Room",
+   "note": "Hall rent, October"
+  },
+  {
+   "id": "e14",
+   "date": "@today-56d",
+   "amount": 128.8,
+   "category": "Kiosk",
+   "note": "Kiosk, home match"
+  },
+  {
+   "id": "e15",
+   "date": "@today-49d",
+   "amount": -42.3,
+   "category": "Equipment",
+   "note": "Cones and bibs"
+  },
+  {
+   "id": "e16",
+   "date": "@today-42d",
+   "amount": 96.5,
+   "category": "Events",
+   "note": "Cake sale at the school fair"
+  },
+  {
+   "id": "e17",
+   "date": "@today-35d",
+   "amount": -120.0,
+   "category": "Room",
+   "note": "Hall rent, November"
+  },
+  {
+   "id": "e18",
+   "date": "@today-28d",
+   "amount": 151.4,
+   "category": "Kiosk",
+   "note": "Kiosk, home match"
+  },
+  {
+   "id": "e19",
+   "date": "@today-26d",
+   "amount": -30.0,
+   "category": "Referees",
+   "note": "Referee fees"
+  },
+  {
+   "id": "e20",
+   "date": "@today-21d",
+   "amount": 180.0,
+   "category": "Fees",
+   "note": "Membership fees"
+  },
+  {
+   "id": "e21",
+   "date": "@today-15d",
+   "amount": -120.0,
+   "category": "Room",
+   "note": "Hall rent, December"
+  },
+  {
+   "id": "e22",
+   "date": "@today-12d",
+   "amount": -38.6,
+   "category": "Events",
+   "note": "Christmas party: hall decoration"
+  },
+  {
+   "id": "e23",
+   "date": "@today-9d",
+   "amount": 173.9,
+   "category": "Kiosk",
+   "note": "Kiosk, home match"
+  },
+  {
+   "id": "e24",
+   "date": "@today-6d",
+   "amount": -146.25,
+   "category": "Events",
+   "note": "Christmas party: food"
+  },
+  {
+   "id": "e25",
+   "date": "@today-4d",
+   "amount": 87.0,
+   "category": "Donations",
+   "note": "Collection at the Christmas party"
+  },
+  {
+   "id": "e26",
+   "date": "@today-2d",
+   "amount": -54.99,
+   "category": "Equipment",
+   "note": "Goalkeeper gloves"
+  }
+ ]
+}
