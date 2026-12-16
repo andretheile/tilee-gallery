@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "size": {
+    "w": 3,
+    "h": 3
+  },
+  "tags": [
+    "booking",
+    "room",
+    "hall",
+    "club-house",
+    "trailer",
+    "tools",
+    "community",
+    "shared",
+    "people",
+    "group"
+  ],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Book the hall, the trailer, the tool",
+    "description": "For a club house, a parish hall, a meeting room, the village trailer or the long ladder a street shares: who has what when, as a week with morning, afternoon and evening, or whole days. Book a free slot with a tap and take your own booking back; the keepers write in bookings for people without the board. Today shows everyone what is booked, and reminds you of your own. Share it to view and let it know its people. Not for keys, codes or payments."
+  },
+  "de": {
+    "title": "Saal, Anhänger, Werkzeug buchen",
+    "description": "Für ein Vereinsheim, einen Gemeindesaal, einen Besprechungsraum, den Dorfanhänger oder die Leiter, die sich eine Straße teilt: wer was wann hat, als Woche mit Vormittag, Nachmittag und Abend oder ganzen Tagen. Mit einem Tipp buchen und die eigene Buchung zurückgeben; die Verantwortlichen tragen Buchungen für Leute ohne Board ein. Heute erinnert an die eigenen. Teil sie zum Ansehen und mach sie mit ihren Menschen bekannt. Nicht für Schlüssel, Codes oder Zahlungen."
+  }
+}
