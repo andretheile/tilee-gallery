@@ -20,7 +20,7 @@ jobs:
     env:
       # The product, and the version of it whose check this gallery runs (raised with its releases).
       PRODUCT_REPOSITORY: andretheile/tilee
-      PRODUCT_REF: 1b63b3aab965c435c3687fc7c1fd11500115a1ef # v0.1.0
+      PRODUCT_REF: da541293ef0d20554c3b676bb30b825b636fbc31 # v0.2.0
     steps:
       - name: The proposed change
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
