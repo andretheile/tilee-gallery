@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Family chess",
+  "description": "Two teams play one game of chess, one move a day: everyone in the team suggests or votes for a move, and the one with the most votes is played.",
+  "size": { "w": 4, "h": 4 },
+  "dataVersion": 1,
+  "people": true
+}

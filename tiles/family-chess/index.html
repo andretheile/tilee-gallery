@@ -1,0 +1,933 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: var(--t-top, 16px) var(--board-gap, 16px) var(--board-gap, 16px); }
+  :root:not([data-view='cover']) body { overflow-y: auto; }
+  body > * { flex-shrink: 0; }
+  p, h3, ul, ol { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  [hidden] { display: none !important; }
+  .small { font-size: var(--t-s); }
+  .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .error { font-size: var(--t-s); color: var(--board-danger); }
+  .strong { font-weight: 650; }
+
+  #game { display: flex; flex-direction: column; gap: 12px; }
+  #map { width: 100%; max-width: 440px; align-self: center; }
+  #map svg { display: block; width: 100%; height: 100%; touch-action: manipulation; border-radius: var(--t-radius-s, 6px); }
+  :root[data-view='cover'] #game { flex: 1 1 0; min-height: 0; }
+  :root[data-view='cover'] #map { flex: 1 1 0; min-height: 0; max-width: none; }
+
+  /* A board looks like a board in every look, light or dark. */
+  .sq { fill: #f1ece0; }
+  .dark .sq { fill: #b8a482; }
+  .last .sq { fill: #f0d583; }
+  .dark.last .sq { fill: #d6ac4a; }
+  .check .sq { fill: #e5786d; }
+  .sel .sq { fill: #7fb3e6; }
+  .edge { font-size: 8px; font-weight: 600; fill: #4d4537; pointer-events: none; }
+  .can { cursor: pointer; }
+  .cell:focus { outline: none; }
+  .cell:focus-visible .sq { stroke: #14508c; stroke-width: 3; }
+  .dot { fill: #14508c; opacity: .5; pointer-events: none; }
+  .ring { fill: none; stroke: #14508c; stroke-width: 3; opacity: .6; pointer-events: none; }
+  .piece { stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+  .piece.w { fill: #fffdf8; stroke: #2a2622; }
+  .piece.b { fill: #35302c; stroke: #110f0d; }
+  .piece .in { fill: none; stroke: #2a2622; }
+  .piece.b .in { stroke: #e9e2d6; }
+  .piece .eye { fill: #2a2622; stroke: none; }
+  .piece.b .eye { fill: #e9e2d6; }
+  .arrow { stroke: #14508c; stroke-width: 6; stroke-linecap: round; opacity: .72; pointer-events: none; }
+  .arrow-head { fill: #14508c; opacity: .72; pointer-events: none; }
+
+  .panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--board-border); border-radius: var(--t-radius, 8px); }
+  .acts, .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chips button[aria-pressed='true'] { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+  .t-row { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 0; }
+  .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .quote { font-style: italic; }
+  .steps { display: flex; align-items: center; gap: 8px; }
+  .steps .grow { text-align: center; }
+  .team { display: flex; flex-direction: column; gap: 2px; }
+  .team-head { display: flex; align-items: center; gap: 6px; }
+  .mini { width: 24px; height: 24px; padding: 2px; flex: none; border-radius: var(--t-radius-s, 6px); background: #cfc0a4; }
+  .taken { display: flex; flex-wrap: wrap; padding: 2px 7px 2px 2px; border-radius: var(--t-radius-s, 6px); background: #cfc0a4; }
+  .taken:empty { display: none; }
+  .taken svg { width: 17px; height: 17px; margin-right: -5px; }
+  .rules { padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; }
+  summary { cursor: pointer; padding: 4px 0; }
+  .form { display: flex; flex-wrap: wrap; gap: 8px; }
+  .form .t-field { flex: 1 1 8em; min-width: 0; }
+  .link { align-self: flex-start; border: 0; padding: 4px 0; background: none; cursor: pointer; font-size: var(--t-s); color: var(--board-muted); text-align: left; }
+  .link.armed { color: var(--board-danger); }
+
+  @media (min-width: 640px) {
+    :root:not([data-view='cover']) #game { flex-direction: row; align-items: flex-start; gap: 20px; }
+    :root:not([data-view='cover']) #map { flex: 0 0 56%; align-self: flex-start; }
+    :root:not([data-view='cover']) #play { flex: 1; }
+  }
+  @media (max-height: 210px) { :root[data-view='cover'] #game, :root[data-view='cover'] #hint { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    #lead, #sub, #game, #hint, #example, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+  @media (max-height: 60px) { body { padding-top: 0; padding-bottom: 0; } }
+  @media (pointer: coarse) {
+    summary { padding: 13px 0; }
+    .link { min-height: 44px; }
+  }
+</style>
+</head>
+<body class="t-fill">
+<span class="t-chip" id="example" style="align-self: flex-start" hidden></span>
+<p class="line" id="line"></p>
+<p class="t-lead" id="lead" hidden></p>
+<p class="t-muted small" id="sub" hidden></p>
+<p class="t-muted small" id="hint" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<p class="error" id="error" role="status" hidden></p>
+<div id="game" hidden>
+  <div id="map"></div>
+  <div class="panel t-detail" id="play">
+    <div class="box" id="move" hidden></div>
+    <div class="steps" id="steps"></div>
+    <p class="small" id="news"></p>
+    <div class="panel" id="teams"></div>
+    <details id="join" hidden><summary></summary><div class="panel" id="join-in"></div></details>
+    <details id="rules"><summary></summary><ul class="rules small" style="list-style: disc"></ul></details>
+    <button type="button" class="link" id="end" hidden></button>
+  </div>
+</div>
+<div class="panel t-detail" id="setup" hidden></div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "game"?: { "id": string, "start": "YYYY-MM-DD", "zone"?: string,       the first day, and whose midnight
+  //              "pace": 1 | 2,                                              turns a day
+  //              "players": [ { "id": string, "team": 0 | 1, "name"?: string, "from"?: number } ],
+  //                          0 is White; a name only for who has no board; the first turn of who came later
+  //              "kept"?: { "turn": number, "rest": number, "plies": "e2e4-h1 e7e5-h2 …" },   the moves before that turn, as they were played
+  //              "draw"?: number },                                          the turn in which it was ended as a draw
+  //   "names": [ { "id": string, "name": string } ],       who plays without the board; whoever may edit votes for them
+  //   "votes": { "<name id>": votes },
+  //   "notes": { "<name id>": { "turn": number, "text": string } },
+  //   "example"?: true
+  // }
+  // "start" may also be "@today-9d" (the example is), counted from today.
+  // Votes are one text with five characters a turn, from the first: "e2e4-", "e7e8q", "....." for none,
+  // or "xxxxx" for giving up.
+  //
+  // The people the tile knows vote by marks of their own, { "v": votes, "n"?: note }, under "<game id>.<block>",
+  // a block being 60 turns (a mark holds 1 KB). Nobody else can vote for them.
+  // The position is not stored: every page plays the same votes by the same rules (`replay`). Whoever may
+  // edit also keeps the moves so far with their votes ("kept"), so that they stand when somebody's marks go.
+  //
+  // The end of a turn:
+  // 1. More than half of the team want to give up: the other team wins.
+  // 2. The move with the most votes is played. In a tie the captain of the turn decides, then who comes after
+  //    them; each turn of a team has its next member as captain.
+  // 3. No vote at all: if the other team did vote in its last turn, the tile plays a plain move, so that nobody
+  //    waits. If it did not either, the game rests, for a week at most.
+  const NONE = '.....';
+  const GIVE_UP = 'xxxxx';
+  const BLOCK = 60;
+  const NOTE_MAX = 90;
+  const MAX_PLAYERS = 24;
+  const SPLIT = 15;    // the hour at which the first of two turns a day ends
+
+  /* chess:start */
+  // ---- chess: squares 0 (a1) to 63 (h8), rank by rank; white pieces in capitals
+  const FILES = 'abcdefgh';
+  const nameOf = (s) => FILES[s & 7] + ((s >> 3) + 1);
+  const squareOf = (name) => FILES.indexOf(name[0]) + 8 * (Number(name[1]) - 1);
+  const sideOf = (p) => (p === '' ? -1 : p < 'a' ? 0 : 1);
+  const ALONG = { n: [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]], b: [[1, 1], [1, -1], [-1, -1], [-1, 1]], r: [[1, 0], [0, -1], [-1, 0], [0, 1]] };
+  ALONG.q = ALONG.k = [...ALONG.r, ...ALONG.b];
+  const step = (s, [f, r]) => { const x = (s & 7) + f; const y = (s >> 3) + r; return x < 0 || x > 7 || y < 0 || y > 7 ? -1 : y * 8 + x; };
+  function fromFen(fen) {
+    const [rows, turn, castle, ep, half] = fen.split(' ');
+    const b = Array(64).fill('');
+    rows.split('/').forEach((row, i) => { let f = 0; for (const c of row) { if (c > '0' && c < '9') f += Number(c); else b[(7 - i) * 8 + f++] = c; } });
+    return { b, turn: turn === 'w' ? 0 : 1, castle: castle === '-' ? '' : castle, ep: ep === '-' ? -1 : squareOf(ep), half: Number(half) || 0 };
+  }
+  const START = fromFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0');
+  function attacked(b, s, by) {
+    const is = (t, kinds) => t >= 0 && sideOf(b[t]) === by && kinds.includes(b[t].toLowerCase());
+    const back = by === 0 ? -1 : 1;
+    if (is(step(s, [1, back]), 'p') || is(step(s, [-1, back]), 'p')) return true;
+    if (ALONG.n.some((d) => is(step(s, d), 'n')) || ALONG.k.some((d) => is(step(s, d), 'k'))) return true;
+    const slides = (dirs, kinds) => dirs.some((d) => { let t = step(s, d); while (t >= 0 && !b[t]) t = step(t, d); return is(t, kinds); });
+    return slides(ALONG.r, 'rq') || slides(ALONG.b, 'bq');
+  }
+  const kingOf = (pos, side) => pos.b.indexOf(side === 0 ? 'K' : 'k');
+  const inCheck = (pos) => attacked(pos.b, kingOf(pos, pos.turn), 1 - pos.turn);
+  function played(pos, m) {
+    const from = squareOf(m);
+    const to = squareOf(m.slice(2));
+    const b = [...pos.b];
+    const p = b[from];
+    const kind = p.toLowerCase();
+    const up = pos.turn === 0 ? 8 : -8;
+    const beats = b[to] !== '';
+    b[to] = m[4] === '-' ? p : pos.turn === 0 ? m[4].toUpperCase() : m[4];
+    b[from] = '';
+    if (kind === 'p' && to === pos.ep) b[to - up] = '';
+    if (kind === 'k' && Math.abs(to - from) === 2) { const right = to > from; b[right ? to - 1 : to + 1] = b[right ? to + 1 : to - 2]; b[right ? to + 1 : to - 2] = ''; }
+    const touched = (s) => from === s || to === s;
+    const castle = [...pos.castle].filter((c) => !({ K: touched(4) || touched(7), Q: touched(4) || touched(0), k: touched(60) || touched(63), q: touched(60) || touched(56) })[c]).join('');
+    return { b, turn: 1 - pos.turn, castle, ep: kind === 'p' && Math.abs(to - from) === 16 ? from + up : -1, half: kind === 'p' || beats ? 0 : pos.half + 1 };
+  }
+  /** Every legal move, as "e2e4-" or "e7e8q", always in the same order. */
+  function legalMoves(pos) {
+    const { b, turn } = pos;
+    const out = [];
+    const add = (from, to, promote) => { for (const q of promote ? 'qrbn' : '-') out.push(nameOf(from) + nameOf(to) + q); };
+    for (let s = 0; s < 64; s++) {
+      if (sideOf(b[s]) !== turn) continue;
+      const kind = b[s].toLowerCase();
+      if (kind === 'p') {
+        const up = turn === 0 ? 1 : -1;
+        const last = turn === 0 ? 6 : 1;
+        const row = s >> 3;
+        const one = s + 8 * up;
+        if (!b[one]) { add(s, one, row === last); if (row === (turn === 0 ? 1 : 6) && !b[one + 8 * up]) add(s, one + 8 * up); }
+        for (const side of [-1, 1]) { const t = step(s, [side, up]); if (t >= 0 && (sideOf(b[t]) === 1 - turn || t === pos.ep)) add(s, t, row === last); }
+      } else {
+        for (const d of ALONG[kind]) for (let t = step(s, d); t >= 0; t = step(t, d)) {
+          if (sideOf(b[t]) !== turn) add(s, t);
+          if (b[t] || kind === 'n' || kind === 'k') break;
+        }
+        if (kind === 'k') {
+          const [short_, long_] = turn === 0 ? 'KQ' : 'kq';
+          const safe = (...list) => list.every((t) => !attacked(b, t, 1 - turn));
+          if (pos.castle.includes(short_) && !b[s + 1] && !b[s + 2] && safe(s, s + 1, s + 2)) add(s, s + 2);
+          if (pos.castle.includes(long_) && !b[s - 1] && !b[s - 2] && !b[s - 3] && safe(s, s - 1, s - 2)) add(s, s - 2);
+        }
+      }
+    }
+    return out.filter((m) => { const after = played(pos, m); return !attacked(after.b, kingOf(after, turn), 1 - turn); });
+  }
+  /** Two positions are the same when this is: a square passed over counts only if a pawn could take there. */
+  const keyOf = (pos, legal) => [pos.b.map((p) => p || '.').join(''), pos.turn, pos.castle, legal.some((m) => pos.ep >= 0 && squareOf(m.slice(2)) === pos.ep && pos.b[squareOf(m)].toLowerCase() === 'p') ? pos.ep : ''].join(' ');
+  function tooFew(b) {
+    const left = b.map((p, s) => [p.toLowerCase(), s]).filter(([p]) => p && p !== 'k');
+    if (left.length < 2) return left.every(([p]) => p === 'b' || p === 'n');
+    return left.every(([p]) => p === 'b') && new Set(left.map(([, s]) => ((s >> 3) + (s & 7)) % 2)).size === 1;
+  }
+  /** How a position ends the game, or null. `times` is how often it has stood. */
+  function endOf(pos, legal, times) {
+    if (!legal.length) return inCheck(pos) ? { why: 'mate', winner: 1 - pos.turn } : { why: 'stalemate', winner: null };
+    if (tooFew(pos.b)) return { why: 'few', winner: null };
+    if (times >= 3) return { why: 'thrice', winner: null };
+    if (pos.half >= 100) return { why: 'fifty', winner: null };
+    return null;
+  }
+  const WORTH = { p: 100, n: 310, b: 320, r: 500, q: 900, k: 0 };
+  /** What the side that has just moved is ahead by. */
+  function balance(pos) {
+    let sum = 0;
+    pos.b.forEach((p, s) => {
+      if (!p) return;
+      const kind = p.toLowerCase();
+      const side = sideOf(p);
+      const middle = 7 - Math.abs((s & 7) * 2 - 7) / 2 - Math.abs((s >> 3) * 2 - 7) / 2;
+      const ahead = side === 0 ? s >> 3 : 7 - (s >> 3);
+      const place = kind === 'p' ? ahead * 3 + middle : kind === 'n' || kind === 'b' ? middle * 4 + (ahead ? 12 : 0) : kind === 'k' ? -middle * 3 : kind === 'q' ? 0 : middle;
+      sum += (side === pos.turn ? -1 : 1) * (WORTH[kind] + place);
+    });
+    return sum;
+  }
+  /** The best the side to move can get by taking on, or by leaving it. */
+  function settled(pos, low, high, depth) {
+    const stand = -balance(pos);
+    if (depth === 0 || stand >= high) return stand;
+    let best = Math.max(low, stand);
+    const takes = legalMoves(pos).filter((m) => pos.b[squareOf(m.slice(2))]).sort((x, y) => WORTH[pos.b[squareOf(y.slice(2))].toLowerCase()] - WORTH[pos.b[squareOf(x.slice(2))].toLowerCase()]);
+    for (const m of takes) { best = Math.max(best, -settled(played(pos, m), -high, -best, depth - 1)); if (best >= high) break; }
+    return best;
+  }
+  /** A plain move for a team nobody voted for: it looks at each answer, and has no plan. The same on every page. */
+  function plainMove(pos, legal, seen) {
+    let best = null;
+    let most = -Infinity;
+    for (const m of legal) {
+      const after = played(pos, m);
+      const answers = legalMoves(after);
+      let score;
+      if (!answers.length) score = inCheck(after) ? 1e6 : 0;
+      else if (seen.get(keyOf(after, answers)) >= 2) score = 0;
+      else score = -settled(after, -Infinity, -most, 3);
+      if (score > most && answers.length && answers.some((a) => { const end = played(after, a); return inCheck(end) && !legalMoves(end).length; })) score = -1e6;
+      if (score > most || !best) { most = score; best = m; }
+    }
+    return best;
+  }
+  /* chess:end */
+
+  const WORDS = {
+    en: {
+      locale: 'en-GB', midnight: 'at midnight', atTime: 'at {time}', example: 'Example', someone: 'Someone', and: 'and', you: '{name} (you)',
+      emptyTitle: 'No game yet', emptyText: 'Open the tile to start a game with your family.', emptyRead: 'The board appears here when a game starts.', emptyOpen: 'Make two teams, and start.',
+      white: 'White', black: 'Black', toMove: ['White to move', 'Black to move'], missing: 'your vote is missing', voted: 'you have voted',
+      won: ['White wins', 'Black wins'], draw: 'A draw', why: { mate: 'checkmate', giveUp: 'the other team gave up', stalemate: 'stalemate, no legal move is left', few: 'too few pieces are left for checkmate', thrice: 'the same position came up three times', fifty: '50 moves without a capture or a pawn move', agreed: 'the game was ended as a draw' },
+      begins: 'The game starts on {day}', until: 'The move with the most votes is played {time}.', count: '{n} of {all} have voted', lastMove: '{side}: {move}', moveNo: 'Move {n}',
+      piece: { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' }, object: { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' },
+      goes: '{piece} to {to}', takes: '{piece} takes {what} on {to}', castleShort: 'Castles kingside', castleLong: 'Castles queenside', becomes: '{move}, becomes a {piece}', check: 'check', mate: 'checkmate', from: '{square}, {colour} {piece}', free: '{square}, empty',
+      pick: 'Tap a piece, then where it should go.', target: 'Now tap where it should go.', forWhom: 'Voting for', noteLabel: 'Why? (optional)', vote: 'Vote for it', agree: 'I agree', yourVote: 'Your vote', theirVote: 'Vote of {name}', takeBack: 'Take it back', becomeWhat: 'It becomes a', suggested: 'Suggested so far', nothing: 'Nobody has suggested a move yet.',
+      secret: 'Only your team sees this here until the move is played.', secretHand: 'You play for the other team, so you do not see what this team suggests.', waiting: 'The other team is choosing. You see its move {time}.', watching: 'The team is choosing.',
+      giveUp: 'Vote to give up', giveUpArmed: 'Tap again: more than half of the team must want it', gaveUpVote: 'Give up',
+      before: 'Earlier', after: 'Later', startBoard: 'The start', votedFor: 'Votes: {names}', noVotes: 'Nobody voted, so the tile played a plain move.', outvoted: 'Also suggested: {moves}', captainTie: 'A tie: captain {name} decided.', rests: 'Nobody voted on either side, so the game rests. It goes on when {side} votes.',
+      captain: 'captain', has: 'has voted',
+      rules: 'How to play',
+      ruleList: ['Two teams play one game of chess, with the usual rules. The board only offers legal moves.', 'Everyone in the team whose turn it is suggests a move or agrees with one. You can change your vote until the turn ends.', 'The move with the most votes is played. In a tie the captain decides; the team takes turns being captain.', 'Whoever forgets to vote holds nobody up. If a whole team forgets, the tile plays a plain move for it.', 'If both teams forget, the game rests, for a week at most.', 'More than half of a team must want to give up.'],
+      paceOne: 'One turn a day, played at midnight: the teams take turns, day by day.', paceTwo: 'Two turns a day, played at {split} and at midnight.',
+      unnamed: 'This tile does not show your name, so you can only watch. You can change that in Settings, Your name in tiles.', watch: 'You are in neither team. Whoever keeps this tile can add you.',
+      share: 'To play with your family, share this tile with them and let it know its people, or add names here.',
+      setup: 'New game', who: 'Who plays in which team?', out: 'Not in', nameHolder: 'Someone without the board', addName: 'Add', removeName: 'Remove {name}', mix: 'Mix the teams', pace: 'How fast', one: 'One turn a day', two: 'Two turns a day', start: 'Start the game', needTwo: 'Each team needs at least one player.', tooMany: 'At most {n} can play.', later: 'Others can join later.',
+      join: 'Add someone to a team', joinNone: 'Everyone here already plays. Add a name, or share the tile with more people.',
+      end: 'End the game as a draw', confirm: 'Tap again to end it as a draw',
+      noPress: 'Tap again in a few seconds.', couldNotSave: 'Could not save: {reason}', late: 'This turn is over: the board has moved on.',
+      nowVote: 'Move {n}: your team is waiting for your vote', nowNext: 'Move {n}: your team’s turn', nowOver: 'Family chess is over: {result}',
+    },
+    de: {
+      locale: 'de-DE', midnight: 'um Mitternacht', atTime: 'um {time}', example: 'Beispiel', someone: 'Jemand', and: 'und', you: '{name} (du)',
+      emptyTitle: 'Noch kein Spiel', emptyText: 'Öffne die Kachel und starte ein Spiel mit deiner Familie.', emptyRead: 'Hier erscheint das Brett, wenn ein Spiel beginnt.', emptyOpen: 'Bilde zwei Teams und leg los.',
+      white: 'Weiß', black: 'Schwarz', toMove: ['Weiß ist am Zug', 'Schwarz ist am Zug'], missing: 'deine Stimme fehlt', voted: 'du hast abgestimmt',
+      won: ['Weiß gewinnt', 'Schwarz gewinnt'], draw: 'Unentschieden', why: { mate: 'Schachmatt', giveUp: 'das andere Team hat aufgegeben', stalemate: 'Patt, kein Zug ist mehr möglich', few: 'zu wenige Figuren für ein Matt', thrice: 'dreimal dieselbe Stellung', fifty: '50 Züge ohne Schlagen und ohne Bauernzug', agreed: 'das Spiel wurde als Remis beendet' },
+      begins: 'Das Spiel beginnt am {day}', until: 'Der Zug mit den meisten Stimmen wird {time} gespielt.', count: '{n} von {all} haben abgestimmt', lastMove: '{side}: {move}', moveNo: 'Zug {n}',
+      piece: { p: 'Bauer', n: 'Springer', b: 'Läufer', r: 'Turm', q: 'Dame', k: 'König' }, object: { p: 'Bauern', n: 'Springer', b: 'Läufer', r: 'Turm', q: 'Dame', k: 'König' },
+      goes: '{piece} nach {to}', takes: '{piece} schlägt {what} auf {to}', castleShort: 'Kurze Rochade', castleLong: 'Lange Rochade', becomes: '{move}, Umwandlung: {piece}', check: 'Schach', mate: 'Schachmatt', from: '{square}, {piece} ({colour})', free: '{square}, leer',
+      pick: 'Tipp auf eine Figur und dann auf ihr Ziel.', target: 'Tipp jetzt auf das Ziel.', forWhom: 'Stimme für', noteLabel: 'Warum? (freiwillig)', vote: 'Dafür stimmen', agree: 'Bin dafür', yourVote: 'Deine Stimme', theirVote: 'Stimme von {name}', takeBack: 'Zurücknehmen', becomeWhat: 'Umwandeln in', suggested: 'Bisher vorgeschlagen', nothing: 'Noch hat niemand einen Zug vorgeschlagen.',
+      secret: 'Das sieht hier nur dein Team, bis der Zug gespielt ist.', secretHand: 'Du spielst im anderen Team, deshalb siehst du die Vorschläge dieses Teams nicht.', waiting: 'Das andere Team überlegt. Du siehst seinen Zug {time}.', watching: 'Das Team überlegt.',
+      giveUp: 'Für Aufgeben stimmen', giveUpArmed: 'Noch einmal tippen: Mehr als das halbe Team muss es wollen', gaveUpVote: 'Aufgeben',
+      before: 'Früher', after: 'Später', startBoard: 'Der Anfang', votedFor: 'Stimmen: {names}', noVotes: 'Niemand hat abgestimmt, deshalb hat die Kachel einen einfachen Zug gespielt.', outvoted: 'Auch vorgeschlagen: {moves}', captainTie: 'Gleichstand: Entschieden hat {name} als Kapitän.', rests: 'Auf beiden Seiten hat niemand abgestimmt, das Spiel ruht. Es geht weiter, wenn {side} abstimmt.',
+      captain: 'Kapitän', has: 'hat abgestimmt',
+      rules: 'So geht es',
+      ruleList: ['Zwei Teams spielen eine Partie Schach nach den üblichen Regeln. Das Brett bietet nur erlaubte Züge an.', 'Alle im Team, das am Zug ist, schlagen einen Zug vor oder stimmen einem zu. Bis die Runde endet, kannst du deine Stimme ändern.', 'Gespielt wird der Zug mit den meisten Stimmen. Bei Gleichstand entscheidet der Kapitän; das wechselt im Team reihum.', 'Wer das Abstimmen vergisst, hält niemanden auf. Vergisst es das ganze Team, spielt die Kachel einen einfachen Zug.', 'Vergessen es beide Teams, ruht das Spiel, höchstens eine Woche.', 'Zum Aufgeben muss mehr als das halbe Team dafür sein.'],
+      paceOne: 'Eine Runde am Tag, gespielt um Mitternacht: Die Teams wechseln sich Tag für Tag ab.', paceTwo: 'Zwei Runden am Tag, gespielt um {split} und um Mitternacht.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du nur zusehen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.', watch: 'Du bist in keinem Team. Wer die Kachel führt, kann dich eintragen.',
+      share: 'Um mit deiner Familie zu spielen, teil die Kachel mit ihr und mach sie mit ihren Menschen bekannt, oder trag hier Namen ein.',
+      setup: 'Neues Spiel', who: 'Wer spielt in welchem Team?', out: 'Nicht dabei', nameHolder: 'Jemand ohne Board', addName: 'Eintragen', removeName: '{name} entfernen', mix: 'Teams mischen', pace: 'Wie schnell', one: 'Eine Runde am Tag', two: 'Zwei Runden am Tag', start: 'Spiel starten', needTwo: 'Jedes Team braucht mindestens eine Person.', tooMany: 'Höchstens {n} können mitspielen.', later: 'Andere können später dazukommen.',
+      join: 'Jemanden in ein Team aufnehmen', joinNone: 'Alle hier spielen schon mit. Trag einen Namen ein oder teil die Kachel mit mehr Leuten.',
+      end: 'Spiel als Remis beenden', confirm: 'Noch einmal tippen: Das Spiel endet remis',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}', late: 'Diese Runde ist vorbei: Das Brett ist schon weiter.',
+      nowVote: 'Zug {n}: Dein Team wartet auf deine Stimme', nowNext: 'Zug {n}: Dein Team ist dran', nowOver: 'Das Familienschach ist zu Ende: {result}',
+    },
+  };
+  const lang = (board.lang || navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
+  const T = WORDS[lang];
+  const LOCALE = board.locale || T.locale;
+  document.documentElement.lang = lang;
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const asList = (v) => (Array.isArray(v) ? v : []);
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const listOf = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${T.and} ${names[names.length - 1]}`);
+  const colour = (side) => (side === 0 ? T.white : T.black);
+  const upper = (text) => text.charAt(0).toLocaleUpperCase(LOCALE) + text.slice(1);
+
+  // ---- turns: the game's own clock, wherever somebody looks from
+  const DAY = 86400000;
+  const formats = {};
+  const clockIn = (zone, time) => {
+    formats[zone] ??= new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', ...(zone ? { timeZone: zone } : {}) });
+    const parts = Object.fromEntries(formats[zone].formatToParts(time).map((p) => [p.type, p.value]));
+    return { iso: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
+  };
+  const toDay = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY);
+  const isoOf = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+  const zoneOk = (zone) => { try { clockIn(zone, 0); return true; } catch { return false; } };
+  /** The turn a moment falls in, from 1. */
+  function turnAt(game, time) {
+    const { iso, hour } = clockIn(game.zone, time);
+    const days = toDay(iso) - toDay(game.start);
+    return game.pace === 2 ? days * 2 + (hour >= SPLIT ? 2 : 1) : days + 1;
+  }
+  /** When a turn ends. */
+  function endOfTurn(game, turn) {
+    let low = (toDay(game.start) + Math.floor(turn / game.pace) - 2) * DAY;
+    let high = low + 5 * DAY;
+    while (high - low > 1000) { const mid = Math.floor((low + high) / 2); if (turnAt(game, mid) > turn) high = mid; else low = mid; }
+    return new Date(Math.round(high / 60000) * 60000);
+  }
+  /** When a turn ends, by the clock of the one looking: never more than a day away. */
+  const whenText = (time) => (time.getHours() + time.getMinutes() === 0 ? T.midnight : fill(T.atTime, { time: time.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) }));
+
+  // ---- the data
+  function normalize(data) {
+    const d = asObject(data);
+    const names = asList(d.names).map(asObject).filter((n) => typeof n.id === 'string' && n.id && typeof n.name === 'string' && n.name.trim()).map((n) => ({ id: n.id, name: n.name.trim() }));
+    const votes = Object.fromEntries(Object.entries(asObject(d.votes)).filter(([, v]) => typeof v === 'string'));
+    const notes = Object.fromEntries(Object.entries(asObject(d.notes)).filter(([, n]) => n && typeof n.text === 'string' && Number.isInteger(n.turn)));
+    return { game: readGame(d.game), names, votes, notes, ...(d.example === true ? { example: true } : {}) };
+  }
+  function readGame(raw) {
+    const g = asObject(raw);
+    const zone = typeof g.zone === 'string' && zoneOk(g.zone) ? g.zone : undefined;
+    const ago = /^@today(?:-(\d{1,3})d)?$/.exec(g.start);
+    const start = ago ? isoOf(toDay(clockIn(zone, Date.now()).iso) - Number(ago[1] || 0)) : g.start;
+    if (typeof g.id !== 'string' || !g.id || typeof start !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(toDay(start))) return null;
+    const players = asList(g.players).map(asObject).filter((p) => typeof p.id === 'string' && (p.team === 0 || p.team === 1)).slice(0, MAX_PLAYERS)
+      .map((p) => ({ id: p.id, team: p.team, ...(typeof p.name === 'string' ? { name: p.name } : {}), ...(Number.isInteger(p.from) ? { from: p.from } : {}) }));
+    if (![0, 1].every((side) => players.some((p) => p.team === side))) return null;
+    return { id: g.id, start, pace: g.pace === 2 ? 2 : 1, players, ...(zone ? { zone } : {}), ...(g.kept ? { kept: asObject(g.kept) } : {}), ...(Number.isInteger(g.draw) ? { draw: g.draw } : {}) };
+  }
+
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const mayEdit = () => loaded && !board.readOnly;
+  const blockOf = (turn) => Math.floor((turn - 1) / BLOCK);
+  const markKey = (game, turn) => `${game.id}.${blockOf(turn)}`;
+  const markOf = (game, player, turn) => (knows() ? asObject(asList(asObject(board.marks)[markKey(game, turn)]).find((m) => m.by && m.by.id === player.id)?.value) : {});
+  const readAt = (text, i) => { const v = typeof text === 'string' ? text.slice(i * 5, i * 5 + 5) : ''; return v.length === 5 && v !== NONE ? v : null; };
+  function writeAt(text, i, vote) {
+    const list = (typeof text === 'string' ? text : '').match(/.{5}/g) || [];
+    while (list.length <= i) list.push(NONE);
+    list[i] = vote || NONE;
+    return list.join('').replace(/(\.{5})+$/, '');
+  }
+  const voteOf = (game, player, turn) => (player.name !== undefined ? readAt(view.votes[player.id], turn - 1) : readAt(markOf(game, player, turn).v, (turn - 1) % BLOCK));
+  function noteOf(game, player, turn) {
+    const n = asObject(player.name !== undefined ? view.notes[player.id] : markOf(game, player, turn).n);
+    return n.turn === turn && typeof n.text === 'string' ? n.text.slice(0, NOTE_MAX).trim() : '';
+  }
+
+  // ---- the game, played again from its votes
+  const teamAt = (game, side, turn) => game.players.filter((p) => p.team === side && (p.from || 0) <= turn);
+  /** Who decides a tie: the captain first, then who comes after them. */
+  function captains(game, side, turn, moves) {
+    const team = teamAt(game, side, turn);
+    const first = team.length ? Math.floor(moves / 2) % team.length : 0;
+    return [...team.slice(first), ...team.slice(0, first)];
+  }
+  /** The votes of a turn, counted: [{ move, who }], most first, a tie in the captain's order. */
+  function count(game, order, turn, legal) {
+    const found = new Map();
+    for (const p of order) { const v = voteOf(game, p, turn); if (v && legal.includes(v)) found.set(v, [...(found.get(v) || []), p]); }
+    return [...found].map(([move, who]) => ({ move, who })).sort((a, b) => b.who.length - a.who.length);
+  }
+  const packPlies = (plies) => plies.map((p) => `${p.move}${p.auto ? 'a' : 'h'}${p.turn}`).join(' ');
+  function replay(game, now) {
+    const seen = new Map();
+    const steps = [];    // steps[i]: the position after i moves
+    let s;
+    const arrive = (pos, ply) => {
+      const legal = legalMoves(pos);
+      const key = keyOf(pos, legal);
+      seen.set(key, (seen.get(key) || 0) + 1);
+      steps.push({ pos, legal, ply });
+      s.end = endOf(pos, legal, seen.get(key));
+    };
+    const begin = () => { seen.clear(); steps.length = 0; s = { steps, rest: 0, turn: 1, end: null }; arrive(START, null); };
+    const top = () => steps[steps.length - 1];
+    begin();
+    const kept = game.kept;
+    if (kept && Number.isInteger(kept.turn) && kept.turn >= 1 && kept.turn <= now && typeof kept.plies === 'string') {
+      const plies = kept.plies.split(' ').filter(Boolean).map((t) => /^(.{5})([ah])(\d{1,5})$/.exec(t));
+      const ok = plies.every((m) => {
+        if (!m || s.end || !top().legal.includes(m[1])) return false;
+        arrive(played(top().pos, m[1]), { move: m[1], auto: m[2] === 'a', turn: Number(m[3]) });
+        return true;
+      });
+      if (ok) { s.turn = kept.turn; s.rest = Number.isInteger(kept.rest) ? kept.rest : 0; } else begin();
+    }
+    for (; s.turn < now && !s.end; s.turn++) {
+      const { pos, legal, ply } = top();
+      if (game.draw !== undefined && s.turn >= game.draw) break;
+      const order = captains(game, pos.turn, s.turn, steps.length - 1);
+      if (order.filter((p) => voteOf(game, p, s.turn) === GIVE_UP).length * 2 > order.length) { s.end = { why: 'giveUp', winner: 1 - pos.turn }; continue; }
+      const votes = count(game, order, s.turn, legal);
+      if (votes.length) { s.rest = 0; arrive(played(pos, votes[0].move), { move: votes[0].move, auto: false, turn: s.turn }); }
+      else if ((ply && !ply.auto) || s.rest >= 7 * game.pace - 1) { s.rest = 0; const move = plainMove(pos, legal, seen); arrive(played(pos, move), { move, auto: true, turn: s.turn }); }
+      else s.rest++;
+    }
+    if (!s.end && game.draw !== undefined && now >= game.draw) s.end = { why: 'agreed', winner: null };
+    return s;
+  }
+
+  /** Everything shown of the game, worked out once a drawing. */
+  function look(game) {
+    const n = turnAt(game, Date.now());
+    const now = Math.max(1, n);
+    const s = replay(game, now);
+    const moves = s.steps.length - 1;
+    const { pos, legal } = s.steps[moves];
+    const people = game.players.map((p) => ({ ...p, entered: p.name !== undefined, me: Boolean(me() && me().id === p.id), label: p.name ?? (knows() ? board.people.find((x) => x.id === p.id) : null)?.name ?? T.someone }));
+    const mine = people.find((p) => p.me) || null;
+    const labels = new Map(people.map((p) => [p.id, p.label]));
+    const order = captains(game, pos.turn, now, moves);
+    const chosenBy = new Map(s.end ? [] : order.map((p) => [p.id, voteOf(game, p, now)]).filter(([, v]) => v === GIVE_UP || legal.includes(v)));
+    const hands = s.end || n < 1 ? [] : people.filter((p) => p.team === pos.turn && (p.from || 0) <= now && (p.me || (p.entered && mayEdit()))).sort((a, b) => b.me - a.me);
+    return { game, n, now, s, moves, pos, legal, end: s.end, people, mine, labels, order, chosenBy, hands, number: Math.floor(moves / 2) + 1,
+      // The page shows a team's suggestions to that team, and to who keeps the game without playing in it.
+      sees: mine ? mine.team === pos.turn : hands.length > 0 };
+  }
+  function moveText(pos, move) {
+    const from = squareOf(move);
+    const to = squareOf(move.slice(2));
+    const kind = pos.b[from].toLowerCase();
+    const beaten = pos.b[to].toLowerCase() || (kind === 'p' && to === pos.ep ? 'p' : '');
+    let text = kind === 'k' && Math.abs(to - from) === 2 ? (to > from ? T.castleShort : T.castleLong) : fill(beaten ? T.takes : T.goes, { piece: T.piece[kind], what: T.object[beaten], to: nameOf(to) });
+    if (move[4] !== '-') text = fill(T.becomes, { move: text, piece: lang === 'de' ? T.piece[move[4]] : T.object[move[4]] });
+    const after = played(pos, move);
+    if (inCheck(after)) text += `, ${legalMoves(after).length ? T.check : T.mate}`;
+    return text;
+  }
+  const voteText = (pos, vote) => (vote === GIVE_UP ? T.gaveUpVote : moveText(pos, vote));
+  const resultText = (s) => (s.end.winner === null ? T.draw : T.won[s.end.winner]);
+
+  // ---- changes: shown at once, stored with board.update, taken back with a message on failure
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let raw = null;
+  let busy = false;
+  let errorTimer;
+  function show() { view = pending.reduce((s, own) => own.fn(s), stored); render(); }
+  function say(text) {
+    $('error').textContent = text;
+    $('error').hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000);
+  }
+  function failed(err) {
+    const code = err && err.code;
+    say(code === 'no_press' || code === 'too_fast' ? T.noPress : code === 'unnamed' ? T.unnamed : fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (!mayEdit()) return;
+    const own = { fn };
+    pending.push(own);
+    show();
+    board.update((data) => fn(normalize(data))).then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  /** Keeps the moves so far with a change of the running game, by whoever may edit. */
+  const keeping = (l, patch = (d) => d) => (d) => {
+    if (!d.game || d.game.id !== l.game.id) return d;
+    const kept = { turn: l.s.turn, rest: l.s.rest, plies: packPlies(l.s.steps.slice(1).map((x) => x.ply)) };
+    const newer = d.game.kept && d.game.kept.turn >= kept.turn;
+    return patch(newer || view.example || kept.turn < 2 ? d : { ...d, game: { ...d.game, kept } });
+  };
+  function setVote(l, player, vote, text) {
+    const { game, now } = l;
+    if (turnAt(game, Date.now()) !== l.n) { say(T.late); clearPick(); render(); return; }
+    const note = vote && text ? { turn: now, text } : null;
+    if (player.entered) {
+      clearPick();
+      change(keeping(l, (d) => {
+        const notes = { ...d.notes };
+        if (note) notes[player.id] = note; else delete notes[player.id];
+        return { ...d, votes: { ...d.votes, [player.id]: writeAt(d.votes[player.id], now - 1, vote) }, notes };
+      }));
+      return;
+    }
+    if (busy) return;
+    busy = true;
+    render();
+    board.setMark(markKey(game, now), { v: writeAt(markOf(game, player, now).v, (now - 1) % BLOCK, vote), ...(note ? { n: note } : {}) })
+      .then(() => { clearPick(); if (mayEdit() && now > 1 && !(game.kept && game.kept.turn >= now)) change(keeping(l)); }, failed)
+      .finally(() => { busy = false; render(); });
+  }
+
+  // ---- drawing
+  function el(tag, className, ...inside) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    e.append(...inside);
+    return e;
+  }
+  function button(className, text, key, press) {
+    const b = el('button', className, text);
+    b.type = 'button';
+    b.dataset.key = key;
+    b.addEventListener('click', press);
+    return b;
+  }
+  const toggle = (text, key, on, press) => { const b = button('t-button', text, key, press); b.setAttribute('aria-pressed', String(on)); return b; };
+  const SVG = 'http://www.w3.org/2000/svg';
+  function svg(tag, attributes, className, ...inside) {
+    const e = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+    if (className) e.setAttribute('class', className);
+    e.append(...inside);
+    return e;
+  }
+  // The pieces, drawn for this tile, each in a square of 40: [path, class].
+  const FOOT = 'M9.5 35.5 v-2.2 q0-2 2-2 h17 q2 0 2 2 v2.2 z';
+  const SHAPES = {
+    p: [['M20 8.5 a5.2 5.2 0 0 1 3.4 9.1 h1.6 q1 0 1 1 t-1 1 h-1.7 c.3 5 2 8.4 5.2 11.7 h-17 c3.2-3.3 4.9-6.7 5.2-11.7 h-1.7 q-1 0-1-1 t1-1 h1.6 a5.2 5.2 0 0 1 3.4-9.1 z'], [FOOT]],
+    r: [['M11 6.5 h4.3 v3 h2.7 v-3 h4 v3 h2.7 v-3 h4.3 v7.5 l-3 2.7 l1 12.3 l1.5 2.3 h-17 l1.5-2.3 l1-12.3 l-3-2.7 z'], ['M14.5 16.7 h11 M13.3 28.7 h13.4', 'in'], [FOOT]],
+    n: [['M12.5 31.3 c-.3-6.3 6.2-8.6 6.6-13.3 c-2.3 1.7-4.3 2-5.6 3.6 c-1 1.3-2.2 1.9-3.5 .9 c-1.5-1.1-1.6-2.5-.7-4 c2.2-3.5 2.7-7.3 6.2-9.5 l.3-3.7 l3.5 2.7 c7.7 .6 12.2 7.3 11.5 15.8 c-.2 3-1 5-1.3 7.5 z'], ['M22.5 11 c4 2.5 5.5 7.5 4.7 13', 'in'], ['M16.2 12.3 a1.1 1.1 0 1 0 .010 0 z', 'eye'], [FOOT]],
+    b: [['M20 7.5 c6 3.5 8.5 8.5 6.3 13 c-.5 1-1.3 1.7-2.3 2.3 c.5 3.5 1.7 6 4 8.5 h-16 c2.3-2.5 3.5-5 4-8.5 c-1-.6-1.8-1.3-2.3-2.3 c-2.2-4.5 .3-9.5 6.3-13 z M20 3.7 a1.9 1.9 0 1 0 .010 0 z'], ['M15.7 22.8 h8.6 M20 12 v6 M17 15 h6', 'in'], [FOOT]],
+    q: [['M12.5 31.3 l-5-17.6 l6.3 6.3 l1.7-10.5 l4.5 9.5 l4.5-9.5 l1.7 10.5 l6.3-6.3 l-5 17.6 z'], ['M7 10.3 a1.9 1.9 0 1 0 .010 0 z M15.2 5.7 a1.9 1.9 0 1 0 .010 0 z M24.8 5.7 a1.9 1.9 0 1 0 .010 0 z M33 10.3 a1.9 1.9 0 1 0 .010 0 z'], ['M12 27 q8-2.4 16 0', 'in'], [FOOT]],
+    k: [['M20 3 v7 M16.8 5.7 h6.4', 'cross'], ['M13 31.3 c-3.5-4-6.5-7.3-5.3-11.5 c1.2-4 6.3-5.2 9.3-2.6 c-.5-3.5 .5-6 3-7.7 c2.5 1.7 3.5 4.2 3 7.7 c3-2.6 8.1-1.4 9.3 2.6 c1.2 4.2-1.8 7.5-5.3 11.5 z'], ['M20 19 v7.5 M12.5 27 q7.5-2.2 15 0', 'in'], [FOOT]],
+  };
+  const drawing = (p, attributes = {}) => svg('g', attributes, `piece ${sideOf(p) === 0 ? 'w' : 'b'}`, ...SHAPES[p.toLowerCase()].map(([d, c]) => svg('path', { d }, c || '')));
+  const picture = (p, className) => svg('svg', { viewBox: '2 0 36 38', 'aria-hidden': 'true' }, className || '', drawing(p));
+
+  let hand = null;       // the player voted for
+  let sel = null;        // the square of the piece picked up
+  let pick = null;       // the move looked at
+  let shown = null;      // the number of moves of an earlier position looked at, or null for now
+  let armed = null;      // the button pressed once
+  let note = '';
+  const clearPick = () => { sel = null; pick = null; note = ''; armed = null; };
+
+  function drawBoard(l, at, player) {
+    const { pos, legal, ply } = l.s.steps[at];
+    const flip = (player || l.mine || { team: 0 }).team === 1;
+    const root = svg('svg', { viewBox: '0 0 320 320', role: 'group' });
+    const place = (s) => ({ x: 40 * (flip ? 7 - (s & 7) : s & 7), y: 40 * (flip ? s >> 3 : 7 - (s >> 3)) });
+    const last = ply ? [squareOf(ply.move), squareOf(ply.move.slice(2))] : [];
+    const checked = inCheck(pos) ? kingOf(pos, pos.turn) : -1;
+    const movable = new Set(player ? legal.map(squareOf) : []);
+    const goals = new Set(player && sel !== null ? legal.filter((m) => squareOf(m) === sel).map((m) => squareOf(m.slice(2))) : []);
+    // From the top left as it is seen, so that the keyboard goes the same way.
+    for (let i = 0; i < 64; i++) {
+      const s = flip ? (i >> 3) * 8 + 7 - (i & 7) : (7 - (i >> 3)) * 8 + (i & 7);
+      const p = pos.b[s];
+      const { x, y } = place(s);
+      const can = movable.has(s) || goals.has(s);
+      const g = svg('g', { transform: `translate(${x} ${y})` }, ['cell', ((s >> 3) + (s & 7)) % 2 === 0 && 'dark', last.includes(s) && 'last', s === checked && 'check', s === sel && 'sel', can && 'can'].filter(Boolean).join(' '));
+      g.append(svg('rect', { width: 40, height: 40 }, 'sq'));
+      if (x === 0) g.append(svg('text', { x: 2, y: 9 }, 'edge', String((s >> 3) + 1)));
+      if (y === 280) g.append(svg('text', { x: 33, y: 37.5 }, 'edge', FILES[s & 7]));
+      if (p) g.append(drawing(p));
+      if (goals.has(s)) g.append(p ? svg('rect', { x: 2, y: 2, width: 36, height: 36, rx: 6 }, 'ring') : svg('circle', { cx: 20, cy: 20, r: 6 }, 'dot'));
+      if (!COVER) {
+        g.setAttribute('aria-label', p ? fill(T.from, { square: nameOf(s), colour: colour(sideOf(p)).toLocaleLowerCase(LOCALE), piece: lang === 'de' ? T.piece[p.toLowerCase()] : T.object[p.toLowerCase()] }) : fill(T.free, { square: nameOf(s) }));
+        g.dataset.square = nameOf(s);
+        if (can) {
+          g.setAttribute('role', 'button');
+          g.setAttribute('tabindex', '0');
+          g.dataset.key = `s:${s}`;
+          const press = () => {
+            if (goals.has(s)) { pick = legal.find((m) => squareOf(m) === sel && squareOf(m.slice(2)) === s); sel = null; } else { sel = sel === s ? null : s; pick = null; }
+            render();
+          };
+          g.addEventListener('click', press);
+          g.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); press(); } });
+        } else g.setAttribute('role', 'img');
+      } else g.setAttribute('aria-hidden', 'true');
+      root.append(g);
+    }
+    const arrow = player && pick && pick !== GIVE_UP ? pick : null;
+    if (arrow) {
+      const a = place(squareOf(arrow));
+      const b = place(squareOf(arrow.slice(2)));
+      const long = Math.hypot(b.x - a.x, b.y - a.y);
+      const [ux, uy] = [(b.x - a.x) / long, (b.y - a.y) / long];
+      const [tx, ty] = [b.x + 20 + ux * 6, b.y + 20 + uy * 6];
+      root.append(svg('line', { x1: a.x + 20 + ux * 8, y1: a.y + 20 + uy * 8, x2: tx - ux * 17, y2: ty - uy * 17 }, 'arrow'),
+        svg('path', { d: `M${tx} ${ty} L${tx - ux * 15 - uy * 9} ${ty - uy * 15 + ux * 9} L${tx - ux * 15 + uy * 9} ${ty - uy * 15 - ux * 9} Z` }, 'arrow-head'));
+    }
+    if (COVER) root.setAttribute('aria-hidden', 'true');
+    $('map').replaceChildren(root);
+  }
+
+  // One field for the reason, kept through every drawing, so that nobody loses what they are typing.
+  const noteField = el('input', 't-field');
+  noteField.id = 'f-note';
+  noteField.maxLength = NOTE_MAX;
+  noteField.placeholder = T.noteLabel;
+  noteField.setAttribute('aria-label', T.noteLabel);
+  noteField.addEventListener('input', () => { note = noteField.value; });
+  const cleanNote = () => note.replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
+
+  function drawMove(l, player) {
+    const box = $('move');
+    box.hidden = Boolean(l.end) || l.n < 1 || shown !== null;
+    if (box.hidden) return;
+    const { game, pos, legal } = l;
+    const parts = [];
+    const time = whenText(endOfTurn(game, l.now));
+    if (!player) {
+      box.replaceChildren(el('p', '', l.mine && l.mine.team !== pos.turn ? fill(T.waiting, { time }) : T.watching));
+      return;
+    }
+    const own = l.chosenBy.get(player.id) || null;
+    if (l.hands.length > 1 || !player.me) {
+      parts.push(el('div', 'chips', el('span', 'small t-muted', T.forWhom), ...l.hands.map((p) => toggle(`${l.chosenBy.has(p.id) ? '✓ ' : ''}${p.label}`, `h:${p.id}`, p.id === player.id, () => { hand = p.id; clearPick(); render(); }))));
+    }
+    if (pick) {
+      parts.push(el('p', 'strong', moveText(pos, pick)));
+      const same = legal.filter((m) => m.slice(0, 4) === pick.slice(0, 4));
+      if (same.length > 1) parts.push(el('div', 'chips', el('span', 'small t-muted', T.becomeWhat), ...same.map((m) => toggle(upper(T.object[m[4]]), `p:${m[4]}`, m === pick, () => { pick = m; render(); }))));
+      if (noteField.value !== note) noteField.value = note;
+      const go = button('t-button t-primary', T.vote, 'go', () => setVote(l, player, pick, cleanNote()));
+      go.disabled = busy;
+      parts.push(noteField, el('div', 'acts', go));
+    } else if (own) {
+      const back = button('t-button', T.takeBack, 'back', () => setVote(l, player, null, ''));
+      back.disabled = busy;
+      parts.push(el('p', 'strong', `✓ ${player.me ? T.yourVote : fill(T.theirVote, { name: player.label })}: ${voteText(pos, own)}`), el('div', 'acts', back));
+    } else parts.push(el('p', 'strong', sel === null ? T.pick : T.target));
+
+    if (l.sees) {
+      const votes = count(game, l.order, l.now, legal);
+      const quits = l.order.filter((p) => l.chosenBy.get(p.id) === GIVE_UP);
+      if (quits.length) votes.push({ move: GIVE_UP, who: quits });
+      if (votes.length) {
+        parts.push(el('h3', 't-label', T.suggested), el('ul', '', ...votes.map(({ move, who }) => {
+          const text = el('div', 'grow', el('div', 'strong', voteText(pos, move)), el('div', 'small t-muted', listOf(who.map((p) => l.labels.get(p.id)))));
+          for (const p of who) { const said = noteOf(game, p, l.now); if (said) text.append(el('div', 'small quote', `“${said}”`)); }
+          const row = el('li', 't-row', text);
+          if (own !== move && move !== GIVE_UP) { const b = button('t-button', T.agree, `a:${move}`, () => setVote(l, player, move, '')); b.disabled = busy; row.append(b); }
+          return row;
+        })));
+      } else parts.push(el('p', 'small t-muted', T.nothing));
+      if (l.mine) parts.push(el('p', 'small t-muted', T.secret));
+    } else parts.push(el('p', 'small t-muted', T.secretHand));
+    parts.push(el('p', 'small t-muted', fill(T.until, { time })));
+    if (own !== GIVE_UP) {
+      const quit = button('link', armed === 'quit' ? T.giveUpArmed : T.giveUp, 'quit', () => { if (armed !== 'quit') { armed = 'quit'; render(); } else setVote(l, player, GIVE_UP, ''); });
+      quit.classList.toggle('armed', armed === 'quit');
+      quit.disabled = busy;
+      parts.push(quit);
+    }
+    box.replaceChildren(...parts);
+  }
+
+  function drawTeams(l) {
+    const value = 'qrbnp';
+    const start = [...START.b].map((p) => p.toLowerCase());
+    const first = l.mine ? l.mine.team : 0;
+    $('teams').replaceChildren(...[first, 1 - first].map((side) => {
+      const turn = !l.end && l.pos.turn === side;
+      const names = l.people.filter((p) => p.team === side).map((p) => {
+        const extra = [turn && l.order[0].id === p.id && T.captain, turn && l.chosenBy.has(p.id) && `✓ ${T.has}`].filter(Boolean);
+        return el('li', p.me ? 'strong' : '', p.me ? fill(T.you, { name: p.label }) : p.label, ...(extra.length ? [el('span', 'small t-muted', ` · ${extra.join(' · ')}`)] : []));
+      });
+      // What this team has taken: the other side's pieces missing from the start. A pawn that became a piece counts as gone.
+      const taken = el('div', 'taken');
+      for (const kind of value) {
+        const gone = start.filter((p) => p === kind).length / 2 - l.pos.b.filter((p) => p.toLowerCase() === kind && sideOf(p) === 1 - side).length;
+        for (let i = 0; i < gone; i++) taken.append(picture(side === 0 ? kind : kind.toUpperCase()));
+      }
+      return el('div', 'team', el('div', 'team-head', picture(side === 0 ? 'K' : 'k', 'mini'), el('span', 'strong', colour(side)), taken), el('ul', '', ...names));
+    }));
+  }
+
+  function drawNews(l, at) {
+    const { ply } = l.s.steps[at];
+    const before = at ? l.s.steps[at - 1] : null;
+    const lines = [];
+    if (ply) {
+      lines.push(el('span', 'strong', fill(T.lastMove, { side: colour(before.pos.turn), move: moveText(before.pos, ply.move) })));
+      const votes = ply.auto ? [] : count(l.game, captains(l.game, before.pos.turn, ply.turn, at - 1), ply.turn, before.legal);
+      const won = votes.find((v) => v.move === ply.move);
+      if (ply.auto) lines.push(T.noVotes);
+      if (won) {
+        lines.push(fill(T.votedFor, { names: listOf(won.who.map((p) => l.labels.get(p.id))) }));
+        const others = votes.filter((v) => v !== won);
+        if (others.length) lines.push(fill(T.outvoted, { moves: others.map((v) => `${moveText(before.pos, v.move)} (${v.who.map((p) => l.labels.get(p.id)).join(', ')})`).join('; ') }));
+        if (others.some((v) => v.who.length === won.who.length)) lines.push(fill(T.captainTie, { name: l.labels.get(won.who[0].id) }));
+      }
+    }
+    if (at === l.moves && !l.end && l.s.rest > 0) lines.push(fill(T.rests, { side: colour(l.pos.turn) }));
+    $('news').hidden = !lines.length;
+    $('news').replaceChildren(...lines.flatMap((line, i) => (i ? [document.createElement('br'), line] : [line])));
+  }
+
+  function render() {
+    const some = Boolean(view.game);
+    const l = some ? look(view.game) : null;
+    drawnOn = l ? l.n : null;
+    const focused = document.activeElement;
+    const key = focused && focused.dataset ? focused.dataset.key : null;
+    const typing = focused === noteField || focused === nameField ? { field: focused, at: focused.selectionStart } : null;
+    document.body.classList.toggle('is-empty', loaded && !some && raw !== null);
+    $('example').textContent = T.example;
+    $('example').hidden = !view.example;
+    $('empty').hidden = !loaded || some;
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : COVER ? T.emptyText : T.emptyOpen;
+    for (const id of ['lead', 'sub', 'game']) $(id).hidden = !some;
+    const hint = knows() && !me() ? T.unnamed : some && me() && !l.mine && !l.end && !l.hands.length ? T.watch : '';
+    $('hint').textContent = hint;
+    $('hint').hidden = !hint;
+    $('line').textContent = loaded ? T.emptyTitle : '';
+    if (some) {
+      const turn = l.mine && !l.end && l.mine.team === l.pos.turn && l.hands.some((p) => p.me) ? (l.chosenBy.has(l.mine.id) ? T.voted : T.missing) : '';
+      const lead = l.end ? resultText(l) : l.n < 1 ? fill(T.begins, { day: endOfTurn(l.game, 0).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }) }) : [T.toMove[l.pos.turn], turn].filter(Boolean).join(' · ');
+      const { ply } = l.s.steps[l.moves];
+      const lastText = ply ? fill(T.lastMove, { side: colour(1 - l.pos.turn), move: moveText(l.s.steps[l.moves - 1].pos, ply.move) }) : '';
+      $('lead').textContent = lead;
+      $('sub').textContent = l.end ? upper(T.why[l.end.why]) : [fill(T.moveNo, { n: l.number }), fill(T.count, { n: l.chosenBy.size, all: l.order.length }), COVER ? lastText : ''].filter(Boolean).join(' · ');
+      $('line').textContent = l.end ? `${lead} · ${T.why[l.end.why]}` : lead;
+      if (shown !== null && shown >= l.moves) shown = null;
+      const at = shown ?? l.moves;
+      const player = shown !== null || !l.hands.length ? null : l.hands.find((p) => p.id === hand) || l.hands.find((p) => p.me) || l.hands.find((p) => !l.chosenBy.has(p.id)) || l.hands[0];
+      if (pick && !l.legal.includes(pick)) clearPick();
+      if (sel !== null && !l.legal.some((m) => squareOf(m) === sel)) sel = null;
+      drawBoard(l, at, COVER ? null : player);
+      if (!COVER) {
+        drawMove(l, player);
+        drawNews(l, at);
+        drawTeams(l);
+        const go = (n) => () => { shown = n >= l.moves ? null : n; clearPick(); render(); };
+        const back = button('t-button', '‹', 'earlier', go(at - 1));
+        const on = button('t-button', '›', 'later', go(at + 1));
+        back.setAttribute('aria-label', T.before);
+        on.setAttribute('aria-label', T.after);
+        back.disabled = at === 0;
+        on.disabled = shown === null;
+        $('steps').hidden = l.moves === 0;
+        $('steps').replaceChildren(back, el('span', 'grow strong', at === 0 ? T.startBoard : `${fill(T.moveNo, { n: Math.ceil(at / 2) })} · ${colour((at - 1) % 2)}`), on);
+        $('rules').querySelector('ul').replaceChildren(...[...T.ruleList, l.game.pace === 2 ? fill(T.paceTwo, { split: splitText(l.game) }) : T.paceOne].map((text) => el('li', '', text)));
+        $('join').hidden = !mayEdit() || Boolean(l.end);
+        if (!$('join').hidden) drawJoin(l);
+        $('end').hidden = !mayEdit() || Boolean(l.end);
+        $('end').textContent = armed === 'end' ? T.confirm : T.end;
+        $('end').classList.toggle('armed', armed === 'end');
+      }
+    }
+    if (!COVER) drawSetup(loaded && !board.readOnly && (!some || Boolean(l.end)));
+    if (typing && typing.field.isConnected) { typing.field.focus(); typing.field.setSelectionRange(typing.at, typing.at); }
+    else if (key) [...document.querySelectorAll('[data-key]')].find((b) => b.dataset.key === key)?.focus();
+    sayNow(l);
+  }
+  /** The hour between two turns of a day, by the clock of the one looking. */
+  const splitText = (game) => endOfTurn(game, 1).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+
+  // ---- a new game, and who comes later
+  const teams = new Map();   // id -> 0, 1 or null (not in), as chosen here
+  let pace = 1;
+  const nameField = el('input', 't-field');
+  nameField.id = 'f-name';
+  nameField.maxLength = 30;
+  nameField.placeholder = T.nameHolder;
+  nameField.setAttribute('aria-label', T.nameHolder);
+  const nameForm = el('form', 'form', nameField, el('button', 't-button', T.addName));
+  nameForm.autocomplete = 'off';
+  nameForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const made = { id: newId(), name: nameField.value.trim() };
+    if (!made.name) return;
+    nameField.value = '';
+    change((d) => (d.names.some((n) => n.id === made.id) ? d : { ...d, names: [...d.names, made] }));
+  });
+  const everyone = () => [...(knows() ? board.people : []).map((p) => ({ id: p.id, label: p.name })), ...view.names.map((n) => ({ id: n.id, label: n.name, name: n.name }))];
+  function drawJoin(l) {
+    $('join').querySelector('summary').textContent = T.join;
+    const free = everyone().filter((p) => !l.game.players.some((x) => x.id === p.id));
+    const full = l.game.players.length >= MAX_PLAYERS;
+    const add = (p, team) => () => change(keeping(l, (d) => (d.game.players.some((x) => x.id === p.id) ? d : { ...d, game: { ...d.game, players: [...d.game.players, { id: p.id, team, from: l.now, ...(p.name !== undefined ? { name: p.name } : {}) }] } })));
+    $('join-in').replaceChildren(...(full ? [el('p', 'small t-muted', fill(T.tooMany, { n: MAX_PLAYERS }))] : [free.length ? el('ul', '', ...free.map((p) => el('li', 't-row', el('span', 'grow', p.label), ...[0, 1].map((side) => button('t-button', colour(side), `j${side}:${p.id}`, add(p, side)))))) : el('p', 'small t-muted', T.joinNone), nameForm]));
+  }
+  function drawSetup(open) {
+    const box = $('setup');
+    box.hidden = !open;
+    if (!open) return;
+    const people = everyone();
+    // Who has no team yet goes to the smaller one; after a game the teams stay, with the colours changed.
+    for (const p of people) if (!teams.has(p.id)) {
+      const before = view.game && view.game.players.find((x) => x.id === p.id);
+      const size = (side) => people.filter((x) => teams.get(x.id) === side).length;
+      teams.set(p.id, before ? 1 - before.team : size(0) <= size(1) ? 0 : 1);
+    }
+    const playing = people.filter((p) => teams.get(p.id) !== null);
+    const list = people.map((p) => {
+      const choices = el('div', 'chips', ...[0, 1, null].map((side) => toggle(side === null ? T.out : colour(side), `t${side}:${p.id}`, teams.get(p.id) === side, () => { teams.set(p.id, side); render(); })));
+      choices.setAttribute('role', 'group');
+      choices.setAttribute('aria-label', p.label);
+      if (p.name !== undefined) {
+        const x = button('t-button', '×', `r:${p.id}`, () => change((d) => ({ ...d, names: d.names.filter((n) => n.id !== p.id) })));
+        x.setAttribute('aria-label', fill(T.removeName, { name: p.label }));
+        choices.append(x);
+      }
+      return el('li', 't-row', el('span', 'grow', p.label), choices);
+    });
+    const mix = button('t-button', T.mix, 'mix', () => {
+      const lot = playing.map((p) => [Math.random(), p.id]).sort((a, b) => a[0] - b[0]);
+      const odd = Math.random() < 0.5 ? 0 : 1;
+      lot.forEach(([, id], i) => teams.set(id, (i + odd) % 2));
+      render();
+    });
+    mix.disabled = playing.length < 2;
+    const speeds = el('div', 'chips', el('span', 'small t-muted', T.pace), ...[[1, T.one], [2, T.two]].map(([n, text]) => toggle(text, `l:${n}`, pace === n, () => { pace = n; render(); })));
+    const start = button('t-button t-primary', T.start, 'start', () => begin(playing));
+    const short = ![0, 1].every((side) => playing.some((p) => teams.get(p.id) === side));
+    start.disabled = short || playing.length > MAX_PLAYERS;
+    const splitHere = new Date(2000, 0, 1, SPLIT).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    box.replaceChildren(el('h3', 't-label', T.setup), ...(knows() ? [] : [el('p', 'small t-muted', T.share)]), el('p', 'strong', T.who), el('ul', '', ...list), nameForm, el('div', 'acts', mix), speeds,
+      el('p', 'small t-muted', pace === 2 ? fill(T.paceTwo, { split: splitHere }) : T.paceOne), el('p', 'small t-muted', short ? T.needTwo : playing.length > MAX_PLAYERS ? fill(T.tooMany, { n: MAX_PLAYERS }) : T.later), start);
+  }
+  function begin(playing) {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const game = { id: newId(), start: clockIn(zone, Date.now()).iso, pace, ...(zone ? { zone } : {}), players: playing.map((p) => ({ id: p.id, team: teams.get(p.id), ...(p.name !== undefined ? { name: p.name } : {}) })) };
+    clearOld(view.game);
+    teams.clear();
+    shown = null;
+    clearPick();
+    change((d) => ({ game, names: d.names, votes: {}, notes: {} }));
+  }
+  function clearOld(game) {
+    if (!game || !knows() || (me() && !me().owner)) return;
+    const keys = Object.keys(asObject(board.marks)).filter((k) => k.startsWith(`${game.id}.`));
+    for (const k of keys) board.clearMarks(k).catch((e) => { if (!e || e.code !== 'not_owner') console.warn(e && e.message); });
+  }
+  $('end').dataset.key = 'end';
+  $('end').addEventListener('click', () => {
+    if (armed !== 'end') { clearPick(); armed = 'end'; render(); return; }
+    armed = null;
+    const l = look(view.game);
+    change(keeping(l, (d) => ({ ...d, game: { ...d.game, draw: l.now } })));
+  });
+  $('rules').querySelector('summary').textContent = T.rules;
+
+  // Today's lines, for the one looking alone: their open vote, and their team's next turn.
+  let said = null;
+  function sayNow(l) {
+    if (!loaded || view.example || typeof board.setNow !== 'function') return;
+    const lines = [];
+    if (l && l.mine && l.n >= 1) {
+      const { game } = l;
+      if (l.end) {
+        const end = endOfTurn(game, l.end.why === 'agreed' ? game.draw - 1 : l.s.turn - 1);
+        const until = new Date(end.getTime() + 2 * DAY);
+        if (Date.now() < until.getTime()) lines.push({ text: fill(T.nowOver, { result: resultText(l) }), from: end, until });
+      } else {
+        const until = endOfTurn(game, l.now);
+        if (l.mine.team === l.pos.turn) {
+          if (!l.chosenBy.has(l.mine.id) && l.hands.some((p) => p.me)) lines.push({ text: fill(T.nowVote, { n: l.number }), from: endOfTurn(game, l.now - 1), until });
+        } else {
+          // The next turn's, in case nobody opens the board until then; not at night.
+          const wait = game.pace === 1 || l.now % 2 === 0 ? 7 * 3600e3 : 0;
+          lines.push({ text: fill(T.nowNext, { n: l.pos.turn === 1 ? l.number + 1 : l.number }), from: new Date(until.getTime() + wait), until: endOfTurn(game, l.now + 1) });
+        }
+      }
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  let drawnOn = null;
+  board.onData((data) => {
+    raw = data;
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+  // The end of a turn: its move is played on every open page.
+  setInterval(() => { if (loaded && view.game && turnAt(view.game, Date.now()) !== drawnOn) { clearPick(); stored = normalize(raw); show(); } }, 20000);
+</script>
+</body>
+</html>
