@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "What shall we do?",
+  "description": "A film, a dinner or a trip: everyone suggests, and each person has one vote, seen by all.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}
