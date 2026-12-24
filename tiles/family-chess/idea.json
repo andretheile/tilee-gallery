@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["game", "chess", "family", "grandparents", "teams", "vote", "turns", "shared", "people", "group"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Family chess",
+    "description": "One game of chess, two teams, one move a day, wherever everyone lives. The team whose turn it is suggests moves, says why, and votes; the move with the most votes is played at midnight. Whoever forgets a day holds nobody up, and the board only offers legal moves, so children can join in. Share it to view and let it know its people: everyone votes for themselves. You vote for those without the board."
+  },
+  "de": {
+    "title": "Familienschach",
+    "description": "Eine Partie Schach, zwei Teams, ein Zug am Tag, egal wo alle wohnen. Das Team am Zug schlägt Züge vor, sagt warum und stimmt ab; um Mitternacht wird der Zug mit den meisten Stimmen gespielt. Wer einen Tag vergisst, hält niemanden auf, und das Brett bietet nur erlaubte Züge an: Auch Kinder können mitmachen. Teil die Kachel zum Ansehen und mach sie mit ihren Menschen bekannt: Alle stimmen selbst ab. Für alle ohne Board stimmst du ab."
+  }
+}

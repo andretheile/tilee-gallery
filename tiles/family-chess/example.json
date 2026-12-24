@@ -1,0 +1,84 @@
+{
+ "example": true,
+ "game": {
+  "id": "example",
+  "start": "@today-10d",
+  "pace": 1,
+  "players": [
+   {
+    "id": "n1",
+    "team": 0,
+    "name": "Grandma"
+   },
+   {
+    "id": "n2",
+    "team": 0,
+    "name": "Leo"
+   },
+   {
+    "id": "n3",
+    "team": 0,
+    "name": "Aunt Zoe"
+   },
+   {
+    "id": "n4",
+    "team": 1,
+    "name": "Grandpa"
+   },
+   {
+    "id": "n5",
+    "team": 1,
+    "name": "Mia"
+   },
+   {
+    "id": "n6",
+    "team": 1,
+    "name": "Uncle Tom"
+   }
+  ]
+ },
+ "names": [
+  {
+   "id": "n1",
+   "name": "Grandma"
+  },
+  {
+   "id": "n2",
+   "name": "Leo"
+  },
+  {
+   "id": "n3",
+   "name": "Aunt Zoe"
+  },
+  {
+   "id": "n4",
+   "name": "Grandpa"
+  },
+  {
+   "id": "n5",
+   "name": "Mia"
+  },
+  {
+   "id": "n6",
+   "name": "Uncle Tom"
+  }
+ ],
+ "votes": {
+  "n1": "e2e4-.....g1f3-.....f1c4-.....c2c3-.....d2d3-.....e1g1-",
+  "n2": "e2e4-...............f1c4-.....e1g1-.....f3g5-.....f3g5-",
+  "n3": "d2d4-.....g1f3-.....f1b5-...............d2d3-",
+  "n4": ".....e7e5-.....b8c6-.....g8f6-.....g8f6-.....d7d6-",
+  "n5": ".....e7e5-.....b8c6-.....f8c5-...............d7d6-",
+  "n6": ".....c7c5-.....d7d6-.....f8c5-.....g8f6-.....e8g8-"
+ },
+ "notes": {
+  "n1": {
+   "turn": 11,
+   "text": "Let us get the king to safety first."
+  },
+  "n2": {
+   "turn": 11,
+   "text": "Attack!"
+  }
+ }
+}
