@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 3, "h": 3 },
+  "tags": ["game", "family", "friends", "flatshare", "two-players", "fun", "shared", "people"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Four in a row, played over days",
+    "description": "The classic game for two, one disc at a time, whenever you look at your board. Drop a disc to start a game; whoever answers plays against you, and everyone else can watch. Today tells you when it is your turn. Nobody can move for the other, and the tile keeps the score. Share it to view with the people you want to play with and let it know its people. Until then, two people can play on one screen."
+  },
+  "de": {
+    "title": "Vier in einer Reihe, über Tage gespielt",
+    "description": "Der Klassiker für zwei, Stein für Stein, immer wenn du auf dein Board schaust. Wirf einen Stein, um ein Spiel zu beginnen; wer antwortet, spielt gegen dich, alle anderen schauen zu. Heute sagt dir, wann du dran bist. Niemand kann für den anderen ziehen, und die Kachel zählt die Siege. Teil sie zum Ansehen mit allen, die mitspielen sollen, und mach sie mit ihren Menschen bekannt. Bis dahin spielt ihr zu zweit an einem Bildschirm."
+  }
+}
