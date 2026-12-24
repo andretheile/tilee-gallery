@@ -1,0 +1,766 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: var(--t-top, 16px) var(--board-gap, 16px) var(--board-gap, 16px); }
+  :root:not([data-view='cover']) body { overflow-y: auto; }
+  body > * { flex-shrink: 0; }
+  p, h3, ul, ol { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  [hidden] { display: none !important; }
+  .small { font-size: var(--t-s); }
+  .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .error { font-size: var(--t-s); color: var(--board-danger); }
+
+  /* The map. A player's colour is a hue; the look's own surface and text decide how light it is. */
+  #map { width: 100%; max-width: 560px; align-self: center; }
+  #map svg { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+  :root[data-view='cover'] #map { flex: 1 1 0; min-height: 0; max-width: none; }
+  .hex { stroke: var(--board-surface); stroke-width: 1.6; fill: color-mix(in srgb, var(--board-success) 13%, var(--board-surface)); }
+  .water .hex { fill: color-mix(in srgb, var(--board-accent) 8%, var(--board-surface)); stroke: none; }
+  .owned .hex { fill: color-mix(in oklab, hsl(var(--hue) 75% 52%) 52%, var(--board-surface)); }
+  .home .hex { fill: color-mix(in oklab, hsl(var(--hue) 75% 48%) 78%, var(--board-surface)); }
+  .f text { fill: var(--board-fg); text-anchor: middle; font-weight: 700; font-size: 8px; pointer-events: none; }
+  .f .sign { fill: none; stroke: var(--board-fg); stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; opacity: .8; pointer-events: none; }
+  .f .pip { fill: var(--board-fg); }
+  .water .sign { stroke: var(--board-muted); opacity: .55; }
+  .legal { cursor: pointer; }
+  .legal .hex { stroke: var(--board-fg); stroke-width: 1.5; stroke-dasharray: 2.5 2; }
+  .f:focus { outline: none; }
+  .f:focus-visible .hex, .chosen .hex { stroke: var(--board-fg); stroke-width: 2.6; stroke-dasharray: none; }
+  .planned .hex { stroke: var(--board-fg); stroke-width: 2.6; stroke-dasharray: none; }
+  .fresh .hex { stroke: var(--board-warning); stroke-width: 2.4; }
+
+  .swatch { flex: none; display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 5px; border-radius: var(--t-radius-s, 6px); font-size: var(--t-xs); font-weight: 700; color: var(--board-fg); background: color-mix(in oklab, hsl(var(--hue) 75% 52%) 55%, var(--board-surface)); }
+
+  .panel { display: flex; flex-direction: column; gap: 8px; }
+  .box { padding: 12px; border: 1px solid var(--board-border); border-radius: var(--t-radius, 8px); }
+  .strong { font-weight: 650; }
+  .acts, .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chips button[aria-pressed='true'] { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+  .t-row { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+  .grow { flex: 1; min-width: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .steps { display: flex; align-items: center; gap: 8px; }
+  .steps .grow { text-align: center; }
+  .news { display: flex; flex-direction: column; gap: 4px; }
+  .rules { padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; }
+  summary { cursor: pointer; padding: 4px 0; }
+  .form { display: flex; flex-wrap: wrap; gap: 8px; }
+  .form .t-field { flex: 1 1 8em; min-width: 0; }
+  .link { align-self: flex-start; border: 0; padding: 4px 0; background: none; cursor: pointer; font-size: var(--t-s); color: var(--board-muted); }
+  .link.armed { color: var(--board-danger); }
+  label.pick { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+
+  @media (max-height: 210px) { :root[data-view='cover'] #map, :root[data-view='cover'] #hint { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    #lead, #sub, #map, #hint, #example, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+  @media (max-height: 60px) { body { padding-top: 0; padding-bottom: 0; } }
+  @media (pointer: coarse) {
+    summary { padding: 13px 0; }
+    .link { min-height: 44px; }
+    label.pick { min-height: 44px; }
+  }
+</style>
+</head>
+<body class="t-fill">
+<span class="t-chip" id="example" style="align-self: flex-start" hidden></span>
+<p class="line" id="line"></p>
+<p class="t-lead" id="lead" hidden></p>
+<p class="t-muted small" id="sub" hidden></p>
+<p class="t-muted small" id="hint" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<p class="error" id="error" role="status" hidden></p>
+<div id="map" hidden></div>
+<div class="panel t-detail" id="play" hidden>
+  <div class="panel box" id="move" hidden></div>
+  <div class="steps" id="steps" hidden></div>
+  <ul class="news small" id="news"></ul>
+  <ul id="table"></ul>
+  <details id="rules"><summary></summary><ul class="rules small" style="list-style: disc"></ul></details>
+  <button type="button" class="link" id="end" hidden></button>
+</div>
+<div class="panel t-detail" id="setup" hidden></div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "game"?: { "id": string, "start": "YYYY-MM-DD", "days": number, "zone"?: string,   the first day, how many, and whose midnight
+  //              "size": 3 | 4 | 5, "land": string,        rings around the middle, and a letter for each field (LAND)
+  //              "players": [ { "id": string, "home": number, "name"?: string } ],       a name only for who has no board
+  //              "snap"?: { "day": number, "own": string, "str": string } },              the map before that day, as it was kept
+  //   "names":  [ { "id": string, "name": string } ],      who plays without the board; whoever may edit moves for them
+  //   "moves":  { "<name id>": moves },
+  //   "example"?: true
+  // }
+  // "start" may also be "@today-9d" (the example is), counted from today.
+  // Moves are one text with two characters a day, from the first: the field's number in base 36, or ".." for none.
+  // What a move is follows from the field: a free one is claimed, one's own is strengthened, another's is attacked.
+  //
+  // The people the tile knows move by a mark of their own under the game's id, { "m": moves }: nobody
+  // else can move for them. Nothing stores the map: it is played again from the moves, day by day
+  // (`night`), the same for everyone. Whoever may edit keeps the map of the last midnight with each of
+  // their moves ("snap"), so that it stands also when somebody's marks go.
+  //
+  // The rules of a night, all moves at once, from the map of the evening:
+  // 1. Strengthened fields gain 1, up to 3.
+  // 2. A free field goes to who claimed it. Several: to the one with the most fields next to it, then to the
+  //    one with fewer points in the evening; still a tie leaves it free.
+  //    It then has strength 2.
+  // 3. An attacked field loses 1 for each attacker. At 0 it goes, with strength 1, to one of the attackers,
+  //    chosen in the same way; a tie leaves it free. A home cannot be attacked.
+  // Fields are numbered from the middle outwards, ring by ring, each ring from the same corner around.
+  const LAND = { m: 'meadow', f: 'forest', v: 'village', c: 'castle', w: 'water' };
+  const POINTS = { m: 1, f: 2, v: 3, c: 5, w: 0 };
+  const NEW = 2;    // the strength of a field that was free
+  const MOST = 3;
+  const MAX_PLAYERS = 10;
+  const HUES = [212, 28, 135, 338, 52, 272, 180, 0, 95, 305];
+  const WORDS = {
+    en: {
+      locale: 'en-GB', example: 'Example', someone: 'Someone', and: 'and', you: '{name} (you)',
+      emptyTitle: 'No game yet', emptyText: 'Open the tile to start a game with your family.', emptyRead: 'The map appears here when a game starts.', emptyOpen: 'Choose who plays, and start.',
+      day: 'Day {n} of {days}', yourMove: 'your move', moved: 'you have moved', overWon: '{name} wins', overTie: '{names} share the win', points: '{n} point|{n} points', withPoints: '{n} point|{n} points',
+      leads: '{name} leads with {points}', ties: '{names} lead with {points}', movedCount: '{n} of {all} have moved today', until: 'Moves are played at midnight ({time}).',
+      begins: 'The game starts on {day}',
+      meadow: 'Meadow', forest: 'Forest', village: 'Village', castle: 'Castle', water: 'Lake', home: 'Home of {name}',
+      aMeadow: 'a meadow', aForest: 'a forest', aVillage: 'a village', aCastle: 'a castle',
+      pick: 'Tap a field with a dashed edge.', forWhom: 'Moving for', free: 'free', strength: 'strength {n} of 3',
+      claim: 'Claim it', strengthen: 'Strengthen it', attack: 'Attack it',
+      claimHelp: 'Yours at midnight, unless somebody with more land next to it claims it too.', strengthenHelp: 'It then takes one attack more to lose it.',
+      attackHelp: 'It loses 1 strength at midnight. At 0 it is yours. Two attackers together take 2.', attackWins: 'It falls at midnight, unless it is strengthened.',
+      far: 'Too far away: only fields next to your land.', isWater: 'Nobody can take a lake.', isHome: 'A home cannot be attacked.', full: 'It cannot get any stronger.',
+      plan: 'Today’s move: {what}', planClaim: 'claim {field}', planStrengthen: 'strengthen {field}', planAttack: 'attack {field}', planNote: 'The others see only that you have moved. You can change it until midnight.', takeBack: 'Take it back',
+      before: 'Earlier', after: 'Later', night: 'After day {n}', now: 'Now', startMap: 'The start', quiet: 'A quiet night: nobody moved.',
+      eClaim: '{who} claimed {field}.', eStrong: '{who} strengthened {field}.', eTook: '{who} took {field} from {from}.', eHit: '{who} attacked {field} of {from}. It held.', eFree: '{who} fought over {field} of {from}. Now it is free.', eBounce: '{who} wanted the same {type}. Nobody got it.',
+      table: '{fields} · {points}', field: '{n} field|{n} fields', hasMoved: 'has moved', notMoved: 'not yet',
+      rules: 'How to play',
+      ruleList: ['Everyone has one move a day: claim a free field next to your land, strengthen one of yours, or attack a field next to your land.', 'All moves are played together at midnight. Until then the others see only that you have moved.', 'A claimed field has strength 2, a conquered one 1; the dots show it. Every attack takes 1, and at 0 the field falls. Attack together to be faster.', 'When several want the same field, whoever has the most land next to it gets it. In a tie it goes to whoever has fewer points.', 'Meadow 1 point, forest 2, village 3, castle 5. Most points after the last day win.', 'Your home can never be taken, so nobody is out.'],
+      unnamed: 'This tile does not show your name, so you can only watch. You can change that in Settings, Your name in tiles.', watch: 'You are not in this game. You can join the next one.',
+      share: 'To play with your family, share this tile with them and let it know its people, or add names here.',
+      setup: 'New game', who: 'Who plays? (2 to 10)', nameHolder: 'Someone without the board', addName: 'Add', removeName: 'Remove {name}', howLong: 'How long', weeks: '{n} weeks', start: 'Start the game', needTwo: 'A game needs at least two players.', tooMany: 'At most ten can play.', noLate: 'Nobody can join later. Whoever is missing here must first allow the tile to show their name.',
+      end: 'End this game', confirm: 'Tap again to end it: the map goes',
+      noPress: 'Tap again in a few seconds.', couldNotSave: 'Could not save: {reason}', late: 'Midnight has passed: this is a new day.',
+      nowMove: 'Day {n} of {days}: your move is still open', nowNew: 'Hexland: a new day, a new move', nowLost: 'Last night you lost {field} to {who}', nowTook: 'Last night you took {field} from {from}', nowOver: 'Hexland is over: {result}', fieldLabel: '{type}, {state}', ownBy: '{name}, {strength}',
+    },
+    de: {
+      locale: 'de-DE', example: 'Beispiel', someone: 'Jemand', and: 'und', you: '{name} (du)',
+      emptyTitle: 'Noch kein Spiel', emptyText: 'Öffne die Kachel und starte ein Spiel mit deiner Familie.', emptyRead: 'Hier erscheint die Karte, wenn ein Spiel beginnt.', emptyOpen: 'Such aus, wer mitspielt, und leg los.',
+      day: 'Tag {n} von {days}', yourMove: 'du bist dran', moved: 'du hast gezogen', overWon: '{name} gewinnt', overTie: '{names} teilen sich den Sieg', points: '{n} Punkt|{n} Punkte', withPoints: '{n} Punkt|{n} Punkten',
+      leads: '{name} führt mit {points}', ties: '{names} führen mit {points}', movedCount: '{n} von {all} haben heute gezogen', until: 'Die Züge gelten um Mitternacht ({time}).',
+      begins: 'Das Spiel beginnt am {day}',
+      meadow: 'Wiese', forest: 'Wald', village: 'Dorf', castle: 'Burg', water: 'See', home: 'Heimat von {name}',
+      aMeadow: 'eine Wiese', aForest: 'einen Wald', aVillage: 'ein Dorf', aCastle: 'eine Burg',
+      pick: 'Tipp auf ein Feld mit gestricheltem Rand.', forWhom: 'Zug für', free: 'frei', strength: 'Stärke {n} von 3',
+      claim: 'Einnehmen', strengthen: 'Befestigen', attack: 'Angreifen',
+      claimHelp: 'Um Mitternacht gehört es dir, außer jemand mit mehr Land daneben will es auch.', strengthenHelp: 'Dann braucht es einen Angriff mehr, um es zu verlieren.',
+      attackHelp: 'Es verliert um Mitternacht 1 Stärke. Bei 0 gehört es dir. Zu zweit nehmt ihr ihm 2.', attackWins: 'Um Mitternacht fällt es, außer es wird befestigt.',
+      far: 'Zu weit weg: Es gehen nur Felder neben deinem Land.', isWater: 'Einen See kann niemand einnehmen.', isHome: 'Eine Heimat kann niemand angreifen.', full: 'Stärker geht es nicht.',
+      plan: 'Dein Zug heute: {what}', planClaim: '{field} einnehmen', planStrengthen: '{field} befestigen', planAttack: '{field} angreifen', planNote: 'Die anderen sehen nur, dass du gezogen hast. Bis Mitternacht kannst du ihn ändern.', takeBack: 'Zurücknehmen',
+      before: 'Früher', after: 'Später', night: 'Nach Tag {n}', now: 'Jetzt', startMap: 'Der Anfang', quiet: 'Eine ruhige Nacht: Niemand hat gezogen.',
+      eClaim: '{who} nimmt {field} ein.', eStrong: '{who} befestigt {field}.', eTook: '{who} erobert {field} von {from}.', eHit: '{who} greift {field} von {from} an. Das Feld hält.', eFree: 'Streit um {field} von {from}: {who}. Jetzt ist das Feld frei.', eBounce: 'Dasselbe Ziel ({type}): {who}. Niemand bekommt es.',
+      table: '{fields} · {points}', field: '{n} Feld|{n} Felder', hasMoved: 'hat gezogen', notMoved: 'noch nicht',
+      rules: 'So geht es',
+      ruleList: ['Alle haben einen Zug am Tag: ein freies Feld neben deinem Land einnehmen, ein eigenes befestigen oder ein Feld neben deinem Land angreifen.', 'Alle Züge gelten zusammen um Mitternacht. Bis dahin sehen die anderen nur, dass du gezogen hast.', 'Ein freies Feld bekommt beim Einnehmen Stärke 2, ein erobertes 1; die Punkte im Feld zeigen sie. Jeder Angriff nimmt 1, bei 0 fällt das Feld. Greift zusammen an, dann geht es schneller.', 'Wollen mehrere dasselbe Feld, bekommt es, wer am meisten Land daneben hat. Bei Gleichstand, wer weniger Punkte hat.', 'Wiese 1 Punkt, Wald 2, Dorf 3, Burg 5. Die meisten Punkte nach dem letzten Tag gewinnen.', 'Deine Heimat kann dir niemand nehmen: Niemand scheidet aus.'],
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du nur zusehen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.', watch: 'Du bist in diesem Spiel nicht dabei. Beim nächsten kannst du mitspielen.',
+      share: 'Um mit deiner Familie zu spielen, teil die Kachel mit ihr und mach sie mit ihren Menschen bekannt, oder trag hier Namen ein.',
+      setup: 'Neues Spiel', who: 'Wer spielt mit? (2 bis 10)', nameHolder: 'Jemand ohne Board', addName: 'Eintragen', removeName: '{name} entfernen', howLong: 'Wie lange', weeks: '{n} Wochen', start: 'Spiel starten', needTwo: 'Ein Spiel braucht mindestens zwei Leute.', tooMany: 'Höchstens zehn können mitspielen.', noLate: 'Später kann niemand dazukommen. Wer hier fehlt, muss der Kachel erst erlauben, den Namen zu zeigen.',
+      end: 'Spiel beenden', confirm: 'Noch einmal tippen: Die Karte ist dann weg',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}', late: 'Mitternacht ist vorbei: Es ist ein neuer Tag.',
+      nowMove: 'Tag {n} von {days}: Dein Zug fehlt noch', nowNew: 'Hexland: neuer Tag, neuer Zug', nowLost: 'Letzte Nacht hast du {field} an {who} verloren', nowTook: 'Letzte Nacht hast du {field} von {from} erobert', nowOver: 'Hexland ist zu Ende: {result}', fieldLabel: '{type}, {state}', ownBy: '{name}, {strength}',
+    },
+  };
+  const lang = (board.lang || navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
+  const T = WORDS[lang];
+  const LOCALE = board.locale || T.locale;
+  document.documentElement.lang = lang;
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const pluralRules = new Intl.PluralRules(LOCALE);
+  const plural = (text, n) => { const [one, other = one] = text.split('|'); return fill(pluralRules.select(n) === 'one' ? one : other, { n }); };
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const asList = (v) => (Array.isArray(v) ? v : []);
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const short = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
+  const listOf = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${T.and} ${names[names.length - 1]}`);
+  const aField = (land) => T[{ m: 'aMeadow', f: 'aForest', v: 'aVillage', c: 'aCastle' }[land]];
+
+  // ---- the map: fields in axial coordinates, from the middle outwards
+  const DIRS = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]];
+  const grids = {};
+  function gridOf(size) {
+    if (grids[size]) return grids[size];
+    const cells = [{ q: 0, r: 0, ring: 0, side: 0, step: 0 }];
+    for (let ring = 1; ring <= size; ring++) {
+      let q = 0;
+      let r = -ring;
+      for (let side = 0; side < 6; side++) for (let step = 0; step < ring; step++) {
+        cells.push({ q, r, ring, side, step });
+        q += DIRS[side][0];
+        r += DIRS[side][1];
+      }
+    }
+    const at = new Map(cells.map((c, i) => [`${c.q},${c.r}`, i]));
+    const next = cells.map((c) => DIRS.map(([q, r]) => at.get(`${c.q + q},${c.r + r}`)).filter((i) => i !== undefined));
+    return (grids[size] = { cells, next });
+  }
+  const sizeFor = (players) => (players <= 3 ? 3 : players <= 6 ? 4 : 5);
+  const farApart = (a, b) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+  /**
+   * How uneven a map is: every field's points are shared out among the homes by how near they are, and the
+   * poorest home is compared with the richest (0 is even).
+   */
+  function unevenness(cells, land, homes) {
+    const worth = homes.map(() => 0);
+    cells.forEach((c, i) => {
+      const pull = homes.map((h) => 6 ** -farApart(c, cells[h]));
+      const all = pull.reduce((sum, p) => sum + p, 0);
+      pull.forEach((p, k) => { worth[k] += (POINTS[land[i]] * p) / all; });
+    });
+    return (Math.max(...worth) - Math.min(...worth)) / Math.max(...worth);
+  }
+  /** Plays a map to its end with players who take what is worth most, with some luck; the points of each. */
+  function tryOut(game, days, random) {
+    let map = firstMap(game);
+    const wish = (player) => {
+      let best = null;
+      let most = 0;
+      for (let f = 0; f < game.land.length; f++) {
+        const { kind } = moveKind(game, map, player, f);
+        if (!kind) continue;
+        const worth = POINTS[game.land[f]] * (kind === 'claim' ? 2 : kind === 'attack' ? 2.6 / map.str[f] : 0.4) * (0.4 + 1.2 * random());
+        if (worth > most) { most = worth; best = f; }
+      }
+      return best;
+    };
+    for (let day = 0; day < days; day++) map = night(game, map, game.players.map((_, i) => wish(i)));
+    return game.players.map((_, i) => scoreOf(game, map, i).points);
+  }
+  /**
+   * A new map: a castle in the middle, homes spread over one ring, the rest drawn by lot. Of many the most
+   * even ones are played out, and the one on which every home did about as well as the others is taken.
+   */
+  function newMap(count, random = Math.random) {
+    const size = sizeFor(count);
+    const { cells, next } = gridOf(size);
+    const ring = cells.map((c, i) => i).filter((i) => cells[i].ring === size - 1);
+    const letters = { 3: 'wwwffffffvvv', 4: 'wwwwwffffffffffvvvvvc', 5: 'wwwwwwwwffffffffffffffffvvvvvvvvvcccc' }[size];
+    const maps = [];
+    for (let tries = 0, good = 0; good < 400 && (tries < 5000 || !maps.length); tries++) {
+      const turn = Math.floor(random() * ring.length);
+      const homes = Array.from({ length: count }, (_, i) => ring[(turn + Math.round((i * ring.length) / count)) % ring.length]);
+      const open = cells.map((_, i) => i).filter((i) => i !== 0 && !homes.includes(i));
+      const land = cells.map((_, i) => (i === 0 ? 'c' : 'm'));
+      for (const letter of letters) land[open.splice(Math.floor(random() * open.length), 1)[0]] = letter;
+      const dry = (i) => land[i] !== 'w';
+      const seen = new Set([0]);
+      for (const i of seen) for (const n of next[i]) if (dry(n)) seen.add(n);
+      // Every field can be reached, and every home has room.
+      if (cells.some((_, i) => dry(i) && !seen.has(i)) || homes.some((h) => next[h].filter(dry).length < 5)) continue;
+      good++;
+      maps.push({ uneven: unevenness(cells, land, homes), size, land: land.join(''), homes });
+    }
+    maps.sort((a, b) => a.uneven - b.uneven);
+    let best = null;
+    const began = Date.now();
+    for (const map of maps.slice(0, 60)) {
+      if (best && Date.now() - began > 900) break;
+      const game = { ...map, players: map.homes.map((home) => ({ home })) };
+      const sums = map.homes.map(() => 0);
+      for (let k = 0; k < 14; k++) tryOut(game, 21, random).forEach((points, i) => { sums[i] += points; });
+      const spread = (Math.max(...sums) - Math.min(...sums)) / Math.max(...sums);
+      if (!best || spread < best.spread) best = { ...map, spread };
+    }
+    return best;
+  }
+
+  // ---- playing it
+  const readMove = (moves, day) => { const v = typeof moves === 'string' ? moves.slice(2 * (day - 1), 2 * day) : ''; return /^[0-9a-z]{2}$/.test(v) ? parseInt(v, 36) : null; };
+  const writeMove = (moves, day, field) => {
+    const list = Array.from({ length: Math.max(day, Math.ceil((moves || '').length / 2)) }, (_, i) => { const f = readMove(moves, i + 1); return f === null ? '..' : f.toString(36).padStart(2, '0'); });
+    list[day - 1] = field === null ? '..' : field.toString(36).padStart(2, '0');
+    return list.join('').replace(/(\.\.)+$/, '');
+  };
+  function firstMap(game) {
+    const own = Array(game.land.length).fill(-1);
+    const str = Array(game.land.length).fill(0);
+    game.players.forEach((p, i) => { own[p.home] = i; str[p.home] = MOST; });
+    return { own, str };
+  }
+  const isHome = (game, f) => game.players.some((p) => p.home === f);
+  const besides = (game, map, player, f) => gridOf(game.size).next[f].filter((n) => map.own[n] === player).length;
+  /** What a player's move to a field is, or why there is none. */
+  function moveKind(game, map, player, f) {
+    if (!Number.isInteger(f) || f < 0 || f >= game.land.length) return { no: 'far' };
+    if (game.land[f] === 'w') return { no: 'isWater' };
+    if (map.own[f] === player) return isHome(game, f) || map.str[f] >= MOST ? { no: 'full' } : { kind: 'strengthen' };
+    if (isHome(game, f)) return { no: 'isHome' };
+    if (!besides(game, map, player, f)) return { no: 'far' };
+    return { kind: map.own[f] === -1 ? 'claim' : 'attack' };
+  }
+  const first = (who, worth) => { const most = Math.max(...who.map(worth)); return who.filter((p) => worth(p) === most); };
+  /** One midnight: the map after it, and what happened. `moves[i]` is the field of player i, or null. */
+  function night(game, map, moves) {
+    const own = [...map.own];
+    const str = [...map.str];
+    const news = [];
+    const targets = new Map();
+    moves.forEach((f, who) => {
+      const { kind } = f === null ? {} : moveKind(game, map, who, f);
+      if (kind === 'strengthen') { str[f]++; news.push({ kind: 'strong', who: [who], f }); }
+      else if (kind) targets.set(f, [...(targets.get(f) || []), who]);
+    });
+    for (const [f, who] of targets) {
+      const from = map.own[f];
+      const best = first(first(who, (p) => besides(game, map, p, f)), (p) => -scoreOf(game, map, p).points);
+      if (from !== -1) {
+        str[f] -= who.length;
+        if (str[f] > 0) { news.push({ kind: 'hit', who, f, from }); continue; }
+      }
+      if (best.length === 1) { own[f] = best[0]; str[f] = from === -1 ? NEW : 1; news.push({ kind: from === -1 ? 'claim' : 'took', who: best, f, from }); }
+      else { own[f] = -1; str[f] = 0; news.push({ kind: from === -1 ? 'bounce' : 'free', who, f, from }); }
+    }
+    const order = ['took', 'free', 'hit', 'bounce', 'claim', 'strong'];
+    news.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.f - b.f);
+    return { own, str, news };
+  }
+  const packMap = (map) => ({ own: map.own.map((o) => (o < 0 ? '.' : o)).join(''), str: map.str.join('') });
+  function unpackMap(game, snap) {
+    const n = game.land.length;
+    if (!snap || !new RegExp(`^[.0-9]{${n}}$`).test(snap.own) || !new RegExp(`^[0-3]{${n}}$`).test(snap.str)) return null;
+    const own = [...snap.own].map((c) => (c === '.' ? -1 : Number(c)));
+    return own.some((o) => o >= game.players.length) ? null : { own, str: [...snap.str].map(Number) };
+  }
+  /** The maps from the start to the evening of `day`: maps[d] is what day d + 1 is played on. */
+  function playedUntil(game, movesOf, day) {
+    const maps = [{ ...firstMap(game), news: [] }];
+    for (let d = 1; d < day; d++) {
+      const map = night(game, maps[d - 1], game.players.map((p) => readMove(movesOf(p), d)));
+      const kept = game.snap && game.snap.day === d + 1 ? unpackMap(game, game.snap) : null;
+      maps.push(kept ? { ...kept, news: map.news } : map);
+    }
+    return maps;
+  }
+  const scoreOf = (game, map, player) => map.own.reduce((sum, o, f) => (o === player ? { points: sum.points + POINTS[game.land[f]], fields: sum.fields + 1 } : sum), { points: 0, fields: 0 });
+
+  // ---- days: the game's own midnight, wherever somebody looks from
+  const DAY = 86400000;
+  const isoIn = (zone, time) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', ...(zone ? { timeZone: zone } : {}) }).format(time);
+  const toDay = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY);
+  const isoOf = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+  const zoneOk = (zone) => { try { isoIn(zone, 0); return true; } catch { return false; } };
+  const dayNow = (game) => toDay(isoIn(game.zone, Date.now())) - toDay(game.start) + 1;
+  /** When the running day of the game ends, as a time. */
+  function midnightOf(game, day) {
+    const date = toDay(game.start) + day;   // the date that begins then
+    let low = (date - 1) * DAY;
+    let high = (date + 1) * DAY;
+    while (high - low > 1000) { const mid = Math.floor((low + high) / 2); if (toDay(isoIn(game.zone, mid)) >= date) high = mid; else low = mid; }
+    return new Date(Math.round(high / 60000) * 60000);
+  }
+
+  // ---- the data
+  function normalize(data) {
+    const d = asObject(data);
+    const names = asList(d.names).map(asObject).filter((n) => typeof n.id === 'string' && n.id && typeof n.name === 'string' && n.name.trim()).map((n) => ({ id: n.id, name: n.name.trim() }));
+    const moves = Object.fromEntries(Object.entries(asObject(d.moves)).filter(([, m]) => typeof m === 'string'));
+    return { game: readGame(d.game), names, moves, ...(d.example === true ? { example: true } : {}) };
+  }
+  function readGame(raw) {
+    const g = asObject(raw);
+    const ago = /^@today(?:-(\d{1,3})d)?$/.exec(g.start);
+    const start = ago ? isoOf(toDay(isoIn(null, Date.now())) - Number(ago[1] || 0)) : g.start;
+    if (typeof g.id !== 'string' || !g.id || typeof start !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(toDay(start))) return null;
+    if (![3, 4, 5].includes(g.size) || typeof g.land !== 'string' || g.land.length !== gridOf(g.size).cells.length || /[^mfvcw]/.test(g.land)) return null;
+    if (!Number.isInteger(g.days) || g.days < 1 || g.days > 60) return null;
+    const players = asList(g.players).map(asObject).filter((p) => typeof p.id === 'string' && Number.isInteger(p.home) && p.home >= 0 && p.home < g.land.length)
+      .slice(0, MAX_PLAYERS).map((p) => ({ id: p.id, home: p.home, ...(typeof p.name === 'string' ? { name: p.name } : {}) }));
+    if (players.length < 2) return null;
+    return { id: g.id, start, days: g.days, size: g.size, land: g.land, players, ...(typeof g.zone === 'string' && zoneOk(g.zone) ? { zone: g.zone } : {}), ...(g.snap ? { snap: asObject(g.snap) } : {}) };
+  }
+
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const mayEdit = () => loaded && !board.readOnly;
+  const marksOf = (game) => (knows() ? asList(asObject(board.marks)[game.id]) : []);
+  const movesOf = (game) => (p) => (p.name !== undefined ? view.moves[p.id] : asObject(asObject(marksOf(game).find((m) => m.by.id === p.id)).value).m) || '';
+
+  /** Everything shown of the game, worked out once a drawing. */
+  function look(game) {
+    const n = dayNow(game);
+    const over = n > game.days;
+    const day = Math.max(1, Math.min(n, game.days + 1));
+    const maps = playedUntil(game, movesOf(game), day);
+    const map = maps[maps.length - 1];
+    const taken = new Set();
+    const players = game.players.map((p, i) => {
+      const name = p.name ?? (knows() ? board.people.find((x) => x.id === p.id) : null)?.name ?? T.someone;
+      // Two letters for a field, another second one when somebody has them already.
+      const letters = [...name.replace(/\s+/g, '')];
+      let tag = letters.slice(0, 2).join('');
+      for (let k = 2; taken.has(tag) && k < letters.length; k++) tag = letters[0] + letters[k];
+      if (taken.has(tag)) tag = letters[0] + (i + 1);
+      taken.add(tag);
+      return { i, id: p.id, name, tag, me: Boolean(me() && me().id === p.id), entered: p.name !== undefined, hue: HUES[i], moved: over ? null : readMove(movesOf(game)(p), day), ...scoreOf(game, map, i) };
+    });
+    const table = [...players].sort((a, b) => b.points - a.points || b.fields - a.fields);
+    const leaders = table.filter((p) => p.points === table[0].points);
+    const hands = over || n < 1 ? [] : players.filter((p) => p.me || (p.entered && mayEdit()));
+    return { game, n, over, day, maps, map, players, table, leaders, hands, mine: players.find((p) => p.me) || null };
+  }
+  const resultText = (s) => (s.leaders.length === 1 ? fill(T.overWon, { name: s.leaders[0].name }) : fill(T.overTie, { names: listOf(s.leaders.map((p) => p.name)) }));
+  const leadText = (s) => fill(s.leaders.length === 1 ? T.leads : T.ties, { name: s.leaders[0].name, names: s.leaders.length > 3 ? `${s.leaders[0].name} +${s.leaders.length - 1}` : listOf(s.leaders.map((p) => p.name)), points: plural(T.withPoints, s.leaders[0].points) });
+  function newsText(s, e) {
+    const name = (i) => s.players[i].name;
+    const text = { claim: T.eClaim, strong: T.eStrong, took: T.eTook, hit: T.eHit, free: T.eFree, bounce: T.eBounce }[e.kind];
+    return fill(text, { who: listOf(e.who.map(name)), from: e.from >= 0 ? name(e.from) : '', field: aField(s.game.land[e.f]), type: T[LAND[s.game.land[e.f]]].toLocaleLowerCase(lang === 'de' ? 'und' : LOCALE) });
+  }
+
+  // ---- changes: shown at once, stored with board.update, taken back with a message on failure
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let raw = null;
+  let busy = false;
+  let errorTimer;
+  function show() { view = pending.reduce((s, own) => own.fn(s), stored); render(); }
+  function say(text) {
+    $('error').textContent = text;
+    $('error').hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000);
+  }
+  function failed(err) {
+    const code = err && err.code;
+    say(code === 'no_press' || code === 'too_fast' ? T.noPress : code === 'unnamed' ? T.unnamed : fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (!mayEdit()) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    board.update((data) => fn(normalize(data))).then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  /** Sets a player's move of the day; with it, whoever may edit keeps the map of the last midnight. */
+  function setMove(s, player, field) {
+    const { game, day } = s;
+    if (dayNow(game) !== s.n) { say(T.late); chosen = null; render(); return; }
+    const snap = day > 1 && !view.example ? { day, ...packMap(s.map) } : null;
+    const keep = (d) => (snap && d.game && d.game.id === game.id && !(d.game.snap && d.game.snap.day >= day) ? { ...d, game: { ...d.game, snap } } : d);
+    chosen = null;
+    if (player.entered) {
+      change((d) => (d.game && d.game.id === game.id ? keep({ ...d, moves: { ...d.moves, [player.id]: writeMove(d.moves[player.id], day, field) } }) : d));
+      return;
+    }
+    if (busy) return;
+    busy = true;
+    render();
+    board.setMark(game.id, { m: writeMove(movesOf(game)(game.players[player.i]), day, field) })
+      .then(() => { if (mayEdit() && snap && !(game.snap && game.snap.day >= day)) change(keep); }, failed)
+      .finally(() => { busy = false; render(); });
+  }
+
+  // ---- drawing
+  function el(tag, className, ...inside) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    e.append(...inside);
+    return e;
+  }
+  function button(className, text, key, press) {
+    const b = el('button', className, text);
+    b.type = 'button';
+    b.dataset.key = key;
+    b.addEventListener('click', press);
+    return b;
+  }
+  const swatch = (p) => { const s = el('span', 'swatch', p.tag); s.style.setProperty('--hue', p.hue); s.setAttribute('aria-hidden', 'true'); return s; };
+
+  let chosen = null;    // the field looked at
+  let hand = null;      // the player moved for
+  let shown = null;     // an earlier map looked at, or null for now
+  let armed = false;
+  const R = 10;
+  const SIGNS = {
+    f: 'M-3.2 1.6 L-1 -2.6 L1.2 1.6 Z M1 1.6 L2.9 -1.6 L4.6 1.6',
+    v: 'M-3.4 1.8 V-0.6 L-1.2 -2.6 L1 -0.6 V1.8 Z M1 0 L2.6 -1.4 L4.2 0 V1.8 H1',
+    c: 'M-3.6 2 V-2.6 H-2 V-1.2 H-0.8 V-2.6 H0.8 V-1.2 H2 V-2.6 H3.6 V2 Z',
+    w: 'M-4 -1 q1.4 -1.6 2.7 0 t2.7 0 t2.7 0 M-4 2 q1.4 -1.6 2.7 0 t2.7 0 t2.7 0',
+  };
+  const SVG = 'http://www.w3.org/2000/svg';
+  function svg(tag, attributes, className) {
+    const e = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+    if (className) e.setAttribute('class', className);
+    return e;
+  }
+  const CORNERS = Array.from({ length: 6 }, (_, i) => { const a = (Math.PI / 180) * (60 * i - 90); return `${(R * Math.cos(a)).toFixed(2)},${(R * Math.sin(a)).toFixed(2)}`; }).join(' ');
+  function describe(s, map, f) {
+    const type = T[LAND[s.game.land[f]]];
+    if (s.game.land[f] === 'w') return type;
+    const p = s.players[map.own[f]];
+    if (p && isHome(s.game, f)) return fill(T.home, { name: p.name });
+    return fill(T.fieldLabel, { type: `${type} (${plural(T.points, POINTS[s.game.land[f]])})`, state: p ? fill(T.ownBy, { name: p.name, strength: fill(T.strength, { n: map.str[f] }) }) : T.free });
+  }
+  function drawMap(s, map, player, fresh) {
+    const { game } = s;
+    const { cells } = gridOf(game.size);
+    const w = Math.sqrt(3) * R;
+    const width = w * (2 * game.size + 1) + 4;
+    const height = 1.5 * R * 2 * game.size + 2 * R + 4;
+    const root = svg('svg', { viewBox: `${(-width / 2).toFixed(1)} ${(-height / 2).toFixed(1)} ${width.toFixed(1)} ${height.toFixed(1)}`, role: 'group' });
+    const top = [];
+    cells.forEach((c, f) => {
+      const land = game.land[f];
+      const owner = s.players[map.own[f]];
+      const home = isHome(game, f);
+      const legal = player && moveKind(game, map, player.i, f).kind;
+      const planned = player && player.moved === f;
+      const g = svg('g', { transform: `translate(${(w * (c.q + c.r / 2)).toFixed(2)} ${(1.5 * R * c.r).toFixed(2)})` },
+        ['f', land === 'w' && 'water', owner && 'owned', home && 'home', legal && 'legal', planned && 'planned', chosen === f && 'chosen', fresh.has(f) && 'fresh'].filter(Boolean).join(' '));
+      if (owner) g.style.setProperty('--hue', owner.hue);
+      g.append(svg('polygon', { points: CORNERS }, 'hex'));
+      if (home) {
+        g.append(svg('path', { d: 'M-3.6 -2.2 L0 -5.6 L3.6 -2.2', }, 'sign'));
+        const text = svg('text', { y: 5 });
+        text.textContent = owner ? owner.tag : '';
+        g.append(text);
+      } else {
+        if (SIGNS[land]) g.append(svg('path', { d: SIGNS[land], transform: owner && !COVER ? 'translate(0 -5) scale(.72)' : 'scale(1.25)' }, 'sign'));
+        if (owner && !COVER) {
+          const text = svg('text', { y: SIGNS[land] ? 4.6 : 2.6 });
+          text.textContent = owner.tag;
+          g.append(text);
+          for (let k = 0; k < map.str[f]; k++) g.append(svg('circle', { cx: (k - (map.str[f] - 1) / 2) * 3, cy: 7.2, r: 1 }, 'pip'));
+        }
+      }
+      if (!COVER) {
+        const label = describe(s, map, f);
+        g.setAttribute('aria-label', label);
+        const title = svg('title', {});
+        title.textContent = label;
+        g.append(title);
+        if (legal) { g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.dataset.key = `f:${f}`; } else g.setAttribute('role', 'img');
+        const press = () => { chosen = chosen === f ? null : f; render(); };
+        g.addEventListener('click', press);
+        g.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); press(); } });
+      }
+      if (planned || chosen === f || fresh.has(f) || legal) top.push(g); else root.append(g);   // thick edges over their neighbours
+    });
+    root.append(...top.sort((a, b) => /chosen|planned/.test(a.getAttribute('class')) - /chosen|planned/.test(b.getAttribute('class'))));
+    $('map').replaceChildren(root);
+  }
+
+  function drawMove(s, player) {
+    const box = $('move');
+    box.hidden = !player;
+    if (!player) return;
+    const parts = [];
+    if (s.hands.length > 1) {
+      parts.push(el('div', 'chips', el('span', 'small t-muted', T.forWhom), ...s.hands.map((p) => {
+        const b = button('t-button', `${p.moved !== null ? '✓ ' : ''}${p.name}`, `h:${p.id}`, () => { hand = p.id; chosen = null; render(); });
+        b.setAttribute('aria-pressed', String(p === player));
+        return b;
+      })));
+    }
+    const { game, map } = s;
+    if (chosen !== null && chosen !== player.moved) {
+      const { kind, no } = moveKind(game, map, player.i, chosen);
+      parts.push(el('p', 'strong', describe(s, map, chosen)));
+      parts.push(el('p', 'small t-muted', no ? T[no] : kind === 'attack' ? (map.str[chosen] === 1 ? T.attackWins : T.attackHelp) : T[`${kind}Help`]));
+      if (kind) { const f = chosen; const b = button('t-button t-primary', T[kind], 'go', () => setMove(s, player, f)); b.disabled = busy; parts.push(el('div', 'acts', b)); }
+    } else if (player.moved !== null) {
+      const { kind } = moveKind(game, map, player.i, player.moved);
+      const what = kind ? fill({ claim: T.planClaim, strengthen: T.planStrengthen, attack: T.planAttack }[kind], { field: aField(game.land[player.moved]) }) : '–';
+      const back = button('t-button', T.takeBack, 'back', () => setMove(s, player, null));
+      back.disabled = busy;
+      parts.push(el('p', 'strong', `✓ ${fill(T.plan, { what })}`), el('p', 'small t-muted', T.planNote), el('div', 'acts', back));
+    } else parts.push(el('p', 'strong', T.pick));
+    parts.push(el('p', 'small t-muted', fill(T.until, { time: midnightOf(game, s.day).toLocaleString(LOCALE, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })));
+    box.replaceChildren(...parts);
+  }
+
+  function render() {
+    const some = Boolean(view.game);
+    const s = some ? look(view.game) : null;
+    drawnOn = s ? s.n : null;
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+    document.body.classList.toggle('is-empty', loaded && !some && raw !== null);
+    $('example').textContent = T.example;
+    $('example').hidden = !view.example;
+    $('empty').hidden = !loaded || some;
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : COVER ? T.emptyText : T.emptyOpen;
+    for (const id of ['lead', 'sub', 'map']) $(id).hidden = !some;
+    $('play').hidden = !some || COVER;
+    const hint = knows() && !me() ? T.unnamed : some && me() && !s.mine && !s.over && !s.hands.length ? T.watch : '';
+    $('hint').textContent = hint;
+    $('hint').hidden = !hint;
+    $('line').textContent = loaded ? T.emptyTitle : '';
+    if (some) {
+      const dayText = fill(T.day, { n: s.day, days: s.game.days });
+      const open = s.hands.filter((p) => p.moved === null);
+      const turn = s.mine && !s.over ? (s.mine.moved === null ? T.yourMove : T.moved) : '';
+      $('lead').textContent = s.over ? resultText(s) : s.n < 1 ? fill(T.begins, { day: midnightOf(s.game, 0).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }) }) : [dayText, turn].filter(Boolean).join(' · ');
+      $('sub').textContent = s.over ? leaderPoints(s) : `${leadText(s)} · ${fill(T.movedCount, { n: s.players.filter((p) => p.moved !== null).length, all: s.players.length })}`;
+      $('line').textContent = s.over ? `${resultText(s)} · ${plural(T.points, s.leaders[0].points)}` : [dayText, turn || leadText(s)].join(' · ');
+      const past = shown !== null && shown < s.maps.length - 1 ? shown : null;
+      const player = past !== null || !s.hands.length ? null : s.hands.find((p) => p.id === hand) || open.find((p) => p.me) || open[0] || s.hands[0];
+      const at = past ?? s.maps.length - 1;
+      drawMap(s, s.maps[at], COVER ? null : player, new Set(COVER || past === null ? [] : s.maps[at].news.filter((e) => e.kind !== 'strong').map((e) => e.f)));
+      if (!COVER) {
+        drawMove(s, player);
+        const go = (n) => () => { shown = n >= s.maps.length - 1 ? null : n; chosen = null; render(); };
+        $('steps').hidden = s.maps.length < 2;
+        const back = button('t-button', '‹', 'earlier', go(at - 1));
+        const on = button('t-button', '›', 'later', go(at + 1));
+        back.setAttribute('aria-label', T.before);
+        on.setAttribute('aria-label', T.after);
+        back.disabled = at === 0;
+        on.disabled = past === null;
+        $('steps').replaceChildren(back, el('span', 'grow strong', at === 0 ? T.startMap : fill(T.night, { n: at })), on);
+        const news = s.maps[at].news;
+        $('news').replaceChildren(...(news.length ? news.map((e) => el('li', '', newsText(s, e))) : at ? [el('li', 't-muted', T.quiet)] : []));
+        $('table').replaceChildren(...s.table.map((p) => el('li', 't-row', swatch(p), el('div', p.me ? 'grow cut strong' : 'grow cut', p.me ? fill(T.you, p) : p.name),
+          el('span', 'small t-muted', s.over || s.n < 1 ? '' : p.moved !== null ? `✓ ${T.hasMoved}` : T.notMoved), el('span', 'num', fill(T.table, { fields: plural(T.field, p.fields), points: plural(T.points, p.points) })))));
+        $('end').hidden = !mayEdit() || s.over;
+        $('end').textContent = armed ? T.confirm : T.end;
+        $('end').classList.toggle('armed', armed);
+      }
+    }
+    if (!COVER) drawSetup(loaded && !board.readOnly && (!some || s.over));
+    if (focused) [...document.querySelectorAll('[data-key]')].find((b) => b.dataset.key === focused)?.focus();
+    sayNow(s);
+  }
+  const leaderPoints = (s) => s.table.slice(0, 3).map((p) => `${p.name} ${p.points}`).join(' · ');
+
+  // ---- a new game
+  const left = new Set();   // who is not to play, by id
+  let weeks = 3;
+  let typed = '';
+  function drawSetup(open) {
+    const box = $('setup');
+    box.hidden = !open;
+    if (!open) return;
+    const typing = document.activeElement && document.activeElement.id === 'f-name';
+    const people = [...(knows() ? board.people : []).map((p) => ({ id: p.id, label: p.name })), ...view.names.map((n) => ({ id: n.id, label: n.name, name: n.name }))];
+    const playing = people.filter((p) => !left.has(p.id));
+    const list = people.map((p) => {
+      const tick = el('input');
+      tick.type = 'checkbox';
+      tick.checked = !left.has(p.id);
+      tick.dataset.key = `w:${p.id}`;
+      tick.addEventListener('change', () => { if (tick.checked) left.delete(p.id); else left.add(p.id); render(); });
+      const row = el('li', 'acts', el('label', 'pick grow', tick, p.label));
+      if (p.name !== undefined) {
+        const x = button('t-button', '×', `r:${p.id}`, () => change((d) => ({ ...d, names: d.names.filter((n) => n.id !== p.id) })));
+        x.setAttribute('aria-label', fill(T.removeName, { name: p.label }));
+        row.append(x);
+      }
+      return row;
+    });
+    const name = el('input', 't-field');
+    name.id = 'f-name';
+    name.maxLength = 30;
+    name.value = typed;
+    name.placeholder = T.nameHolder;
+    name.setAttribute('aria-label', T.nameHolder);
+    name.addEventListener('input', () => { typed = name.value; });
+    const add = el('button', 't-button', T.addName);
+    const form = el('form', 'form', name, add);
+    form.autocomplete = 'off';
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const made = { id: newId(), name: typed.trim() };
+      if (!made.name) return;
+      typed = '';
+      change((d) => (d.names.some((n) => n.id === made.id) ? d : { ...d, names: [...d.names, made] }));
+    });
+    const lengths = el('div', 'chips', el('span', 'small t-muted', T.howLong), ...[2, 3, 4].map((n) => {
+      const b = button('t-button', fill(T.weeks, { n }), `l:${n}`, () => { weeks = n; render(); });
+      b.setAttribute('aria-pressed', String(weeks === n));
+      return b;
+    }));
+    const start = button('t-button t-primary', T.start, 'start', () => begin(playing));
+    start.disabled = playing.length < 2 || playing.length > MAX_PLAYERS;
+    const why = playing.length < 2 ? T.needTwo : playing.length > MAX_PLAYERS ? T.tooMany : T.noLate;
+    box.replaceChildren(el('h3', 't-label', T.setup), ...(knows() ? [] : [el('p', 'small t-muted', T.share)]), el('p', 'strong', T.who), el('ul', '', ...list), form, lengths, el('p', 'small t-muted', why), start);
+    if (typing) { const f = $('f-name'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+  }
+  function begin(playing) {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // Who sits where is drawn by lot.
+    const seats = playing.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+    const { size, land, homes } = newMap(seats.length);
+    const old = view.game;
+    const game = { id: newId(), start: isoIn(zone, Date.now()), days: 7 * weeks, ...(zone ? { zone } : {}), size, land, players: seats.map((p, i) => ({ id: p.id, home: homes[i], ...(p.name !== undefined ? { name: p.name } : {}) })) };
+    clearOld(old);
+    shown = null;
+    chosen = null;
+    change((d) => ({ game, names: d.names, moves: {} }));
+  }
+  function clearOld(game) {
+    if (game && marksOf(game).length && (!me() || me().owner)) board.clearMarks(game.id).catch((e) => { if (!e || e.code !== 'not_owner') console.error(e && e.message); });
+  }
+  $('end').dataset.key = 'end';
+  $('end').addEventListener('click', () => {
+    if (!armed) { armed = true; render(); return; }
+    armed = false;
+    clearOld(view.game);
+    shown = null;
+    change((d) => ({ game: null, names: d.names, moves: {} }));
+  });
+  $('rules').querySelector('summary').textContent = T.rules;
+  $('rules').querySelector('ul').replaceChildren(...T.ruleList.map((text) => el('li', '', text)));
+
+  // Today's lines, for the one looking alone: what the night brought them, and their open move.
+  let said = null;
+  function sayNow(s) {
+    if (!loaded || view.example || typeof board.setNow !== 'function') return;
+    const lines = [];
+    if (s && s.mine && s.n >= 1) {
+      const { game, day, mine } = s;
+      const from = midnightOf(game, day - 1);
+      const until = midnightOf(game, day);
+      if (s.over) {
+        const end = midnightOf(game, game.days);
+        if (Date.now() < end.getTime() + 2 * DAY) lines.push({ text: short(fill(T.nowOver, { result: resultText(s) }), 80), from: end, until: new Date(end.getTime() + 2 * DAY) });
+      } else {
+        const name = (i) => short(s.players[i].name, 20);
+        const hit = s.map.news.find((e) => e.kind === 'took' && e.from === mine.i) || s.map.news.find((e) => e.kind === 'took' && e.who[0] === mine.i);
+        if (hit) lines.push({ text: fill(hit.from === mine.i ? T.nowLost : T.nowTook, { field: aField(game.land[hit.f]), who: name(hit.who[0]), from: name(hit.from) }), from: new Date(from.getTime() + 7 * 3600e3), until });
+        if (mine.moved === null) lines.push({ text: fill(T.nowMove, { n: day, days: game.days }), from: new Date(until.getTime() - 7 * 3600e3), until });
+        // Tomorrow's, in case nobody opens the board until then.
+        if (day < game.days) lines.push({ text: T.nowNew, from: new Date(until.getTime() + 8 * 3600e3), until: midnightOf(game, day + 1) });
+      }
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  let drawnOn = null;
+  board.onData((data) => {
+    raw = data;
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+  // Midnight: the night is played on every open page.
+  setInterval(() => { if (loaded && view.game && dayNow(view.game) !== drawnOn) { chosen = null; stored = normalize(raw); show(); } }, 20000);
+</script>
+</body>
+</html>

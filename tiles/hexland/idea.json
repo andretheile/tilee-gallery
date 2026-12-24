@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["game", "strategy", "family", "grandparents", "map", "turns", "competition", "shared", "people", "group"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Hexland",
+    "description": "A land-grab game for the whole family, wherever they live: one map, two to ten players, one move a day for two to four weeks. Claim a field next to yours, strengthen one or attack a neighbour. All moves are played at midnight, so nobody waits for anybody and a missed day only costs a move. Forests, villages and castles bring more points. Share it to view and let it know its people: everyone moves for themselves. You move for children and grandparents without the board."
+  },
+  "de": {
+    "title": "Hexland",
+    "description": "Ein Eroberungsspiel für die ganze Familie, egal wo alle wohnen: eine Karte, zwei bis zehn Leute, ein Zug am Tag, zwei bis vier Wochen lang. Nimm ein Feld neben deinem Land, befestige eins oder greif an. Alle Züge gelten um Mitternacht: Niemand wartet, und ein verpasster Tag kostet nur einen Zug. Wälder, Dörfer und Burgen bringen mehr Punkte. Teil die Kachel zum Ansehen und mach sie mit ihren Menschen bekannt: Alle ziehen selbst. Für Kinder und Großeltern ohne Board ziehst du."
+  }
+}
