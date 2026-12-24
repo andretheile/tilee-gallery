@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["travel", "road-trip", "map", "route", "holiday", "family", "friends", "planning", "shared", "group"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Road trip",
+    "description": "Plan a road trip together on a map of the world. Search a town or press the map to set a stop, put stops in order, and see for each day the road, the distance and the driving time, and who books which night. Everyone can suggest places and like them. The map is built in; the tile's script fetches roads from OpenStreetMap's routing server, free for light, non-commercial use, and looks up small places with Open-Meteo. The names and places of your stops are sent there."
+  },
+  "de": {
+    "title": "Roadtrip",
+    "description": "Plant eine Autoreise zusammen auf einer Weltkarte. Such eine Stadt oder drück auf die Karte, ordne die Halte, und sieh für jeden Tag Straße, Strecke und Fahrzeit und wer welche Nacht bucht. Alle können Orte vorschlagen und Herzen geben. Die Karte ist eingebaut; das Skript der Kachel holt Straßen vom Routing-Server von OpenStreetMap, frei für kleine, nicht gewerbliche Nutzung, und schlägt kleine Orte bei Open-Meteo nach. Namen und Lage eurer Halte werden dorthin gesendet."
+  }
+}
