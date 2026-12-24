@@ -1,0 +1,535 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    position: relative; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+    padding: var(--t-top, 16px) var(--board-gap, 16px) var(--board-gap, 16px);
+  }
+  p, h2, ol, ul { margin: 0; }
+  .small { flex: none; font-size: var(--t-s); }
+
+  /* The cover: the first riddle not solved yet, as many lines of it as fit (fitCover), and how far one is. */
+  /* On a hub that has no t-lead yet, the line takes its size from the box around it. */
+  .lead { flex: none; font-size: var(--t-xl, 18px); font-weight: 650; line-height: 1.25; }
+  .lead:has(.cover[hidden]) { display: none; }
+  .cover { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+  /* The one line of a frame at most 100 px high. */
+  .tiny { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Opened: the riddle with its hints and the field, under it all of them. */
+  .open { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }   /* room for the focus ring at its sides */
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .stack, .foot { width: 100%; max-width: 560px; margin: 0 auto; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .link { border: 0; padding: 0; background: none; cursor: pointer; font-size: var(--t-s); color: var(--board-accent); }
+  .question { font-size: var(--t-xl); font-weight: 650; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere; }
+  .hints { padding-left: 20px; display: grid; gap: 4px; color: var(--board-muted); overflow-wrap: anywhere; }
+  .try { display: flex; gap: 8px; }
+  .try .t-field { flex: 1; min-width: 0; }
+  .solution { font-size: var(--t-l); font-weight: 650; color: var(--board-accent); overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .label { margin-top: 12px; }
+  .list { list-style: none; padding: 0; }
+  .list li { padding: 0; }
+  .pick {
+    flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border: 0; background: none;
+    color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .pick .number { flex: none; width: 20px; color: var(--board-muted); font-size: var(--t-s); }
+  .pick .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick .state { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--board-muted); font-size: var(--t-s); }
+  .pick[aria-current='true'] .text { font-weight: 650; }
+  .error { color: var(--board-danger); font-size: var(--t-s); }
+
+  .sheet {
+    position: absolute; inset: 0; z-index: 1; overflow-y: auto; margin: 0;
+    display: flex; flex-direction: column; gap: 10px; padding: var(--board-gap, 16px); background: var(--board-surface);
+  }
+  .sheet h2 { font-size: var(--t-l); }
+  .field { display: grid; gap: 3px; min-width: 0; }
+  .field > span { color: var(--board-muted); font-size: var(--t-s); }
+  textarea.t-field { min-height: 72px; resize: vertical; }
+  .danger { margin-left: auto; color: var(--board-danger); }
+
+  body.read-only .writes { display: none; }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .cover, .progress, .empty, .open { display: none; }
+    body:not(.blank) .tiny { display: block; }
+    body.blank .empty { display: flex; }
+    .empty span { display: none; }
+  }
+  /* A finger (manual/phone.md): what is pressed is at least 44 px high. */
+  @media (pointer: coarse) {
+    .link, .pick { min-height: 44px; }
+    .pick { align-items: center; }
+  }
+</style>
+</head>
+<body>
+<p class="tiny" id="tiny"></p>
+<div class="lead t-cover"><p class="cover t-lead" id="cover" hidden></p></div>
+<p class="progress small t-muted t-cover" id="progress" hidden></p>
+
+<div class="open t-detail" id="opened" hidden>
+  <div class="stack">
+    <div class="top">
+      <span class="t-muted small" id="where"></span>
+      <button class="link writes" id="edit" type="button" data-t="edit"></button>
+    </div>
+    <h2 class="question" id="question"></h2>
+    <ol class="hints" id="hints" data-label="hints" aria-live="polite" hidden></ol>
+    <form class="try" id="try" autocomplete="off" novalidate>
+      <input class="t-field" id="answer" maxlength="200" data-placeholder="answer" data-label="answer" autocapitalize="off" spellcheck="false">
+      <button class="t-button t-primary" type="submit" data-t="check"></button>
+    </form>
+    <p id="said" role="status" hidden></p>
+    <p class="solution" id="solution" hidden></p>
+    <p class="t-muted" id="why" hidden></p>
+    <div class="actions">
+      <button class="t-button" id="hint" type="button"></button>
+      <button class="t-button" id="reveal" type="button" data-t="reveal"></button>
+      <button class="t-button t-primary" id="next" type="button" data-t="next"></button>
+      <button class="t-button" id="again" type="button" data-t="again"></button>
+    </div>
+    <h3 class="label t-label" data-t="all"></h3>
+    <ul class="list" id="list" data-label="all"></ul>
+  </div>
+</div>
+
+<div class="empty t-empty" id="empty" hidden>
+  <strong data-t="emptyTitle"></strong>
+  <span class="t-cover" id="empty-invite" hidden data-t="openToAdd"></span>
+  <span class="t-detail" id="empty-text" data-t="emptyText"></span>
+</div>
+<p class="error" id="error" role="status" hidden></p>
+<div class="actions foot writes t-detail"><button class="t-button" id="add" type="button" data-t="add"></button></div>
+
+<form class="sheet t-detail" id="sheet" aria-labelledby="sheet-title" hidden autocomplete="off" novalidate>
+  <h2 id="sheet-title"></h2>
+  <label class="field"><span data-t="fieldQuestion"></span><textarea class="t-field" id="f-question" maxlength="500"></textarea></label>
+  <label class="field"><span data-t="fieldAnswer"></span><input class="t-field" id="f-answer" maxlength="80"></label>
+  <label class="field"><span data-t="fieldOthers" data-optional></span><input class="t-field" id="f-others" maxlength="400"></label>
+  <label class="field"><span id="hint-1"></span><input class="t-field hint" maxlength="200"></label>
+  <label class="field"><span id="hint-2"></span><input class="t-field hint" maxlength="200"></label>
+  <label class="field"><span id="hint-3"></span><input class="t-field hint" maxlength="200"></label>
+  <label class="field"><span data-t="fieldWhy" data-optional></span><input class="t-field" id="f-why" maxlength="300"></label>
+  <p class="error" id="sheet-error" role="status" hidden></p>
+  <div class="actions">
+    <button class="t-button t-primary" type="submit" data-t="save"></button>
+    <button class="t-button" type="button" id="cancel" data-t="cancel"></button>
+    <button class="t-button danger" type="button" id="delete" hidden data-t="delete"></button>
+  </div>
+</form>
+
+<script>
+  // Data (dataVersion 1):
+  // { "riddles": [ { "id": string,
+  //                  "question": string,               at most 500 characters; must not give the answer away
+  //                  "answers": [ string, … ],         every answer that counts, the best one first
+  //                  "hints"?: [ string, … ],          up to 3, from vague to clear, shown one at a time;
+  //                                                    none of them names the answer
+  //                  "why"?: string,                   one sentence, shown with the answer
+  //                  "solved"?: { "on": "YYYY-MM-DD", "hints": number, "shown"?: true } } ] }
+  //                                                    set by the tile only; "shown": the person gave up
+  //
+  // New riddles go at the end, without "solved", each with an id of its own. A riddle has one clear
+  // answer, and every other word for it stands in "answers" too (sofa, couch); one without an answer cannot
+  // be played, and the tile says so. Capitals, accents, an article in front, a plural in s and a small
+  // typing mistake in a longer word never count against an answer, so no spellings need to be listed. The person
+  // plays them: whoever adds riddles for them says how many and what about, not the answers.
+  const WORDS = {
+    en: {
+      where: 'Riddle {n} of {all}', solvedOf: '{n} of {all} solved', count: '{n} riddle|{n} riddles', answer: 'Your answer', check: 'Check', hint: 'Hint ({n} left)',
+      hints: 'Hints', reveal: 'Show the answer', revealSure: 'Really show it?', wrong: 'Not that. Try again, or take a hint.', wrongNoHint: 'Not that. Try again.',
+      right: 'Right, without a hint!', rightHints: 'Right, with {n} hint.|Right, with {n} hints.', solved: 'Solved', shown: 'Answer shown', next: 'Next riddle',
+      finish: 'Done', allSolved: 'Every riddle solved', allDone: 'No riddle left', moreIdea: 'Write a new one, or ask the assistant for some about a topic you like.',
+      again: 'Start over', againSure: 'Forget what is solved?', all: 'All riddles', noAnswer: 'Has no answer yet', edit: 'Edit', editSure: 'Edit, and see the answer?',
+      add: 'Write a riddle', addTitle: 'New riddle', editTitle: 'Change riddle', fieldQuestion: 'Riddle', fieldAnswer: 'Answer',
+      fieldOthers: 'Other answers that count, with commas between them', fieldHint: 'Hint {n}', fieldWhy: 'Why that is the answer', optional: 'optional', save: 'Save',
+      cancel: 'Cancel', delete: 'Delete', deleteSure: 'Delete for good?', needBoth: 'Fill in the riddle and its answer.', emptyTitle: 'No riddles yet',
+      emptyText: 'Write the first one, or ask the assistant for ten about a topic you like.', emptyReadOnly: 'No riddles here yet.',
+      openToAdd: 'Open it to write the first one.', couldNotSave: 'Could not save: {reason}',
+    },
+    de: {
+      where: 'Rätsel {n} von {all}', solvedOf: '{n} von {all} gelöst', count: '{n} Rätsel|{n} Rätsel', answer: 'Deine Antwort', check: 'Prüfen', hint: 'Tipp (noch {n})',
+      hints: 'Tipps', reveal: 'Lösung zeigen', revealSure: 'Wirklich zeigen?', wrong: 'Das ist es nicht. Rate nochmal, oder nimm einen Tipp.',
+      wrongNoHint: 'Das ist es nicht. Rate nochmal.', right: 'Richtig, ganz ohne Tipp!', rightHints: 'Richtig, mit {n} Tipp.|Richtig, mit {n} Tipps.', solved: 'Gelöst',
+      shown: 'Lösung gezeigt', next: 'Nächstes Rätsel', finish: 'Fertig', allSolved: 'Alle Rätsel gelöst', allDone: 'Kein Rätsel mehr übrig',
+      moreIdea: 'Schreib ein neues, oder bitte den Assistenten um welche zu einem Thema, das du magst.', again: 'Von vorn anfangen', againSure: 'Gelöstes vergessen?',
+      all: 'Alle Rätsel', noAnswer: 'Hat noch keine Lösung', edit: 'Bearbeiten', editSure: 'Bearbeiten und Lösung sehen?', add: 'Rätsel schreiben',
+      addTitle: 'Neues Rätsel', editTitle: 'Rätsel ändern', fieldQuestion: 'Rätsel', fieldAnswer: 'Lösung',
+      fieldOthers: 'Andere Antworten, die gelten, mit Kommas dazwischen', fieldHint: 'Tipp {n}', fieldWhy: 'Warum das die Lösung ist', optional: 'freiwillig',
+      save: 'Speichern', cancel: 'Abbrechen', delete: 'Löschen', deleteSure: 'Wirklich löschen?', needBoth: 'Füll das Rätsel und seine Lösung aus.',
+      emptyTitle: 'Noch keine Rätsel', emptyText: 'Schreib das erste, oder bitte den Assistenten um zehn zu einem Thema, das du magst.',
+      emptyReadOnly: 'Hier gibt es noch keine Rätsel.', openToAdd: 'Öffne die Kachel und schreib das erste.', couldNotSave: 'Nicht gespeichert: {reason}',
+    },
+  };
+  // The page's language where the board says it, else the browser's.
+  const lang = /^de\b/i.test(board.lang || navigator.language || '') ? 'de' : 'en';
+  const locale = board.locale || (/^(en|de)\b/i.test(navigator.language || '') ? navigator.language : lang);
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t] + ('optional' in el.dataset ? ` (${T.optional})` : '');
+  for (const el of document.querySelectorAll('[data-placeholder]')) el.placeholder = T[el.dataset.placeholder];
+  for (const el of document.querySelectorAll('[data-label]')) el.setAttribute('aria-label', T[el.dataset.label]);
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const plural = (text, n) => {
+    const [one, other = one] = text.split('|');
+    return fill(new Intl.PluralRules(locale).select(n) === 'one' ? one : other, { n });
+  };
+  const today = () => new Date().toLocaleDateString('en-CA');   // the viewer's local date
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const HINTS_MOST = 3;
+
+  // ------------------------------------------------------------ is that the answer?
+  const ARTICLES = new Set('a an the my your his her its our their der die das den dem des ein eine einen einem einer eines mein meine dein deine'.split(' '));
+
+  /** The words of an answer as they are compared: small letters, no accents, no article in front. */
+  function wordsOf(text) {
+    const words = String(text).normalize('NFC').toLowerCase()
+      .replace(/ß/g, 'ss').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+      .normalize('NFD').replace(/\p{M}/gu, '').replace(/['’]/g, '')
+      .split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    while (words.length > 1 && ARTICLES.has(words[0])) words.shift();
+    return words;
+  }
+
+  /** How many letters have to be put in, taken out or changed to make `a` of `b`. */
+  function distance(a, b) {
+    let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  }
+
+  /** The same word, its plural in s, or one with a small typing mistake: one letter from 6 letters on, two from 10; a number never. */
+  function sameWord(given, wanted) {
+    if (given === wanted || given === `${wanted}s` || `${given}s` === wanted) return true;
+    if (/\p{N}/u.test(given + wanted)) return false;
+    const allowed = wanted.length >= 10 ? 2 : wanted.length >= 6 ? 1 : 0;
+    return Math.abs(given.length - wanted.length) <= allowed && distance(given, wanted) <= allowed;
+  }
+
+  /** Whether `text` is one of the answers, by itself or with at most two words around it ("it is a shadow"). */
+  function isAnswer(text, answers) {
+    const given = wordsOf(text);
+    return answers.some((answer) => {
+      const wanted = wordsOf(answer);
+      if (!wanted.length || !given.length) return false;
+      if (sameWord(given.join(''), wanted.join(''))) return true;
+      if (given.length > wanted.length + 3) return false;
+      for (let at = 0; at + wanted.length <= given.length; at++) {
+        const around = given.filter((w, i) => (i < at || i >= at + wanted.length) && !ARTICLES.has(w));
+        if (around.length <= 2 && wanted.every((w, i) => sameWord(given[at + i], w))) return true;
+      }
+      return false;
+    });
+  }
+
+  // ------------------------------------------------------------ data
+  const asObject = (data) => (data && typeof data === 'object' && !Array.isArray(data) ? data : {});
+  const texts = (list) => (Array.isArray(list) ? list : typeof list === 'string' ? [list] : []).filter((s) => (typeof s === 'string' || typeof s === 'number') && String(s).trim()).map(String);
+  // Never changes `data`. A riddle without an id gets one from its place, the same on every call.
+  function riddlesOf(data) {
+    const list = asObject(data).riddles;
+    return (Array.isArray(list) ? list : [])
+      .filter((r) => r && typeof r.question === 'string' && r.question.trim())
+      .map((r, n) => ({ ...r, id: String(r.id ?? `riddle-${n}`) }));
+  }
+
+  // Whoever may only look plays too: what they solve is on their screen alone, and what the others
+  // solved is not shown to them, since it would give the answers away.
+  const mine = new Map();
+  const solvedOf = (r) => (board.readOnly ? mine.get(r.id) : r.solved && typeof r.solved === 'object' ? r.solved : undefined) ?? null;
+  const playable = (r) => texts(r.answers).some((a) => wordsOf(a).length);
+  const isOpen = (r) => playable(r) && !solvedOf(r);
+
+  let stored = [];
+  let pending = [];   // own changes on their way (board.update)
+  let loaded = false;
+  let errorTimer;
+  const riddles = () => pending.reduce((list, own) => own.fn(list), stored);
+
+  // Shown at once, then stored; on failure, back to what is stored, and said. Several changes at once
+  // keep their order in board.update, and what someone else changed meanwhile is taken in by it.
+  function change(fn) {
+    const own = { fn, seen: [], stored: false };
+    pending.push(own);
+    render();
+    return board.update((data) => ({ ...asObject(data), riddles: fn(riddlesOf(data)) }))
+      .then((value) => {
+        own.stored = true;
+        own.json = JSON.stringify(value);
+        if (!own.seen.includes(own.json)) return;
+        pending = pending.slice(pending.indexOf(own) + 1);   // the ones before it are stored with it
+        render();
+      })
+      .catch((err) => {
+        pending = pending.filter((p) => p !== own);
+        render();
+        $('error').textContent = fill(T.couldNotSave, { reason: err && err.message ? err.message : err });
+        $('error').hidden = false;
+        clearTimeout(errorTimer);
+        errorTimer = setTimeout(() => { $('error').hidden = true; }, 5000);
+        throw err;
+      });
+  }
+
+  // ------------------------------------------------------------ playing
+  // Only on this screen: which riddle is up, how many of its hints were taken, what was said to the last answer.
+  let chosen = null;
+  const taken = new Map();
+  let said = null;   // { id, right, hints }
+  const current = (list) => list.find((r) => r.id === chosen && playable(r)) ?? list.find(isOpen) ?? null;
+
+  function settle(riddle, solved) {
+    chosen = riddle.id;
+    if (board.readOnly) {
+      mine.set(riddle.id, solved);
+      render();
+    } else {
+      // Whoever was first has solved it: the change of a second person at the same moment leaves that.
+      change((list) => list.map((r) => (r.id === riddle.id && !r.solved ? { ...r, solved } : r))).catch(() => {});
+    }
+    $('next').focus();
+  }
+
+  $('try').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const riddle = current(riddles());
+    const text = $('answer').value.trim();
+    if (!riddle || !text) return;
+    const hints = taken.get(riddle.id) ?? 0;
+    const right = isAnswer(text, texts(riddle.answers));
+    said = { id: riddle.id, right, hints };
+    if (right) return settle(riddle, { on: today(), hints });
+    render();
+    $('answer').select();
+  });
+  $('hint').addEventListener('click', () => {
+    const riddle = current(riddles());
+    if (!riddle) return;
+    taken.set(riddle.id, (taken.get(riddle.id) ?? 0) + 1);
+    said = null;
+    render();
+    if ($('hint').hidden) $('answer').focus();
+  });
+  function go(id) {
+    chosen = id;
+    said = null;
+    $('answer').value = '';
+    render();
+    $('opened').scrollTop = 0;
+    const to = ['try', 'next', 'again', 'add'].find((one) => $(one).getClientRects().length);
+    if (to) $(to === 'try' ? 'answer' : to).focus();
+  }
+  $('next').addEventListener('click', () => {
+    const list = riddles();
+    const at = list.findIndex((r) => r.id === chosen);
+    go((list.slice(at + 1).find(isOpen) ?? list.find(isOpen))?.id ?? null);
+  });
+
+  // The board has no confirm(): the first press on these asks, the second does it; a press elsewhere takes the question back.
+  // `sure` says that nothing is lost by it now: then the first press does it.
+  function twice(id, ask, words, run, sure = () => false) {
+    const button = $(id);
+    const calm = () => { delete button.dataset.armed; button.textContent = words(); };
+    button.addEventListener('click', () => {
+      if (!button.dataset.armed && !sure()) {
+        button.dataset.armed = 'yes';
+        button.textContent = ask();
+        return;
+      }
+      calm();
+      run();
+    });
+    button.addEventListener('blur', calm);
+  }
+  twice('reveal', () => T.revealSure, () => T.reveal, () => {
+    const riddle = current(riddles());
+    if (riddle) settle(riddle, { on: today(), hints: taken.get(riddle.id) ?? 0, shown: true });
+  });
+  twice('again', () => T.againSure, () => T.again, () => {
+    taken.clear();
+    mine.clear();
+    if (!board.readOnly) change((list) => list.map(({ solved, ...r }) => r)).catch(() => {});
+    go(null);
+  });
+
+  // ------------------------------------------------------------ showing it
+  function row(riddle, n, now) {
+    const li = document.createElement('li');
+    li.className = 't-row';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pick';
+    button.dataset.id = riddle.id;
+    if (now && riddle.id === now.id) button.setAttribute('aria-current', 'true');
+    const solved = solvedOf(riddle);
+    const parts = [['number', String(n)], ['text', riddle.question], ['state', !playable(riddle) ? T.noAnswer : !solved ? '' : solved.shown ? T.shown : `✓ ${texts(riddle.answers)[0]}`]];
+    button.append(...parts.map(([name, text]) => {
+      const span = document.createElement('span');
+      span.className = name;
+      span.textContent = text;
+      return span;
+    }));
+    button.addEventListener('click', () => (playable(riddle) ? go(riddle.id) : openSheet(riddle)));
+    li.append(button);
+    return li;
+  }
+
+  /** As many lines of the riddle as the cover has room for beside what stands under it. */
+  function fitCover() {
+    const cover = $('cover');
+    if (cover.hidden || !cover.getClientRects().length) return;
+    const body = getComputedStyle(document.body);
+    const room = document.body.clientHeight - parseFloat(body.paddingTop) - parseFloat(body.paddingBottom) - $('progress').offsetHeight - parseFloat(body.rowGap || 0);
+    const style = getComputedStyle(cover);
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
+    cover.style.webkitLineClamp = String(Math.max(1, Math.floor((room + 1) / line)));
+  }
+  addEventListener('resize', fitCover);
+
+  function render() {
+    const list = riddles().filter((r) => !board.readOnly || playable(r));
+    const all = list.filter(playable);
+    const solved = all.filter(solvedOf);
+    const next = list.find(isOpen) ?? null;
+    const empty = loaded && list.length === 0;
+    const focused = document.activeElement?.dataset?.id;
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    document.body.classList.toggle('blank', empty);
+    // Nothing ever stored: the tile is fresh, stays open and invites; used and emptied, the board shows its bar.
+    document.body.classList.toggle('is-empty', empty && board.data !== null);
+    $('empty').hidden = !empty;
+    $('empty-text').textContent = board.readOnly ? T.emptyReadOnly : T.emptyText;
+    $('empty-invite').hidden = board.readOnly === true;
+
+    // The cover: a riddle, never an answer.
+    const nobodyGaveUp = solved.every((r) => !solvedOf(r).shown);
+    const allDone = nobodyGaveUp ? T.allSolved : T.allDone;
+    const lead = !loaded || empty ? '' : next ? next.question : all.length ? allDone : T.noAnswer;
+    $('cover').hidden = $('progress').hidden = !lead;
+    $('cover').textContent = $('tiny').textContent = lead;
+    const found = solved.filter((r) => !solvedOf(r).shown).length;
+    $('progress').textContent = solved.length ? fill(T.solvedOf, { n: found, all: all.length }) : plural(T.count, all.length);
+    fitCover();
+
+    // The opened tile.
+    $('opened').hidden = !loaded || empty;
+    if ($('opened').hidden) return;
+    const now = current(list);
+    if (now) chosen = now.id;   // it stays up while others solve or add some
+    const state = now && solvedOf(now);
+    const hints = now ? texts(now.hints).slice(0, HINTS_MOST) : [];
+    const shown = Math.min(hints.length, now ? (taken.get(now.id) ?? 0) : 0);
+    $('where').textContent = now ? fill(T.where, { n: list.indexOf(now) + 1, all: list.length }) : fill(T.solvedOf, { n: found, all: all.length });
+    $('question').textContent = now ? now.question : all.length ? allDone : T.noAnswer;
+    $('edit').hidden = !now;
+    $('hints').hidden = !shown;
+    $('hints').replaceChildren(...hints.slice(0, shown).map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    $('try').hidden = !now || Boolean(state);
+    $('hint').hidden = !now || Boolean(state) || shown >= hints.length;
+    $('hint').textContent = fill(T.hint, { n: hints.length - shown });
+    $('reveal').hidden = !now || Boolean(state);
+    $('next').hidden = !state;
+    $('next').textContent = next ? T.next : T.finish;
+    $('again').hidden = Boolean(now) || !solved.length;
+    const word = said && now && said.id === now.id ? said : null;
+    $('said').hidden = Boolean(now) && !state && !word;
+    $('said').textContent = !now ? (board.readOnly ? '' : T.moreIdea)
+      : state ? (state.shown ? T.shown : word?.right ? (word.hints ? plural(T.rightHints, word.hints) : T.right) : T.solved)
+      : word ? (shown < hints.length ? T.wrong : T.wrongNoHint) : '';
+    $('solution').hidden = $('why').hidden = !state;
+    $('solution').textContent = state ? texts(now.answers)[0] : '';
+    $('why').textContent = state && typeof now.why === 'string' ? now.why : '';
+    $('list').replaceChildren(...list.map((r, i) => row(r, i + 1, now)));
+    if (focused) [...$('list').querySelectorAll('.pick')].find((b) => b.dataset.id === focused)?.focus();
+  }
+
+  // ------------------------------------------------------------ the form
+  let editing = null;
+  const hintFields = [...document.querySelectorAll('.hint')];
+  hintFields.forEach((_, i) => { $(`hint-${i + 1}`).textContent = `${fill(T.fieldHint, { n: i + 1 })} (${T.optional})`; });
+
+  function openSheet(riddle) {
+    if (board.readOnly) return;
+    editing = riddle;
+    const answers = riddle ? texts(riddle.answers) : [];
+    $('sheet-title').textContent = riddle ? T.editTitle : T.addTitle;
+    $('f-question').value = riddle ? riddle.question : '';
+    $('f-answer').value = answers[0] ?? '';
+    $('f-others').value = answers.slice(1).join(', ');
+    hintFields.forEach((field, i) => { field.value = riddle ? (texts(riddle.hints)[i] ?? '') : ''; });
+    $('f-why').value = riddle && typeof riddle.why === 'string' ? riddle.why : '';
+    $('delete').hidden = !riddle;
+    $('sheet-error').hidden = true;
+    $('sheet').hidden = false;
+    $('sheet').scrollTop = 0;
+    $(riddle && !answers.length ? 'f-answer' : 'f-question').focus();
+  }
+  function closeSheet() {
+    $('sheet').hidden = true;
+    const id = editing?.id;
+    editing = null;
+    ([...$('list').querySelectorAll('.pick')].find((b) => b.dataset.id === id) ?? $('add')).focus();
+  }
+  function submit(fn) {
+    const buttons = [...$('sheet').querySelectorAll('button')];
+    buttons.forEach((b) => { b.disabled = true; });
+    change(fn)
+      .then(closeSheet)
+      .catch((err) => {
+        $('sheet-error').textContent = fill(T.couldNotSave, { reason: err && err.message ? err.message : err });
+        $('sheet-error').hidden = false;
+      })
+      .finally(() => buttons.forEach((b) => { b.disabled = false; }));
+  }
+  $('sheet').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const question = $('f-question').value.trim();
+    const answers = [$('f-answer').value, ...$('f-others').value.split(',')].map((s) => s.trim()).filter(Boolean);
+    if (!question || !$('f-answer').value.trim() || !answers.some((a) => wordsOf(a).length)) {
+      $('sheet-error').textContent = T.needBoth;
+      $('sheet-error').hidden = false;
+      return;
+    }
+    const hints = hintFields.map((field) => field.value.trim()).filter(Boolean);
+    const why = $('f-why').value.trim();
+    const written = { question, answers, ...(hints.length ? { hints } : {}), ...(why ? { why } : {}) };
+    const id = editing?.id ?? newId();
+    if (editing) submit((list) => list.map((r) => { if (r.id !== id) return r; const { hints: _h, why: _w, ...rest } = r; return { ...rest, ...written }; }));
+    else submit((list) => (list.some((r) => r.id === id) ? list : [...list, { id, ...written }]));
+  });
+  $('cancel').addEventListener('click', closeSheet);
+  $('sheet').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeSheet();
+  });
+  $('add').addEventListener('click', () => openSheet(null));
+  // The form shows the answer, so for a riddle not solved yet the first press asks.
+  twice('edit', () => T.editSure, () => T.edit, () => openSheet(current(riddles())), () => Boolean(solvedOf(current(riddles()) ?? {})));
+  twice('delete', () => T.deleteSure, () => T.delete, () => {
+    const id = editing?.id;
+    submit((list) => list.filter((r) => r.id !== id));
+  });
+
+  board.onData((data) => {
+    stored = riddlesOf(data);
+    loaded = true;
+    const json = JSON.stringify(data);
+    for (const own of pending) own.seen.push(json);
+    pending = pending.filter((own) => !own.stored);
+    render();
+  });
+</script>
+</body>
+</html>

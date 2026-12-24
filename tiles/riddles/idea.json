@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "size": {
+    "w": 4,
+    "h": 2
+  },
+  "tags": [
+    "riddles",
+    "puzzle",
+    "game",
+    "family",
+    "fun",
+    "shared"
+  ],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Riddles",
+    "description": "A riddle on your board, with hints one at a time, and small typing mistakes forgiven. Write your own, or ask the assistant for ten about a topic. Shared with edit rights, you solve them together."
+  },
+  "de": {
+    "title": "Rätsel",
+    "description": "Ein Rätsel auf deinem Board, mit Tipps nacheinander und Nachsicht bei kleinen Tippfehlern. Schreib eigene, oder bitte den Assistenten um zehn zu einem Thema. Geteilt mit Bearbeitungsrecht löst ihr sie zusammen."
+  }
+}

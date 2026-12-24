@@ -1,0 +1,10 @@
+{
+  "riddles": [
+    {"id": "r1", "question": "I have keys but open no door. What am I?", "answers": ["piano", "keyboard"], "hints": ["Mine are black and white.", "You press them to hear me."], "why": "A piano has keys, and none of them fits a lock.", "solved": {"on": "2026-12-12", "hints": 0}},
+    {"id": "r2", "question": "The more you take, the more you leave behind. What are they?", "answers": ["footsteps", "steps", "footprints"], "hints": ["You make them outdoors and indoors.", "In snow they can be seen."], "why": "With every step you take, another one lies behind you.", "solved": {"on": "2026-12-13", "hints": 1}},
+    {"id": "r3", "question": "I follow you all day in the sun, and leave you when it gets dark. What am I?", "answers": ["shadow"], "hints": ["I am long in the evening and short at noon.", "I do everything you do."], "why": "Without light there is no shadow."},
+    {"id": "r4", "question": "What gets wetter the more it dries?", "answers": ["towel"], "hints": ["It hangs in the bathroom.", "You need it after a shower."], "why": "It dries you, and takes up the water."},
+    {"id": "r5", "question": "What has a neck but no head, and two arms but no hands?", "answers": ["shirt", "sweater", "jumper", "pullover"], "hints": ["You have some at home.", "It has buttons, or goes over your head."], "why": "A shirt has a neck and sleeves, and the head and hands are yours."},
+    {"id": "r6", "question": "What goes up and never comes down?", "answers": ["age"], "hints": ["Everybody has it.", "It goes up once a year."], "why": "On every birthday it is one more."}
+  ]
+}
