@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["game", "cooperative", "family", "grandparents", "adventure", "map", "together", "shared", "people", "group"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Expedition",
+    "description": "A game the whole family plays together, wherever they live: cross the map to the sea in 14, 21 or 30 days. Everyone adds one action a day: walk, scout, find food, build a shelter or tell stories. Storms, frost and hidden dangers wait on the way. You win or lose together, and a missed day holds nobody up. Share it to view and let it know its people: everyone helps for themselves. You help for children and grandparents without the board."
+  },
+  "de": {
+    "title": "Expedition",
+    "description": "Ein Spiel, bei dem die ganze Familie zusammenhält, egal wo alle wohnen: in 14, 21 oder 30 Tagen über die Karte bis ans Meer. Alle tun einmal am Tag etwas: gehen, erkunden, Essen suchen, Schutz bauen oder Geschichten erzählen. Unterwegs warten Sturm, Frost und Gefahren. Ihr gewinnt oder verliert gemeinsam, und ein verpasster Tag hält niemanden auf. Teil die Kachel zum Ansehen und mach sie mit ihren Menschen bekannt. Für Kinder und Großeltern ohne Board hilfst du."
+  }
+}
