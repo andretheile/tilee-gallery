@@ -1,0 +1,66 @@
+{
+ "example": true,
+ "game": {
+  "id": "example",
+  "start": "@today-11d",
+  "days": 21,
+  "size": 4,
+  "land": "cffwwfcmmmmvmmvmmwmmmmvfmffvmmmmmmmmmvmfmmmmwmmmfmwmmmfmmfmmm",
+  "players": [
+   {
+    "id": "n1",
+    "home": 24,
+    "name": "Mia"
+   },
+   {
+    "id": "n2",
+    "home": 28,
+    "name": "Uncle Tom"
+   },
+   {
+    "id": "n3",
+    "home": 31,
+    "name": "Grandma"
+   },
+   {
+    "id": "n4",
+    "home": 35,
+    "name": "Ben"
+   },
+   {
+    "id": "n5",
+    "home": 20,
+    "name": "Aunt Zoe"
+   }
+  ]
+ },
+ "names": [
+  {
+   "id": "n1",
+   "name": "Mia"
+  },
+  {
+   "id": "n2",
+   "name": "Uncle Tom"
+  },
+  {
+   "id": "n3",
+   "name": "Grandma"
+  },
+  {
+   "id": "n4",
+   "name": "Ben"
+  },
+  {
+   "id": "n5",
+   "name": "Aunt Zoe"
+  }
+ ],
+ "moves": {
+  "n1": "0b0n0p0m0c0r0b0d0b0e..0e",
+  "n2": "0r0q0p1c0b0b0r0b0p0b0p",
+  "n3": "0u0e0w050006021i060606",
+  "n4": "0y0x1l1n0g06....06060006",
+  "n5": "130j110801060606..0606"
+ }
+}
