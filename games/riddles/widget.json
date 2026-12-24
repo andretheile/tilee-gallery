@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "title": "Riddles",
+  "description": "A riddle on your board, with hints one at a time, and small typing mistakes forgiven. Write your own, or ask the assistant for ten about a topic. Shared with edit rights, you solve them together.",
+  "size": {
+    "w": 4,
+    "h": 2
+  },
+  "dataVersion": 1
+}
