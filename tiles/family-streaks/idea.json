@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 3, "h": 3 },
+  "tags": ["family", "habits", "streak", "challenge", "game", "competition", "kids", "shared", "people", "group"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Family streaks",
+    "description": "Keep a streak going against your family or with it: reading, moving, practising, tidying. Against each other, the longest streak leads. Together, a day only counts when everyone has done it. Set a goal and a prize if you like. Share it to view and let it know its people: everyone ticks only their own days, today or yesterday. You tick for children without the board. Not for weight, health or anything someone would rather keep to themselves."
+  },
+  "de": {
+    "title": "Familien-Serien",
+    "description": "Haltet eine Serie durch, gegeneinander oder zusammen: lesen, bewegen, üben, aufräumen. Gegeneinander führt die längste Serie. Zusammen zählt ein Tag nur, wenn alle es geschafft haben. Auf Wunsch mit Ziel und Preis. Teil die Kachel zum Ansehen und mach sie mit ihren Menschen bekannt: Alle haken nur ihre eigenen Tage ab, heute oder gestern. Für Kinder ohne Board hakst du ab. Nicht für Gewicht, Gesundheit oder was jemand lieber für sich behält."
+  }
+}

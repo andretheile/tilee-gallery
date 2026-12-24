@@ -1,0 +1,32 @@
+{
+  "example": true,
+  "challenges": [
+    { "id": "read", "name": "Read for 10 minutes", "mode": "against", "days": "all", "goal": 30, "prize": "Picks the next film" },
+    { "id": "walk", "name": "Go outside together", "mode": "together", "days": "all", "goal": 14, "prize": "Pizza night" },
+    { "id": "piano", "name": "Practise an instrument", "mode": "against", "days": "weekdays" }
+  ],
+  "names": [
+    { "id": "n1", "name": "Mia" },
+    { "id": "n2", "name": "Ben" },
+    { "id": "n3", "name": "Mum" },
+    { "id": "n4", "name": "Grandpa" }
+  ],
+  "done": {
+    "read": {
+      "n1": ["@today-11d/@today"],
+      "n2": ["@today-24d/@today-13d", "@today-9d/@today-1d"],
+      "n3": ["@today-20d/@today-6d", "@today-4d/@today"],
+      "n4": ["@today-3d/@today-2d"]
+    },
+    "walk": {
+      "n1": ["@today-7d/@today"],
+      "n2": ["@today-7d/@today"],
+      "n3": ["@today-7d/@today"],
+      "n4": ["@today-7d/@today-1d"]
+    },
+    "piano": {
+      "n1": ["@today-6d/@today-1d"],
+      "n2": ["@today-6d/@today"]
+    }
+  }
+}
