@@ -1,0 +1,922 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: var(--t-top, 16px) var(--board-gap, 16px) var(--board-gap, 16px); }
+  :root:not([data-view='cover']) body { overflow-y: auto; }
+  body > * { flex-shrink: 0; }
+  p, h3, ul { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  [hidden] { display: none !important; }
+  .small { font-size: var(--t-s); }
+  .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .error { font-size: var(--t-s); color: var(--board-danger); }
+  .strong { font-weight: 650; }
+  .grow { flex: 1; min-width: 0; }
+  .acts, .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chips button[aria-pressed='true'], .job button[aria-pressed='true'] { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); }
+  .panel { display: flex; flex-direction: column; gap: 10px; }
+  .box { padding: 12px; border: 1px solid var(--board-border); border-radius: var(--t-radius, 8px); }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px; }
+  .t-row { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+
+  /* The map. Every land is a tint of the board's own surface, so it follows the look and the dark mode. */
+  .m { --tint: color-mix(in srgb, var(--board-success) 22%, var(--board-surface)); }
+  .f { --tint: color-mix(in srgb, var(--board-success) 52%, var(--board-surface)); }
+  .r { --tint: color-mix(in srgb, hsl(205 75% 52%) 45%, var(--board-surface)); }
+  .d { --tint: color-mix(in srgb, hsl(42 85% 55%) 45%, var(--board-surface)); }
+  .h { --tint: color-mix(in srgb, var(--board-fg) 24%, var(--board-surface)); }
+  .v { --tint: color-mix(in srgb, hsl(16 75% 55%) 42%, var(--board-surface)); }
+  .g { --tint: color-mix(in srgb, hsl(205 75% 52%) 45%, var(--board-surface)); }
+  #map { width: 100%; height: clamp(190px, 40vw, 300px); border-radius: var(--t-radius, 8px); overflow: hidden; background: color-mix(in srgb, var(--board-success) 9%, var(--board-surface)); }
+  :root[data-view='cover'] #map { flex: 1 1 0; min-height: 0; height: auto; }
+  #map svg { display: block; touch-action: manipulation; }
+  .blob { fill: var(--tint); opacity: .5; }
+  .road { fill: none; stroke: var(--board-fg); stroke-width: 1.3; stroke-dasharray: 2 4; opacity: .4; }
+  .road.next { stroke-width: 1.8; opacity: .8; }
+  .gone, .part { fill: none; stroke: var(--board-fg); stroke-width: 3; stroke-linecap: round; }
+  .place > circle { fill: var(--tint); stroke: var(--board-surface); stroke-width: 1.5; }
+  .place.next > circle { stroke: var(--board-fg); stroke-width: 1.5; }
+  .place.here > circle { stroke: var(--board-fg); stroke-width: 3; }
+  .place.past .sign { opacity: .45; }
+  .place.chosen > circle { stroke: var(--board-fg); stroke-width: 3; stroke-dasharray: 3 2; }
+  .place:focus { outline: none; }
+  .place:focus-visible > circle { stroke: var(--board-fg); stroke-width: 3; }
+  .place { cursor: pointer; }
+  :root[data-view='cover'] .place { cursor: inherit; }
+  .sign { fill: none; stroke: var(--board-fg); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+  .hit { fill: transparent !important; stroke: none !important; }
+  .badge circle { fill: var(--board-surface); stroke: var(--board-fg); stroke-width: 1; }
+  .badge text { fill: var(--board-fg); font-size: 9px; font-weight: 700; text-anchor: middle; }
+  .flag { fill: var(--board-danger); stroke: var(--board-surface); stroke-width: 1; stroke-linejoin: round; }
+  .pole { stroke: var(--board-fg); stroke-width: 1.6; stroke-linecap: round; }
+
+  .job { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--board-border); }
+  .job .icon { width: 30px; height: 30px; border-radius: 50%; background: var(--tint, transparent); }
+  .job .press { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  .job .t-meter { position: relative; margin: 5px 0 3px; max-width: 260px; }
+  .job .what { min-width: 0; overflow-wrap: anywhere; }
+  .steps { display: flex; align-items: center; gap: 8px; }
+  .steps .grow { text-align: center; }
+  .news { display: flex; flex-direction: column; gap: 4px; }
+  .rules { padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; list-style: disc; }
+  summary { cursor: pointer; padding: 4px 0; }
+  .form { display: flex; flex-wrap: wrap; gap: 8px; }
+  .form .t-field { flex: 1 1 8em; min-width: 0; }
+  .link { align-self: flex-start; border: 0; padding: 4px 0; background: none; cursor: pointer; font-size: var(--t-s); color: var(--board-muted); }
+  .link.armed { color: var(--board-danger); }
+
+  @media (max-height: 210px) { :root[data-view='cover'] #map, :root[data-view='cover'] #hint { display: none; } }
+  @media (max-height: 130px) { :root[data-view='cover'] #sub { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    #lead, #sub, #stats, #map, #hint, #example, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+  @media (max-height: 60px) { body { padding-top: 0; padding-bottom: 0; } }
+  @media (pointer: coarse) {
+    summary { padding: 13px 0; }
+    .link { min-height: 44px; }
+  }
+</style>
+</head>
+<body class="t-fill">
+<span class="t-chip" id="example" style="align-self: flex-start" hidden></span>
+<p class="line" id="line"></p>
+<p class="t-lead" id="lead" hidden></p>
+<p class="t-muted small" id="sub" hidden></p>
+<div class="stats" id="stats" hidden></div>
+<p class="t-muted small" id="hint" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<p class="error" id="error" role="status" hidden></p>
+<div id="map" hidden></div>
+<div class="panel t-detail" id="play" hidden>
+  <p class="small" id="about" role="status"></p>
+  <div class="panel box" id="today" hidden></div>
+  <div class="panel" id="diary" hidden></div>
+  <div id="crew" hidden></div>
+  <details id="rules"><summary></summary><ul class="rules small"></ul></details>
+  <button type="button" class="link" id="end" hidden></button>
+</div>
+<div class="panel t-detail" id="setup" hidden></div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "game"?: { "id": string, "start": "YYYY-MM-DD", "days": 14 | 21 | 30, "zone"?: string,   the first day, how many, and whose midnight
+  //              "level": "easy" | "normal" | "hard", "crew": number,                          how many were expected at the start
+  //              "places": [ { "col": number, "row": number, "of": number,                     its column on the map, and which of how many in it
+  //                            "land": a letter of LANDS, "find": "x" danger | "s" store of food | "-" nothing, "to": [index] } ],
+  //              "sky": string,                                                                 a letter for each night: "s" storm, "f" frost, "." clear
+  //              "snap"?: { "day": number, "state": state } },                                 the state on the morning of that day, as it was kept
+  //   "names":  [ { "id": string, "name": string, "talent"?: talent } ],   who plays without the board; whoever may edit helps for them
+  //   "moves":  { "<name id>": moves },
+  //   "example"?: true
+  // }
+  // "start" may also be "@today-9d" (the example is), counted from today.
+  // Moves are one text with a letter for each day from the first, "." for none: "0".."2" walk to the k-th place
+  // ahead of that day's camp, "A".."C" scout it, "f" find food, "b" build shelter, "t" tell stories.
+  // Talents: "g" guide, "s" scout, "c" cook, "b" builder, "t" storyteller. The matching help counts double.
+  //
+  // The people the tile knows help by a mark of their own under the game's id, { "m": moves, "t": talent }: nobody
+  // else can do it for them, and anybody may join on any day. Nothing stores where the crew is: the days are played
+  // again from the moves (`night`), the same for everyone. Whoever may edit keeps the state of the last midnight
+  // with each of their moves ("snap"), so that it stands also when somebody's marks go.
+  // ---- the rules
+  // How long the road to a place is, how much shelter it needs (both for each person of the crew), and the food one helper finds there.
+  const LANDS = {
+    m: { name: 'meadow', road: 1.2, shelter: 0.9, food: 3 },
+    f: { name: 'forest', road: 1.5, shelter: 0.7, food: 4 },
+    r: { name: 'river', road: 1.7, shelter: 0.9, food: 5 },
+    d: { name: 'desert', road: 0.9, shelter: 1.1, food: 2 },
+    h: { name: 'mountain', road: 1.9, shelter: 0, food: 2 },
+    v: { name: 'village', road: 1.6, shelter: 0, food: 3 },
+    g: { name: 'goal', road: 1.4, shelter: 0, food: 0 },
+  };
+  const LEVELS = { easy: 0.7, normal: 0.85, hard: 1 };
+  const mostCourage = (game) => 4 + Math.round(game.days / 7);
+  const STORM = 4;    // courage lost in a storm without any shelter
+  const DANGER = 3;   // courage lost on walking into a danger
+  const CREW = 3;     // who helped in the last so many days counts for the size of the crew
+  const JOBS = { walk: 'g', scout: 's', food: 'c', build: 'b', tale: 't' };   // the talent whose help counts double
+
+  /** What a letter of a day means: a road or a look at the k-th place ahead, or a job in the camp. */
+  function jobOf(letter) {
+    const k = '012'.indexOf(letter);
+    if (letter && k >= 0) return { job: 'walk', k };
+    const s = 'ABC'.indexOf(letter);
+    if (letter && s >= 0) return { job: 'scout', k: s };
+    return { f: { job: 'food' }, b: { job: 'build' }, t: { job: 'tale' } }[letter] || null;
+  }
+  const crewNeeds = (share, size) => (share ? Math.max(1, Math.round(share * size)) : 0);
+  const roadTo = (game, place, size) => Math.max(1, Math.round(LANDS[game.places[place].land].road * LEVELS[game.level] * size));
+  const scoutNeed = (size) => Math.max(1, Math.round(size * 0.4));
+  const taleNeed = (size) => Math.max(1, Math.round(size * 0.4));
+  const shelterNeed = (game, state) => crewNeeds(LANDS[game.places[state.at].land].shelter, state.size);
+
+  const firstState = (game) => ({ at: 0, path: [0], food: 2 * game.crew, courage: mostCourage(game), size: game.crew, roads: {}, looks: {}, shelter: 0, tales: 0, last: [], end: null, news: [] });
+
+  /**
+   * One day and its night. `helpers` is who helped: [{ id, letter, talent }]. Returns the state of the next morning,
+   * with what happened in `news`. With `peek` the unknown stays unknown: it is what the page says beforehand.
+   */
+  function night(game, before, helpers, day, peek = false) {
+    const s = { ...before, roads: { ...before.roads }, looks: { ...before.looks }, news: [] };
+    if (before.end) return s;
+    const ahead = game.places[s.at].to;
+    const done = {};   // what was worked on -> { units, who }
+    const here = [];
+    for (const h of helpers) {
+      const j = jobOf(h.letter);
+      if (!j || (j.k !== undefined && ahead[j.k] === undefined)) continue;
+      here.push(h.id);
+      const key = j.k === undefined ? j.job : `${j.job}:${ahead[j.k]}`;
+      done[key] ||= { units: 0, who: [] };
+      done[key].units += JOBS[j.job] === h.talent ? 2 : 1;
+      done[key].who.push(h.id);
+    }
+    const say = (kind, more = {}) => s.news.push({ kind, ...more });
+    if (!here.length) say('quiet');
+    s.last = [here.length, ...before.last].slice(0, CREW);
+
+    // The day's work.
+    if (done.food) { const n = done.food.units * LANDS[game.places[s.at].land].food; s.food += n; say('food', { who: done.food.who, n }); }
+    if (done.build) { s.shelter += done.build.units; say('build', { who: done.build.who }); }
+    if (done.tale) {
+      const all = s.tales + done.tale.units;
+      const need = taleNeed(s.size);
+      const n = Math.min(Math.floor(all / need), mostCourage(game) - s.courage);
+      s.tales = all % need;
+      s.courage += n;
+      say('tale', { who: done.tale.who, n });
+    }
+    for (const to of ahead) {
+      const look = done[`scout:${to}`];
+      if (!look) continue;
+      const known = (s.looks[to] || 0) >= scoutNeed(s.size);
+      s.looks[to] = (s.looks[to] || 0) + look.units;
+      const sees = s.looks[to] >= scoutNeed(s.size);
+      say('scout', { who: look.who, to, find: sees && !known ? (peek ? 'unknown' : game.places[to].find) : null });
+    }
+    for (const to of ahead) {
+      const walk = done[`walk:${to}`];
+      if (!walk) continue;
+      s.roads[to] = (s.roads[to] || 0) + walk.units;
+      say('walk', { who: walk.who, to });
+    }
+    // In the evening the camp moves, when a road is done: the one most walked on that day.
+    const over = ahead.filter((to) => (s.roads[to] || 0) >= roadTo(game, to, s.size)).sort((a, b) => (done[`walk:${b}`]?.units || 0) - (done[`walk:${a}`]?.units || 0));
+    if (over.length) {
+      const to = over[0];
+      const { land, find } = game.places[to];
+      const seen = (s.looks[to] || 0) >= scoutNeed(s.size);
+      s.at = to;
+      s.path = [...s.path, to];
+      s.size = Math.max(1, s.last.reduce((sum, n) => sum + n, 0) / s.last.length);
+      s.roads = {};
+      s.looks = {};
+      s.shelter = 0;
+      say('arrive', { to });
+      if (land === 'g') { s.end = 'won'; return s; }
+      if (peek && !seen) say('unknown');
+      else if (find === 'x' && !seen) { s.courage -= DANGER; say('danger', { n: DANGER }); }
+      else if (find === 'x') say('avoided');
+      else if (find === 's' && seen) { const n = Math.round(2 * s.size); s.food += n; say('stash', { n }); }
+      if (land === 'v' && s.courage > 0 && s.courage < mostCourage(game)) { s.courage++; say('village', { n: 1 }); }
+    }
+    // Supper: one for everyone who helped, two in a frost.
+    const sky = game.sky[day - 1];
+    const eats = here.length * (sky === 'f' ? 2 : 1);
+    if (s.food >= eats) { s.food -= eats; if (eats) say('supper', { n: eats, frost: sky === 'f' }); }
+    else { const n = (eats - s.food) * 2 >= eats ? 2 : 1; s.food = 0; s.courage -= n; say('hungry', { n, frost: sky === 'f' }); }
+    if (sky === 's') {
+      const need = shelterNeed(game, s);
+      const n = need ? Math.ceil((STORM * Math.max(0, need - s.shelter)) / need) : 0;
+      s.courage -= n;
+      say('storm', { n });
+    }
+    s.courage = Math.max(0, s.courage);
+    if (!s.courage) s.end = 'lost';
+    else if (day >= game.days) s.end = 'late';
+    return s;
+  }
+
+  /** A new way across: columns of two or three places, each linked to its neighbours in the next, and the weather of every night. */
+  function newWay(days, random = Math.random) {
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    const columns = Math.round(days / 3);
+    const counts = Array.from({ length: columns + 1 }, (_, c) => (c === 0 || c === columns ? 1 : c === 1 ? 2 : pick([2, 3, 3])));
+    const places = [];
+    const starts = [];
+    counts.forEach((n, c) => {
+      starts.push(places.length);
+      const bag = c % 3 === 0 ? ['v', 'm', 'f', 'r', 'd', 'h'] : ['m', 'f', 'r', 'd', 'h'];
+      for (let r = 0; r < n; r++) {
+        const land = c === 0 ? 'm' : c === columns ? 'g' : bag.splice(Math.floor(random() * bag.length), 1)[0];
+        places.push({ col: c, row: r, of: n, land, find: c === 0 || c === columns || land === 'v' ? '-' : pick(['x', 'x', 's', 's', '-']), to: [] });
+      }
+    });
+    for (let c = 0; c < columns; c++) {
+      const a = counts[c];
+      const b = counts[c + 1];
+      const link = (i, j) => places[starts[c] + i].to.push(starts[c + 1] + j);
+      if (a === 1 || b === 1) { for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) link(i, j); continue; }
+      if (a !== b) { for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) if (a < b ? j === i || j === i + 1 : i === j || i === j + 1) link(i, j); continue; }
+      const lean = Array.from({ length: a - 1 }, () => random() < 0.5);
+      for (let i = 0; i < a; i++) { if (i > 0 && !lean[i - 1]) link(i, i - 1); link(i, i); if (i < a - 1 && lean[i]) link(i, i + 1); }
+    }
+    // A storm or a frost every two to four nights, none at first.
+    const sky = Array(days).fill('.');
+    for (let d = pick([2, 3]), k = Math.floor(random() * 2); d < days; d += pick([2, 3, 3, 4]), k++) sky[d] = k % 2 ? 'f' : 's';
+    return { places, sky: sky.join('') };
+  }
+  // ---- end of the rules
+  const WORDS = {
+    en: {
+      locale: 'en-GB', example: 'Example', someone: 'Someone', and: 'and', you: '{name} (you)',
+      emptyTitle: 'No expedition yet', emptyText: 'Open the tile to set off with your family.', emptyRead: 'The map appears here when an expedition starts.', emptyOpen: 'Say how many you are, and set off.',
+      day: 'Day {n} of {days}', yourTurn: 'your turn', helped: 'you have helped', left: '{n} stage to the sea|{n} stages to the sea', count: '{n} has helped today|{n} have helped today',
+      won: 'You reached the sea on day {n}!', lost: 'Courage ran out on day {n}. You turned back.', late: 'The {days} days are over, {left}.',
+      courage: 'Courage {n} of {most}', food: 'Food {n}', tonight: 'Tonight: {sky}', skyS: 'storm', skyF: 'frost', skyC: 'clear', tomorrow: 'Tomorrow: {sky}', then: '{day}: {sky}',
+      meadow: 'Meadow', forest: 'Forest', river: 'River', desert: 'Desert', mountain: 'Mountain', village: 'Village', goal: 'The sea',
+      aMeadow: 'a meadow', aForest: 'a forest', aRiver: 'a river', aDesert: 'a desert', aMountain: 'a mountain', aVillage: 'a village', aGoal: 'the sea',
+      toMeadow: 'to the meadow', toForest: 'to the forest', toRiver: 'to the river', toDesert: 'to the desert', toMountain: 'to the mountain', toVillage: 'to the village', toGoal: 'to the sea',
+      tapMap: 'Tap a place on the map to read about it.', here: 'your camp', passed: 'you were here', yield: 'food +{n} per helper', safe: 'safe from storms', needs: 'shelter needs {n}', road: 'road {n}', rest: '+1 courage on arrival',
+      findX: 'danger, now you can avoid it', findS: 'a store of food', findNone: 'nothing special', notScouted: 'not scouted',
+      asItIs: 'If nobody else helps today:', toArrive: 'you reach {place}', toUnknown: 'without knowing what waits there', toStay: 'you stay where you are', toCourage: 'courage {n}', toFood: 'food left: {n}', toLost: 'courage runs out', toHungry: 'there is not enough to eat',
+      forWhom: 'Helping for', turn: 'What do you do today?', turnOf: 'What does {name} do today?', done: 'Today: {what}', change: 'You can change it until midnight ({time}).', until: 'The day ends at midnight ({time}).', takeBack: 'Take it back',
+      talentAsk: 'First, what are you good at? That help counts double.', talentAskOf: 'First, what is {name} good at? That help counts double.', talent: 'Talent',
+      talents: { g: 'Guide', s: 'Scout', c: 'Cook', b: 'Builder', t: 'Storyteller' }, talentFor: { g: 'walking', s: 'scouting', c: 'food', b: 'shelter', t: 'stories' },
+      ahead: 'The way on', inCamp: 'In camp', walk: 'Walk', scout: 'Scout', help: 'Help',
+      jobFood: 'Find food', jobBuild: 'Build a shelter', jobTale: 'Tell stories', roadOf: 'Road {n} of {all}', scoutOf: 'scouted {n} of {all}',
+      foodHere: '+{n} here for each helper. Everyone who helps eats 1, in a frost 2.', buildOf: '{n} of {all}, for this camp only.', buildStorm: 'A storm comes tonight.', buildSafe: 'Storms do no harm here.', taleOf: '{n} of {all} for 1 courage.', taleFull: 'Courage is full.',
+      planWalk: 'walk {to}', planScout: 'scout {place}', planFood: 'find food', planBuild: 'build a shelter', planTale: 'tell stories', today: 'Today: {who}',
+      diary: 'Diary', night: 'Day {n}', before: 'Earlier', after: 'Later',
+      eQuiet: 'A quiet day in camp.', eFood: '{who} found {n} food.', eBuild: '{who} worked on the shelter.', eTale: '{who} told stories.', eTaleUp: '{who} told stories: +{n} courage.', eWalk: '{who} went ahead {to}.',
+      eScout: '{who} went to scout {place}.', eScoutX: '{who} scouted {place}: danger, but now you know the way around it.', eScoutS: '{who} scouted {place}: a store of food waits there.', eScoutNone: '{who} scouted {place}: nothing special.',
+      eArrive: 'In the evening you pitched camp: {place}.', eGoal: 'In the evening you stood by the sea!', eAvoided: 'You went around the danger.', eStash: 'You found the store: +{n} food.', eVillage: 'The village gave you a warm welcome: +{n} courage.',
+      dangers: { m: 'A bull chased you across the meadow', f: 'Wolves crept around the camp', r: 'The current took a rucksack', d: 'A sandstorm caught you', h: 'Rocks came down on the path' },
+      eDanger: '{danger}: −{n} courage. Nobody had scouted it.', eSupper: 'Everyone ate: −{n} food.', eFrost: 'A frosty night, everyone ate double: −{n} food.', eHungry: 'Not enough to eat: −{n} courage.', eStorm: 'A storm tore at the tents: −{n} courage.', eStormSafe: 'A storm raged, but you were safe.',
+      crew: 'The crew', days: 'helped on {n} day|helped on {n} days', hasHelped: 'today ✓',
+      rules: 'How to play',
+      ruleList: ['You all play together. Reach the sea before the days run out and before your courage is gone.', 'Everyone has one action a day. Everybody sees it at once, so you can agree. You can change it until midnight.', 'Whoever misses a day eats nothing and holds nobody up. The new stretches of road are as long as fits the number who helped in the last three days.', 'When a road is walked to its end, the camp moves there in the evening. A shelter stays behind.', 'Scout a place before you go: an unknown danger costs {danger} courage, and a store of food is found only if scouted.', 'A storm without a shelter costs up to {storm} courage. Mountains and villages are safe. In a frost everyone eats double.', 'Not enough food costs 1 or 2 courage. Stories bring courage back.', 'Anyone who sees this tile with their name can join on any day.'],
+      unnamed: 'This tile does not show your name, so you can only watch. You can change that in Settings, Your name in tiles.',
+      share: 'To play with your family, share this tile with them and let it know its people, or add names here.',
+      setup: 'New expedition', without: 'Who plays without the board? You help for them.', nameHolder: 'Name', addName: 'Add', removeName: 'Remove {name}', size: 'How many of you will help on most days?', fewer: 'One fewer', more: 'One more',
+      sizeNote: 'A guess is enough: the road adjusts to how many really help. Others can join later.', howLong: 'How long', nDays: '{n} days', level: 'How hard', levels: { easy: 'Gentle', normal: 'Proper', hard: 'Daring' }, start: 'Set off',
+      end: 'End this expedition', confirm: 'Tap again to end it: the map goes',
+      noPress: 'Tap again in a few seconds.', couldNotSave: 'Could not save: {reason}', lateMove: 'Midnight has passed: this is a new day.',
+      nowTurn: 'Expedition, day {n} of {days}: you have not helped yet', nowStorm: 'Expedition, day {n}: a storm tonight, and you have not helped yet', nowNew: 'Expedition, day {n}: what will you do today?', nowArrive: 'Expedition: last night you reached {place}',
+    },
+    de: {
+      locale: 'de-DE', example: 'Beispiel', someone: 'Jemand', and: 'und', you: '{name} (du)',
+      emptyTitle: 'Noch keine Expedition', emptyText: 'Öffne die Kachel und brich mit deiner Familie auf.', emptyRead: 'Hier erscheint die Karte, wenn eine Expedition beginnt.', emptyOpen: 'Sag, wie viele ihr seid, und brecht auf.',
+      day: 'Tag {n} von {days}', yourTurn: 'du bist dran', helped: 'du hast geholfen', left: 'noch {n} Etappe bis zum Meer|noch {n} Etappen bis zum Meer', count: '{n} hat heute geholfen|{n} haben heute geholfen',
+      won: 'Ihr habt an Tag {n} das Meer erreicht!', lost: 'An Tag {n} war der Mut zu Ende. Ihr seid umgekehrt.', late: 'Die {days} Tage sind um, {left}.',
+      courage: 'Mut {n} von {most}', food: 'Essen {n}', tonight: 'Heute Nacht: {sky}', skyS: 'Sturm', skyF: 'Frost', skyC: 'klar', tomorrow: 'Morgen: {sky}', then: '{day}: {sky}',
+      meadow: 'Wiese', forest: 'Wald', river: 'Fluss', desert: 'Wüste', mountain: 'Berg', village: 'Dorf', goal: 'Das Meer',
+      aMeadow: 'eine Wiese', aForest: 'einen Wald', aRiver: 'einen Fluss', aDesert: 'eine Wüste', aMountain: 'einen Berg', aVillage: 'ein Dorf', aGoal: 'das Meer',
+      toMeadow: 'zur Wiese', toForest: 'zum Wald', toRiver: 'zum Fluss', toDesert: 'zur Wüste', toMountain: 'zum Berg', toVillage: 'zum Dorf', toGoal: 'zum Meer',
+      tapMap: 'Tipp auf einen Ort der Karte, um mehr zu erfahren.', here: 'euer Lager', passed: 'hier wart ihr schon', yield: 'Essen +{n} pro Hilfe', safe: 'sicher vor Sturm', needs: 'Schutz braucht {n}', road: 'Weg {n}', rest: '+1 Mut bei der Ankunft',
+      findX: 'Gefahr, ihr könnt sie jetzt umgehen', findS: 'ein Vorrat an Essen', findNone: 'nichts Besonderes', notScouted: 'nicht erkundet',
+      asItIs: 'Wenn heute sonst niemand hilft:', toArrive: 'ihr erreicht {place}', toUnknown: 'ohne zu wissen, was dort wartet', toStay: 'ihr bleibt, wo ihr seid', toCourage: 'Mut {n}', toFood: 'Essen übrig: {n}', toLost: 'der Mut geht zu Ende', toHungry: 'das Essen reicht nicht',
+      forWhom: 'Hilfe für', turn: 'Was machst du heute?', turnOf: 'Was macht {name} heute?', done: 'Heute: {what}', change: 'Bis Mitternacht kannst du es ändern ({time}).', until: 'Der Tag endet um Mitternacht ({time}).', takeBack: 'Zurücknehmen',
+      talentAsk: 'Zuerst: Was kannst du gut? Diese Hilfe zählt doppelt.', talentAskOf: 'Zuerst: Was kann {name} gut? Diese Hilfe zählt doppelt.', talent: 'Talent',
+      talents: { g: 'Wegführung', s: 'Erkunden', c: 'Kochen', b: 'Bauen', t: 'Erzählen' }, talentFor: { g: 'Gehen', s: 'Erkunden', c: 'Essen', b: 'Schutz', t: 'Geschichten' },
+      ahead: 'So geht es weiter', inCamp: 'Im Lager', walk: 'Gehen', scout: 'Erkunden', help: 'Helfen',
+      jobFood: 'Essen suchen', jobBuild: 'Schutz bauen', jobTale: 'Geschichten erzählen', roadOf: 'Weg {n} von {all}', scoutOf: 'erkundet {n} von {all}',
+      foodHere: 'Hier +{n} pro Hilfe. Wer hilft, isst 1, bei Frost 2.', buildOf: '{n} von {all}, nur für dieses Lager.', buildStorm: 'Heute Nacht kommt ein Sturm.', buildSafe: 'Hier schadet kein Sturm.', taleOf: '{n} von {all} für 1 Mut.', taleFull: 'Mehr Mut geht nicht.',
+      planWalk: '{to} gehen', planScout: '{place} erkunden', planFood: 'Essen suchen', planBuild: 'Schutz bauen', planTale: 'Geschichten erzählen', today: 'Heute: {who}',
+      diary: 'Tagebuch', night: 'Tag {n}', before: 'Früher', after: 'Später',
+      eQuiet: 'Ein ruhiger Tag im Lager.', eFood: '{who} findet {n} Essen.|{who} finden {n} Essen.', eBuild: '{who} baut am Schutz.|{who} bauen am Schutz.', eTale: '{who} erzählt Geschichten.|{who} erzählen Geschichten.', eTaleUp: '{who} erzählt Geschichten: +{n} Mut.|{who} erzählen Geschichten: +{n} Mut.', eWalk: '{who} geht voraus {to}.|{who} gehen voraus {to}.',
+      eScout: '{who} will {place} erkunden.|{who} wollen {place} erkunden.', eScoutX: '{who} erkundet {place}: Gefahr, aber jetzt kennt ihr den Weg darum herum.|{who} erkunden {place}: Gefahr, aber jetzt kennt ihr den Weg darum herum.', eScoutS: '{who} erkundet {place}: Dort wartet ein Vorrat an Essen.|{who} erkunden {place}: Dort wartet ein Vorrat an Essen.', eScoutNone: '{who} erkundet {place}: nichts Besonderes.|{who} erkunden {place}: nichts Besonderes.',
+      eArrive: 'Am Abend schlagt ihr das Lager auf. Ihr habt {place} erreicht.', eGoal: 'Am Abend steht ihr am Meer!', eAvoided: 'Ihr umgeht die Gefahr.', eStash: 'Ihr findet den Vorrat: +{n} Essen.', eVillage: 'Das Dorf nimmt euch herzlich auf: +{n} Mut.',
+      dangers: { m: 'Ein Stier jagt euch über die Wiese', f: 'Wölfe schleichen ums Lager', r: 'Die Strömung reißt einen Rucksack mit', d: 'Ein Sandsturm überrascht euch', h: 'Steine poltern auf den Weg' },
+      eDanger: '{danger}: −{n} Mut. Niemand hatte den Ort erkundet.', eSupper: 'Alle essen: −{n} Essen.', eFrost: 'Eine Frostnacht, alle essen doppelt: −{n} Essen.', eHungry: 'Das Essen reicht nicht: −{n} Mut.', eStorm: 'Ein Sturm zerrt an den Zelten: −{n} Mut.', eStormSafe: 'Ein Sturm tobt, aber ihr seid sicher.',
+      crew: 'Die Mannschaft', days: 'hat an {n} Tag geholfen|hat an {n} Tagen geholfen', hasHelped: 'heute ✓',
+      rules: 'So geht es',
+      ruleList: ['Ihr spielt alle zusammen. Erreicht das Meer, bevor die Tage um sind und bevor euch der Mut verlässt.', 'Alle können einmal am Tag etwas tun. Die anderen sehen es sofort, so könnt ihr euch absprechen. Bis Mitternacht lässt es sich ändern.', 'Wer einen Tag verpasst, isst nichts und hält niemanden auf. Jede neue Wegstrecke ist so lang, wie es zu den Helfenden der letzten drei Tage passt.', 'Ist ein Weg zu Ende gegangen, zieht das Lager am Abend dorthin. Ein gebauter Schutz bleibt zurück.', 'Erkundet einen Ort, bevor ihr hingeht: Eine unbekannte Gefahr kostet {danger} Mut, und einen Vorrat findet ihr nur, wenn ihr ihn erkundet habt.', 'Ein Sturm ohne Schutz kostet bis zu {storm} Mut. Berge und Dörfer sind sicher. Bei Frost essen alle doppelt.', 'Reicht das Essen nicht, kostet das 1 oder 2 Mut. Geschichten bringen Mut zurück.', 'Wer diese Kachel mit eigenem Namen sieht, kann an jedem Tag dazukommen.'],
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du nur zusehen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      share: 'Um mit deiner Familie zu spielen, teil die Kachel mit ihr und mach sie mit ihren Menschen bekannt, oder trag hier Namen ein.',
+      setup: 'Neue Expedition', without: 'Wer spielt ohne Board mit? Du hilfst für sie.', nameHolder: 'Name', addName: 'Eintragen', removeName: '{name} entfernen', size: 'Wie viele von euch helfen an den meisten Tagen?', fewer: 'Eine Person weniger', more: 'Eine Person mehr',
+      sizeNote: 'Ungefähr genügt: Der Weg richtet sich danach, wie viele wirklich helfen. Andere können später dazukommen.', howLong: 'Wie lange', nDays: '{n} Tage', level: 'Wie schwer', levels: { easy: 'Gemütlich', normal: 'Richtig', hard: 'Kühn' }, start: 'Aufbrechen',
+      end: 'Expedition beenden', confirm: 'Noch einmal tippen: Die Karte ist dann weg',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}', lateMove: 'Mitternacht ist vorbei: Es ist ein neuer Tag.',
+      nowTurn: 'Expedition, Tag {n} von {days}: Deine Hilfe fehlt noch', nowStorm: 'Expedition, Tag {n}: heute Nacht Sturm, deine Hilfe fehlt noch', nowNew: 'Expedition, Tag {n}: Was machst du heute?', nowArrive: 'Expedition: Letzte Nacht habt ihr {place} erreicht',
+    },
+  };
+  const lang = (board.lang || navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
+  const T = WORDS[lang];
+  const LOCALE = board.locale || T.locale;
+  document.documentElement.lang = lang;
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const pluralRules = new Intl.PluralRules(LOCALE);
+  const plural = (text, n, values = {}) => { const [one, other = one] = text.split('|'); return fill(pluralRules.select(n) === 'one' ? one : other, { n, ...values }); };
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const asList = (v) => (Array.isArray(v) ? v : []);
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const listOf = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${T.and} ${names[names.length - 1]}`);
+  const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+  /** A land in words: "forest", "aForest" or "toForest". */
+  const landText = (land, form = '') => T[form ? form + capital(LANDS[land].name) : LANDS[land].name];
+  const skyText = (letter) => (letter === 's' ? T.skyS : letter === 'f' ? T.skyF : T.skyC);
+
+  // ---- days: the game's own midnight, wherever somebody looks from
+  const DAY = 86400000;
+  const isoIn = (zone, time) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', ...(zone ? { timeZone: zone } : {}) }).format(time);
+  const toDay = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY);
+  const isoOf = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+  const zoneOk = (zone) => { try { isoIn(zone, 0); return true; } catch { return false; } };
+  const dayNow = (game) => Math.max(1, toDay(isoIn(game.zone, Date.now())) - toDay(game.start) + 1);
+  /** When a day of the game ends, as a time. */
+  function midnightOf(game, day) {
+    const date = toDay(game.start) + day;   // the date that begins then
+    let low = (date - 1) * DAY;
+    let high = (date + 1) * DAY;
+    while (high - low > 1000) { const mid = Math.floor((low + high) / 2); if (toDay(isoIn(game.zone, mid)) >= date) high = mid; else low = mid; }
+    return new Date(Math.round(high / 60000) * 60000);
+  }
+
+  // ---- the data
+  const isTalent = (t) => typeof t === 'string' && t.length === 1 && 'gscbt'.includes(t);
+  function normalize(data) {
+    const d = asObject(data);
+    const names = asList(d.names).map(asObject).filter((n) => typeof n.id === 'string' && n.id && typeof n.name === 'string' && n.name.trim())
+      .map((n) => ({ id: n.id, name: n.name.trim(), ...(isTalent(n.talent) ? { talent: n.talent } : {}) }));
+    const moves = Object.fromEntries(Object.entries(asObject(d.moves)).filter(([, m]) => typeof m === 'string'));
+    return { game: readGame(d.game), names, moves, ...(d.example === true ? { example: true } : {}) };
+  }
+  function readGame(raw) {
+    const g = asObject(raw);
+    const ago = /^@today(?:-(\d{1,3})d)?$/.exec(g.start);
+    const start = ago ? isoOf(toDay(isoIn(null, Date.now())) - Number(ago[1] || 0)) : g.start;
+    if (typeof g.id !== 'string' || !g.id || typeof start !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(toDay(start))) return null;
+    if (!Number.isInteger(g.days) || g.days < 1 || g.days > 60 || typeof g.sky !== 'string') return null;
+    const places = asList(g.places).map(asObject);
+    const fine = (p, i) => Object.hasOwn(LANDS, p.land) && [p.col, p.row, p.of].every(Number.isInteger) && p.row < p.of && Array.isArray(p.to) && p.to.length <= 3
+      && p.to.every((to) => Number.isInteger(to) && to > i && to < places.length) && (p.land === 'g') === (p.to.length === 0);
+    if (places.length < 2 || places.length > 100 || !places.every(fine)) return null;
+    return {
+      id: g.id, start, days: g.days, places, sky: g.sky, level: Object.hasOwn(LEVELS, g.level) ? g.level : 'normal', crew: Number.isInteger(g.crew) ? Math.min(30, Math.max(1, g.crew)) : 4,
+      ...(typeof g.zone === 'string' && zoneOk(g.zone) ? { zone: g.zone } : {}), ...(g.snap ? { snap: asObject(g.snap) } : {}),
+    };
+  }
+  /** A kept state, or null when it is not one. */
+  function readState(game, raw) {
+    const s = asObject(raw);
+    const counts = (v) => Object.entries(asObject(v)).every(([k, n]) => game.places[k] && Number.isFinite(n));
+    if (![s.food, s.courage, s.size, s.shelter, s.tales].every((n) => Number.isFinite(n) && n >= 0) || s.size < 1 || !game.places[s.at] || !counts(s.roads) || !counts(s.looks)) return null;
+    if (!asList(s.path).length || !s.path.every((p) => game.places[p]) || !asList(s.last).every(Number.isFinite) || ![null, 'won', 'lost', 'late'].includes(s.end)) return null;
+    return { at: s.at, path: s.path, food: s.food, courage: s.courage, size: s.size, roads: asObject(s.roads), looks: asObject(s.looks), shelter: s.shelter, tales: s.tales, last: asList(s.last), end: s.end };
+  }
+
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const mayEdit = () => loaded && !board.readOnly;
+  const marksOf = (game) => (knows() ? asList(asObject(board.marks)[game.id]) : []);
+  const letterOf = (moves, day) => { const c = moves[day - 1]; return c && jobOf(c) ? c : null; };
+  const writeMove = (moves, day, letter) => (moves.padEnd(day, '.').slice(0, day - 1) + (letter || '.') + moves.slice(day)).replace(/\.+$/, '');
+
+  const picked = {};   // talents chosen on this page and not stored yet, by the helper's id
+  /** Everyone who helps or could: those who made a mark, the entered names, and whoever is looking. */
+  function crewOf(game) {
+    const list = marksOf(game).map((m) => {
+      const v = asObject(m.value);
+      return { id: m.by.id, name: (board.people.find((p) => p.id === m.by.id) || m.by).name || T.someone, moves: typeof v.m === 'string' ? v.m : '', talent: isTalent(v.t) ? v.t : null };
+    });
+    if (me() && !list.some((p) => p.id === me().id)) list.push({ id: me().id, name: me().name, moves: '', talent: null });
+    for (const n of view.names) list.push({ id: n.id, name: n.name, moves: view.moves[n.id] || '', talent: n.talent || null, entered: true });
+    // By id, so that the diary names people in the same order for everyone.
+    return list.map((p) => ({ ...p, me: Boolean(me() && me().id === p.id) })).sort((a, b) => (a.id < b.id ? -1 : 1));
+  }
+  const helpersOn = (crew, day) => crew.map((p) => ({ id: p.id, letter: letterOf(p.moves, day), talent: p.talent })).filter((h) => h.letter);
+
+  /** Everything shown of the game, worked out once a drawing. states[d] is the morning of day d + 1. */
+  function look(game) {
+    const crew = crewOf(game);
+    const today = dayNow(game);
+    const states = [firstState(game)];
+    while (states.length < today && !states[states.length - 1].end) {
+      const d = states.length;
+      const next = night(game, states[d - 1], helpersOn(crew, d), d);
+      const kept = game.snap && game.snap.day === d + 1 ? readState(game, game.snap.state) : null;
+      states.push(kept ? { ...kept, news: next.news } : next);
+    }
+    const state = states[states.length - 1];
+    const over = Boolean(state.end);
+    const day = over ? states.length - 1 : states.length;   // the running day, or the last one played
+    const helpers = over ? [] : helpersOn(crew, day);
+    const hands = over ? [] : crew.filter((p) => p.me || (p.entered && mayEdit()));
+    const last = game.places[game.places.length - 1].col;
+    return { game, crew, today, states, state, over, day, helpers, hands, mine: crew.find((p) => p.me) || null, left: last - game.places[state.at].col };
+  }
+  const endText = (s) => fill(T[s.state.end], { n: s.day, days: s.game.days, left: plural(T.left, s.left) });
+  const nameOf = (s, id) => s.crew.find((p) => p.id === id)?.name || T.someone;
+
+  function newsText(s, e, at) {
+    const who = e.who ? listOf(e.who.map((id) => nameOf(s, id))) : '';
+    const land = e.to === undefined ? null : s.game.places[e.to].land;
+    const values = { who, n: e.n, place: land ? landText(land, 'a') : '', to: land ? landText(land, 'to') : '' };
+    const text = {
+      quiet: T.eQuiet, food: T.eFood, build: T.eBuild, tale: e.n ? T.eTaleUp : T.eTale, walk: T.eWalk,
+      scout: { x: T.eScoutX, s: T.eScoutS, '-': T.eScoutNone }[e.find] || T.eScout,
+      arrive: land === 'g' ? T.eGoal : T.eArrive, avoided: T.eAvoided, stash: T.eStash, village: T.eVillage, danger: T.eDanger,
+      supper: e.frost ? T.eFrost : T.eSupper, hungry: T.eHungry, storm: e.n ? T.eStorm : T.eStormSafe,
+    }[e.kind];
+    const [one, other = one] = text.split('|');
+    return fill(e.who && e.who.length > 1 ? other : one, { ...values, danger: T.dangers[s.game.places[at].land] || '' });
+  }
+
+  // ---- changes: shown at once, stored with board.update, taken back with a message on failure
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let raw = null;
+  let busy = false;
+  let errorTimer;
+  function show() { view = pending.reduce((s, own) => own.fn(s), stored); render(); }
+  function say(text) {
+    $('error').textContent = text;
+    $('error').hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000);
+  }
+  function failed(err) {
+    const code = err && err.code;
+    say(code === 'no_press' || code === 'too_fast' ? T.noPress : code === 'unnamed' ? T.unnamed : fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (!mayEdit()) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    board.update((data) => fn(normalize(data))).then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  /** Sets what a helper does today; with it, whoever may edit keeps the state of the last midnight. */
+  function setMove(s, player, letter) {
+    const { game, day } = s;
+    if (dayNow(game) !== s.today) { say(T.lateMove); render(); return; }
+    const talent = talentOf(player);
+    const { news, ...state } = s.state;
+    const snap = day > 1 && !view.example ? { day, state } : null;
+    const keep = (d) => (snap && d.game && d.game.id === game.id && !(d.game.snap && d.game.snap.day >= day) ? { ...d, game: { ...d.game, snap } } : d);
+    if (player.entered) {
+      change((d) => (d.game && d.game.id === game.id
+        ? keep({ ...d, names: d.names.map((n) => (n.id === player.id ? { ...n, talent } : n)), moves: { ...d.moves, [player.id]: writeMove(d.moves[player.id] || '', day, letter) } }) : d));
+      return;
+    }
+    if (busy) return;
+    busy = true;
+    render();
+    board.setMark(game.id, { m: writeMove(player.moves, day, letter), t: talent })
+      .then(() => { if (mayEdit() && snap && !(game.snap && game.snap.day >= day)) change(keep); }, failed)
+      .finally(() => { busy = false; render(); });
+  }
+  // A talent holds once a day with it has passed: what was done with it stays as it was.
+  const talentFixed = (s, p) => Boolean(p.talent) && /[^.]/.test(p.moves.slice(0, s.day - 1));
+  const talentOf = (p) => picked[p.id] || p.talent;
+
+  // ---- drawing
+  function el(tag, className, ...inside) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    e.append(...inside);
+    return e;
+  }
+  function button(className, text, key, press, pressed) {
+    const b = el('button', className, text);
+    b.type = 'button';
+    b.dataset.key = key;
+    if (pressed !== undefined) b.setAttribute('aria-pressed', String(pressed));
+    b.addEventListener('click', press);
+    return b;
+  }
+  const SVG = 'http://www.w3.org/2000/svg';
+  function svg(tag, attributes, className, ...inside) {
+    const e = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+    if (className) e.setAttribute('class', className);
+    e.append(...inside);
+    return e;
+  }
+  // Drawn around 0, 0 in a circle of radius 10.
+  const SIGNS = {
+    m: 'M0 5 V-5 M-1 5 Q-2 0 -6 -2.5 M1 5 Q2 0 6 -2.5 M-0.5 5 Q-1 -1 -3.4 -4.6 M0.5 5 Q1 -1 3.4 -4.6',
+    f: 'M-6 4 L-2.5 -5 L1 4 Z M2 4 L4.6 -2 L7 4 Z M-2.5 4 V6 M4.6 4 V6',
+    r: 'M-6.5 -3 q2.2 -2.6 4.3 0 t4.3 0 t4.3 0 M-6.5 1 q2.2 -2.6 4.3 0 t4.3 0 t4.3 0 M-6.5 5 q2.2 -2.6 4.3 0 t4.3 0 t4.3 0',
+    d: 'M-7 5 Q-3 -1 1 3.5 Q4 0 7 5 Z M3.5 -4.5 m-2 0 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0',
+    h: 'M-7.5 5 L-2 -5.5 L2 2 L4 -1.5 L7.5 5 Z M-3.7 -2.2 L-2 -1 L-0.4 -2.4',
+    v: 'M-6.5 5 V-0.5 L-3 -4 L0.5 -0.5 V5 Z M0.5 1.5 L3.5 -1 L6.5 1.5 V5 H0.5 M-3 5 V2.4',
+    g: 'M-2 5 L-1.2 -3 H1.2 L2 5 Z M-1.8 -3 H1.8 M-1.1 -3 V-5.4 H1.1 V-3 M-3.6 -5.6 L-6.4 -6.8 M3.6 -5.6 L6.4 -6.8 M-7 5.4 q1.8 -1.8 3.5 0 t3.5 0 t3.5 0 t3.5 0',
+    food: 'M0 -2 C-3 -5 -6.5 -2.5 -5.5 1.5 C-4.8 4.5 -2.5 6.5 0 5.2 C2.5 6.5 4.8 4.5 5.5 1.5 C6.5 -2.5 3 -5 0 -2 Z M0 -2 Q0 -5 2 -6.5',
+    build: 'M-7 5 L0 -6 L7 5 Z M0 -1 L-2.6 5 M0 -1 L2.6 5',
+    tale: 'M0 6 C-4 6 -5 3 -4 0.5 C-3.4 -1 -2 -2 -1.6 -6 C2 -4 1.2 -1.4 2.2 -0.6 C2.8 -1 3 -1.8 3 -2.6 C5.4 0 5 6 0 6 Z',
+  };
+  const icon = (key, land) => svg('svg', { viewBox: '-10 -10 20 20', 'aria-hidden': 'true' }, `icon ${land || ''}`, svg('path', { d: SIGNS[key] }, 'sign'));
+
+  let chosen = null;    // the place read about
+  let hand = null;      // the helper acted for
+  let shown = null;     // the day of the diary looked at, or null for the last
+  let armed = false;
+
+  /** What is known of what waits at a place: a letter, or null when nobody has looked. */
+  const knownFind = (s, i) => (['v', 'g'].includes(s.game.places[i].land) ? '-' : (s.state.looks[i] || 0) >= scoutNeed(s.state.size) ? s.game.places[i].find : null);
+  function placeText(s, i) {
+    const { game, state } = s;
+    const { land } = game.places[i];
+    if (i === state.at) return `${landText(land)}: ${T.here}`;
+    if (state.path.includes(i)) return `${landText(land)}: ${T.passed}`;
+    const parts = [fill(T.road, { n: roadTo(game, i, state.size) })];
+    if (land !== 'g') {
+      parts.push(fill(T.yield, { n: LANDS[land].food }), LANDS[land].shelter ? fill(T.needs, { n: crewNeeds(LANDS[land].shelter, state.size) }) : T.safe);
+      if (land === 'v') parts.push(T.rest);
+      else if (game.places[state.at].to.includes(i)) parts.push(findText(knownFind(s, i)));
+    }
+    return `${landText(land)}: ${parts.join(' · ')}`;
+  }
+  const findText = (find) => (find === null ? T.notScouted : { x: T.findX, s: T.findS, '-': T.findNone }[find]);
+
+  function drawMap(s) {
+    const box = $('map');
+    const { width: W, height: H } = box.getBoundingClientRect();
+    if (W < 40 || H < 40) { box.replaceChildren(); return; }
+    const { game, state } = s;
+    const { places } = game;
+    const columns = places[places.length - 1].col;
+    const side = Math.max(16, Math.min(30, W / 16));
+    const dx = (W - 2 * side) / columns;
+    const dy = Math.min((H - 24) / 3, 90);
+    const R = Math.max(7, Math.min(20, dx * 0.38, dy * 0.36));
+    // A little out of line, the same for everyone: a map and not a table.
+    const wave = (i, k) => Math.sin(i * 12.9898 + k * 78.233) * 0.5;
+    const at = places.map((p, i) => ({ x: side + p.col * dx + (p.of > 1 ? wave(i, 1) * dx * 0.2 : 0), y: H / 2 + (p.row - (p.of - 1) / 2) * dy + (p.of > 1 ? wave(i, 2) * dy * 0.3 : 0) }));
+    const line = (a, b) => { const p = at[a]; const q = at[b]; const m = (q.x - p.x) / 2; return `M${p.x.toFixed(1)} ${p.y.toFixed(1)} C${(p.x + m).toFixed(1)} ${p.y.toFixed(1)} ${(q.x - m).toFixed(1)} ${q.y.toFixed(1)} ${q.x.toFixed(1)} ${q.y.toFixed(1)}`; };
+    const root = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'group' });
+    places.forEach((p, i) => root.append(svg('circle', { cx: at[i].x, cy: at[i].y, r: Math.max(R * 1.9, Math.min(dx, dy) * 0.75) }, `blob ${p.land}`)));
+    places.forEach((p, i) => p.to.forEach((to) => root.append(svg('path', { d: line(i, to) }, i === state.at && !s.over ? 'road next' : 'road'))));
+    state.path.slice(1).forEach((to, k) => root.append(svg('path', { d: line(state.path[k], to) }, 'gone')));
+    if (!s.over) {
+      for (const to of places[state.at].to) {
+        const share = Math.min(1, (state.roads[to] || 0) / roadTo(game, to, state.size));
+        if (share) root.append(svg('path', { d: line(state.at, to), pathLength: 100, 'stroke-dasharray': `${(share * 100).toFixed(1)} 200` }, 'part'));
+      }
+    }
+    places.forEach((p, i) => {
+      const next = !s.over && places[state.at].to.includes(i);
+      const here = i === state.at;
+      const g = svg('g', { transform: `translate(${at[i].x.toFixed(1)} ${at[i].y.toFixed(1)})` }, ['place', p.land, next && 'next', here && 'here', state.path.includes(i) && !here && 'past', chosen === i && 'chosen'].filter(Boolean).join(' '));
+      g.append(svg('circle', { r: R }), svg('path', { d: SIGNS[p.land], transform: `scale(${(R / 11).toFixed(2)})` }, 'sign'));
+      if (here) {
+        const k = Math.max(0.8, R / 13);
+        g.append(svg('g', { transform: `translate(0 ${(-R).toFixed(1)}) scale(${k.toFixed(2)})` }, '', svg('path', { d: 'M0 2 V-13' }, 'pole'), svg('path', { d: 'M0.6 -13 L10 -9.8 L0.6 -6.6 Z' }, 'flag')));
+      } else if (next && p.land !== 'g' && p.land !== 'v') {
+        const text = svg('text', { y: 3.2 });
+        text.textContent = { x: '!', s: '+', '-': '✓' }[knownFind(s, i)] || '?';
+        g.append(svg('g', { transform: `translate(${(R * 0.85).toFixed(1)} ${(-R * 0.85).toFixed(1)})` }, 'badge', svg('circle', { r: 6 }), text));
+      }
+      if (!COVER) {
+        const label = placeText(s, i);
+        const title = svg('title', {});
+        title.textContent = label;
+        g.append(svg('circle', { r: Math.min(22, dx / 2, dy / 2) }, 'hit'), title);
+        g.setAttribute('role', 'button');
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('aria-label', label);
+        g.dataset.key = `p:${i}`;
+        const press = () => { chosen = chosen === i ? null : i; render(); };
+        g.addEventListener('click', press);
+        g.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); press(); } });
+      }
+      root.append(g);
+    });
+    box.replaceChildren(root);
+  }
+
+  function chip(text, tone) { return el('span', `t-chip${tone ? ` ${tone}` : ''}`, text); }
+  function drawStats(s) {
+    const { game, state, day } = s;
+    const chips = [
+      chip(fill(T.courage, { n: state.courage, most: mostCourage(game) }), state.courage <= 2 ? 't-urgent' : state.courage <= 4 ? 't-warn' : ''),
+      chip(fill(T.food, { n: state.food })),
+    ];
+    if (!s.over) {
+      const bare = game.sky[day - 1] === 's' && state.shelter < shelterNeed(game, state);
+      chips.push(chip(fill(T.tonight, { sky: skyText(game.sky[day - 1]) }), bare ? 't-warn' : ''));
+      if (!COVER) {
+        if (day < game.days) chips.push(chip(fill(T.tomorrow, { sky: skyText(game.sky[day]) })));
+        if (day + 1 < game.days) chips.push(chip(fill(T.then, { day: new Date(Date.now() + 2 * DAY).toLocaleDateString(LOCALE, { weekday: 'long', ...(game.zone ? { timeZone: game.zone } : {}) }), sky: skyText(game.sky[day + 1]) })));
+      }
+    }
+    $('stats').replaceChildren(...chips);
+  }
+
+  const placeAhead = (s, k) => s.game.places[s.game.places[s.state.at].to[k]];
+  function planText(s, letter) {
+    const { job, k } = jobOf(letter);
+    if (k !== undefined) { const p = placeAhead(s, k); return p ? fill(job === 'walk' ? T.planWalk : T.planScout, { to: landText(p.land, 'to'), place: landText(p.land, 'a') }) : '–'; }
+    return { food: T.planFood, build: T.planBuild, tale: T.planTale }[job];
+  }
+  /** What tonight brings, as far as anybody can know it. */
+  function outlook(s) {
+    const { game, state, day } = s;
+    const next = night(game, state, s.helpers, day, true);
+    const has = (kind) => next.news.find((e) => e.kind === kind);
+    const parts = [has('arrive') ? fill(T.toArrive, { place: landText(game.places[next.at].land, 'a') }) + (has('unknown') ? ` (${T.toUnknown})` : '') : T.toStay];
+    if (next.end === 'won') return `${T.asItIs} ${parts[0]}.`;
+    if (has('hungry')) parts.push(T.toHungry);
+    else parts.push(fill(T.toFood, { n: next.food }));
+    if (next.end === 'lost') parts.push(T.toLost);
+    else if (next.courage !== state.courage) parts.push(fill(T.toCourage, { n: `${next.courage > state.courage ? '+' : '−'}${Math.abs(next.courage - state.courage)}` }));
+    return `${T.asItIs} ${parts.join(' · ')}.`;
+  }
+
+  function drawToday(s) {
+    const box = $('today');
+    box.hidden = s.over;
+    if (s.over) return;
+    const { game, state, day } = s;
+    const player = s.hands.find((p) => p.id === hand) || s.hands.find((p) => p.me && !letterOf(p.moves, day)) || s.hands.find((p) => !letterOf(p.moves, day)) || s.hands[0] || null;
+    const mine = player ? letterOf(player.moves, day) : null;
+    const talent = player ? talentOf(player) : null;
+    const parts = [];
+    if (s.hands.length > 1) {
+      parts.push(el('div', 'chips', el('span', 'small t-muted', T.forWhom), ...s.hands.map((p) => button('t-button', `${letterOf(p.moves, day) ? '✓ ' : ''}${p.name}`, `h:${p.id}`, () => { hand = p.id; render(); }, p === player))));
+    }
+    if (player) {
+      const time = midnightOf(game, day).toLocaleString(LOCALE, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+      if (!talentFixed(s, player)) {
+        parts.push(el('p', talent ? 'small t-muted' : 'strong', talent ? T.talent : player.me ? T.talentAsk : fill(T.talentAskOf, player)),
+          el('div', 'chips', ...Object.keys(T.talents).map((t) => button('t-button', T.talents[t], `t:${t}`, () => {
+            picked[player.id] = t;
+            hand = player.id;
+            if (mine) setMove(s, player, mine); else render();
+          }, t === talent))));
+      }
+      if (mine) {
+        const back = button('t-button', T.takeBack, 'back', () => setMove(s, player, null));
+        back.disabled = busy;
+        parts.push(el('p', 'strong', `✓ ${fill(T.done, { what: planText(s, mine) })}`), el('p', 'small t-muted', fill(T.change, { time })), el('div', 'acts', back));
+      } else if (talent) parts.push(el('p', 'strong', player.me ? T.turn : fill(T.turnOf, player)), el('p', 'small t-muted', fill(T.until, { time })));
+    }
+    parts.push(el('p', 'small', outlook(s)));
+
+    const act = (letter, text, label) => {
+      const twice = talent && JOBS[jobOf(letter).job] === talent;
+      const b = button('t-button', `${text}${twice ? ' ×2' : ''}`, `a:${letter}`, () => { hand = player.id; setMove(s, player, mine === letter ? null : letter); }, mine === letter);
+      b.setAttribute('aria-label', label);
+      b.disabled = busy || !talent;
+      return b;
+    };
+    const unitsOf = (letter) => s.helpers.filter((h) => h.letter === letter).reduce((sum, h) => sum + (JOBS[jobOf(h.letter).job] === h.talent ? 2 : 1), 0);
+    const whoOn = (...letters) => { const who = s.helpers.filter((h) => letters.includes(h.letter)).map((h) => nameOf(s, h.id)); return who.length ? [el('p', 'small strong', fill(T.today, { who: listOf(who) }))] : []; };
+    const meter = (n, all) => { const i = el('i'); i.style.width = `${Math.min(100, (100 * n) / all)}%`; const m = el('div', 't-meter', i); m.setAttribute('aria-hidden', 'true'); return m; };
+    const row = (sign, land, title, lines, buttons) => el('div', 'job', icon(sign, land), el('div', 'what', el('p', 'strong', title), ...lines), el('div', 'press', ...(player ? buttons : [])));
+    const small = (text) => el('p', 'small t-muted', text);
+
+    const ways = game.places[state.at].to.map((to, k) => {
+      const { land } = game.places[to];
+      const need = roadTo(game, to, state.size);
+      const done = Math.min(need, (state.roads[to] || 0) + unitsOf('012'[k]));
+      const find = knownFind(s, to);
+      const plain = land === 'v' || land === 'g';
+      const looked = (state.looks[to] || 0) + unitsOf('ABC'[k]);
+      const facts = [fill(T.roadOf, { n: done, all: need })];
+      if (land !== 'g') facts.push(fill(T.yield, { n: LANDS[land].food }));
+      if (!LANDS[land].shelter && land !== 'g') facts.push(T.safe);
+      if (land === 'v') facts.push(T.rest);
+      if (!plain) facts.push(find !== null ? findText(find) : looked ? fill(T.scoutOf, { n: Math.min(looked, scoutNeed(state.size)), all: scoutNeed(state.size) }) : T.notScouted);
+      return row(land, land, landText(land), [meter(done, need), small(facts.join(' · ')), ...whoOn('012'[k], 'ABC'[k])],
+        [act('012'[k], T.walk, `${T.walk}: ${landText(land)}`), ...(!plain && find === null ? [act('ABC'[k], T.scout, `${T.scout}: ${landText(land)}`)] : [])]);
+    });
+    const { land } = game.places[state.at];
+    const need = shelterNeed(game, state);
+    const built = state.shelter + unitsOf('b');
+    const storm = game.sky[day - 1] === 's' ? ` ${T.buildStorm}` : '';
+    const told = state.tales + unitsOf('t');
+    parts.push(el('div', '', el('h3', 't-label', T.ahead), ...ways));
+    parts.push(el('div', '', el('h3', 't-label', T.inCamp),
+      row('food', '', T.jobFood, [small(fill(T.foodHere, { n: LANDS[land].food })), ...whoOn('f')], [act('f', T.help, T.jobFood)]),
+      row('build', '', T.jobBuild, need ? [meter(built, need), small(fill(T.buildOf, { n: Math.min(built, need), all: need }) + storm), ...whoOn('b')] : [small(T.buildSafe), ...whoOn('b')], need && (state.shelter < need || mine === 'b') ? [act('b', T.help, T.jobBuild)] : []),
+      row('tale', '', T.jobTale, [small(state.courage >= mostCourage(game) ? T.taleFull : fill(T.taleOf, { n: told, all: taleNeed(state.size) })), ...whoOn('t')], [act('t', T.help, T.jobTale)])));
+    box.replaceChildren(...parts);
+  }
+
+  function drawDiary(s) {
+    const box = $('diary');
+    const nights = s.states.length - 1;
+    box.hidden = nights < 1;
+    if (nights < 1) return;
+    const at = Math.min(shown ?? nights, nights);
+    const go = (n) => () => { shown = n >= nights ? null : n; render(); };
+    const back = button('t-button', '‹', 'earlier', go(at - 1));
+    const on = button('t-button', '›', 'later', go(at + 1));
+    back.setAttribute('aria-label', T.before);
+    on.setAttribute('aria-label', T.after);
+    back.disabled = at <= 1;
+    on.disabled = at >= nights;
+    const { news, at: camp } = s.states[at];
+    box.replaceChildren(el('h3', 't-label', T.diary), el('div', 'steps', back, el('span', 'grow strong', fill(T.night, { n: at })), on), el('ul', 'news small', ...news.map((e) => el('li', '', newsText(s, e, camp)))));
+  }
+  function drawCrew(s) {
+    const helped = (p) => [...p.moves.slice(0, s.day)].filter((c) => jobOf(c)).length;
+    const list = s.crew.filter((p) => p.entered || helped(p));
+    $('crew').hidden = !list.length;
+    $('crew').replaceChildren(el('h3', 't-label', T.crew), el('ul', '', ...list.map((p) => el('li', 't-row',
+      el('div', 'grow', el('div', p.me ? 'cut strong' : 'cut', p.me ? fill(T.you, p) : p.name), el('div', 'small t-muted', [p.talent && T.talents[p.talent], plural(T.days, helped(p))].filter(Boolean).join(' · '))),
+      el('span', 'small', !s.over && letterOf(p.moves, s.day) ? T.hasHelped : '')))));
+  }
+
+  function render() {
+    const some = Boolean(view.game);
+    const s = some ? look(view.game) : null;
+    drawnOn = s ? s.today : null;
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+    document.body.classList.toggle('is-empty', loaded && !some && raw !== null);
+    $('example').textContent = T.example;
+    $('example').hidden = !view.example;
+    $('empty').hidden = !loaded || some;
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : COVER ? T.emptyText : T.emptyOpen;
+    for (const id of ['lead', 'sub', 'stats', 'map']) $(id).hidden = !some;
+    $('play').hidden = !some || COVER;
+    $('hint').textContent = T.unnamed;
+    $('hint').hidden = !(knows() && !me());
+    $('line').textContent = loaded ? T.emptyTitle : '';
+    if (some) {
+      const dayText = fill(T.day, { n: s.day, days: s.game.days });
+      const turn = s.mine && !s.over ? (letterOf(s.mine.moves, s.day) ? T.helped : T.yourTurn) : '';
+      const left = plural(T.left, s.left);
+      $('lead').textContent = s.over ? endText(s) : [dayText, turn].filter(Boolean).join(' · ');
+      $('sub').textContent = s.over ? '' : `${left} · ${plural(T.count, s.helpers.length)}`;
+      $('sub').hidden = s.over;
+      $('line').textContent = s.over ? endText(s) : [dayText, turn || left].join(' · ');
+      drawStats(s);
+      drawMap(s);
+      if (!COVER) {
+        $('about').textContent = chosen === null ? T.tapMap : placeText(s, chosen);
+        $('about').classList.toggle('t-muted', chosen === null);
+        drawToday(s);
+        drawDiary(s);
+        drawCrew(s);
+        $('end').hidden = !mayEdit() || s.over;
+        $('end').textContent = armed ? T.confirm : T.end;
+        $('end').classList.toggle('armed', armed);
+      }
+    }
+    if (!COVER) drawSetup(loaded && !board.readOnly && (!some || s.over));
+    if (focused) [...document.querySelectorAll('[data-key]')].find((b) => b.dataset.key === focused)?.focus();
+    sayNow(s);
+  }
+
+  // ---- a new expedition
+  let days = 30;
+  let level = 'normal';
+  let size = null;      // how many help on most days; null follows the names
+  let typed = '';
+  function drawSetup(open) {
+    const box = $('setup');
+    box.hidden = !open;
+    if (!open) return;
+    const typing = document.activeElement && document.activeElement.id === 'f-name';
+    const all = Math.min(30, Math.max(1, (knows() ? board.people.length : 0) + view.names.length));
+    const count = size ?? all;
+    const names = view.names.map((n) => {
+      const x = button('t-button', '×', `r:${n.id}`, () => change((d) => ({ ...d, names: d.names.filter((o) => o.id !== n.id) })));
+      x.setAttribute('aria-label', fill(T.removeName, n));
+      return el('li', 't-row', el('span', 'grow cut', n.name), x);
+    });
+    const name = el('input', 't-field');
+    name.id = 'f-name';
+    name.maxLength = 30;
+    name.value = typed;
+    name.placeholder = T.nameHolder;
+    name.setAttribute('aria-label', T.nameHolder);
+    name.addEventListener('input', () => { typed = name.value; });
+    const form = el('form', 'form', name, el('button', 't-button', T.addName));
+    form.autocomplete = 'off';
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const made = { id: newId(), name: typed.trim() };
+      if (!made.name) return;
+      typed = '';
+      change((d) => (d.names.some((n) => n.id === made.id) ? d : { ...d, names: [...d.names, made] }));
+    });
+    const step = (text, key, label, to) => { const b = button('t-button', text, key, () => { size = to; render(); }); b.setAttribute('aria-label', label); b.disabled = to < 1 || to > 30; return b; };
+    const choice = (label, options, now, set) => el('div', 'chips', el('span', 'small t-muted', label), ...options.map(([value, text]) => button('t-button', text, `c:${value}`, () => { set(value); render(); }, value === now)));
+    box.replaceChildren(el('h3', 't-label', T.setup), ...(knows() ? [] : [el('p', 'small t-muted', T.share)]),
+      el('p', 'strong', T.without), el('ul', '', ...names), form,
+      el('p', 'strong', T.size), el('div', 'acts', step('−', 'less', T.fewer, count - 1), el('span', 'strong', String(count)), step('+', 'more', T.more, count + 1)), el('p', 'small t-muted', T.sizeNote),
+      choice(T.howLong, [14, 21, 30].map((n) => [n, fill(T.nDays, { n })]), days, (v) => { days = v; }),
+      choice(T.level, Object.entries(T.levels), level, (v) => { level = v; }),
+      button('t-button t-primary', T.start, 'start', () => begin(count)));
+    if (typing) { const f = $('f-name'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+  }
+  function reset(game) {
+    const old = view.game;
+    if (old && marksOf(old).length && (!me() || me().owner)) board.clearMarks(old.id).catch((e) => { if (!e || e.code !== 'not_owner') console.error(e && e.message); });
+    for (const id of Object.keys(picked)) delete picked[id];
+    shown = null;
+    chosen = null;
+    hand = null;
+    armed = false;
+    change((d) => ({ game, names: d.names.map(({ id, name }) => ({ id, name })), moves: {} }));
+  }
+  function begin(crew) {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    reset({ id: newId(), start: isoIn(zone, Date.now()), days, ...(zone ? { zone } : {}), level, crew, ...newWay(days) });
+    scrollTo(0, 0);
+  }
+  $('end').dataset.key = 'end';
+  $('end').addEventListener('click', () => { if (armed) reset(null); else { armed = true; render(); } });
+  $('rules').querySelector('summary').textContent = T.rules;
+  $('rules').querySelector('ul').replaceChildren(...T.ruleList.map((text) => el('li', '', fill(text, { danger: DANGER, storm: STORM }))));
+
+  // Today's lines, for the one looking alone: where the crew got to, and that their help is missing.
+  let said = null;
+  function sayNow(s) {
+    if (!loaded || view.example || typeof board.setNow !== 'function') return;
+    const lines = [];
+    if (s && s.mine) {
+      const { game, day, state } = s;
+      if (s.over) {
+        const end = midnightOf(game, day);
+        const until = new Date(end.getTime() + 2 * DAY);
+        if (Date.now() < until.getTime()) lines.push({ text: endText(s), from: end, until });
+      } else {
+        const from = midnightOf(game, day - 1);
+        const until = midnightOf(game, day);
+        if (state.news.some((e) => e.kind === 'arrive')) lines.push({ text: fill(T.nowArrive, { place: landText(game.places[state.at].land, 'a') }), from: new Date(from.getTime() + 7 * 3600e3), until: new Date(until.getTime() - 7 * 3600e3) });
+        if (!letterOf(s.mine.moves, day)) lines.push({ text: fill(game.sky[day - 1] === 's' ? T.nowStorm : T.nowTurn, { n: day, days: game.days }), from: new Date(until.getTime() - 7 * 3600e3), until });
+        // Tomorrow's, in case nobody opens the board until then.
+        if (day < game.days) lines.push({ text: fill(T.nowNew, { n: day + 1 }), from: new Date(until.getTime() + 8 * 3600e3), until: midnightOf(game, day + 1) });
+      }
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  let drawnOn = null;
+  board.onData((data) => {
+    raw = data;
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+  addEventListener('resize', () => requestAnimationFrame(() => { if (view.game) drawMap(look(view.game)); }));
+  // Midnight: the night is played on every open page.
+  setInterval(() => { if (loaded && view.game && dayNow(view.game) !== drawnOn) { stored = normalize(raw); show(); } }, 20000);
+</script>
+</body>
+</html>

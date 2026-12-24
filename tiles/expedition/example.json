@@ -1,0 +1,72 @@
+{
+ "example": true,
+ "game": {
+  "id": "example",
+  "start": "@today-11d",
+  "days": 30,
+  "level": "normal",
+  "crew": 5,
+  "places": [
+   { "col": 0, "row": 0, "of": 1, "land": "m", "find": "-", "to": [1, 2] },
+   { "col": 1, "row": 0, "of": 2, "land": "h", "find": "s", "to": [3, 4] },
+   { "col": 1, "row": 1, "of": 2, "land": "r", "find": "-", "to": [4, 5] },
+   { "col": 2, "row": 0, "of": 3, "land": "d", "find": "-", "to": [6, 7] },
+   { "col": 2, "row": 1, "of": 3, "land": "r", "find": "x", "to": [7] },
+   { "col": 2, "row": 2, "of": 3, "land": "m", "find": "s", "to": [7, 8] },
+   { "col": 3, "row": 0, "of": 3, "land": "m", "find": "s", "to": [9] },
+   { "col": 3, "row": 1, "of": 3, "land": "h", "find": "-", "to": [9, 10, 11] },
+   { "col": 3, "row": 2, "of": 3, "land": "d", "find": "x", "to": [11] },
+   { "col": 4, "row": 0, "of": 3, "land": "d", "find": "s", "to": [12, 13] },
+   { "col": 4, "row": 1, "of": 3, "land": "h", "find": "s", "to": [13] },
+   { "col": 4, "row": 2, "of": 3, "land": "f", "find": "x", "to": [13, 14] },
+   { "col": 5, "row": 0, "of": 3, "land": "r", "find": "x", "to": [15] },
+   { "col": 5, "row": 1, "of": 3, "land": "h", "find": "s", "to": [15, 16] },
+   { "col": 5, "row": 2, "of": 3, "land": "m", "find": "x", "to": [16] },
+   { "col": 6, "row": 0, "of": 2, "land": "v", "find": "-", "to": [17] },
+   { "col": 6, "row": 1, "of": 2, "land": "m", "find": "s", "to": [17, 18] },
+   { "col": 7, "row": 0, "of": 2, "land": "h", "find": "x", "to": [19, 20] },
+   { "col": 7, "row": 1, "of": 2, "land": "f", "find": "-", "to": [20, 21] },
+   { "col": 8, "row": 0, "of": 3, "land": "f", "find": "x", "to": [22] },
+   { "col": 8, "row": 1, "of": 3, "land": "r", "find": "-", "to": [22, 23] },
+   { "col": 8, "row": 2, "of": 3, "land": "h", "find": "x", "to": [23] },
+   { "col": 9, "row": 0, "of": 2, "land": "r", "find": "s", "to": [24] },
+   { "col": 9, "row": 1, "of": 2, "land": "m", "find": "s", "to": [24] },
+   { "col": 10, "row": 0, "of": 1, "land": "g", "find": "-", "to": [] }
+  ],
+  "sky": "..s.f.s..f.s..f..s..f...s..f.."
+ },
+ "names": [
+  {
+   "id": "n1",
+   "name": "Mia",
+   "talent": "s"
+  },
+  {
+   "id": "n2",
+   "name": "Uncle Tom",
+   "talent": "g"
+  },
+  {
+   "id": "n3",
+   "name": "Grandma",
+   "talent": "t"
+  },
+  {
+   "id": "n4",
+   "name": "Ben",
+   "talent": "b"
+  },
+  {
+   "id": "n5",
+   "name": "Aunt Zoe",
+   "talent": "c"
+  }
+ ],
+ "moves": {
+  "n1": "B1bf..btf0B",
+  "n2": "11bB1BbAf0.b",
+  "n3": "1tbB.B.Af01",
+  "n4": "1.f111bAf01",
+  "n5": "ffb0111tfffb"
+ }
+}
