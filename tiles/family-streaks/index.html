@@ -519,6 +519,11 @@
     board.setNow(lines).catch((e) => console.error(e.message));
   }
 
+  // As many rows as the cover has room for; a server older than Tilee's own fitRows shows four.
+  const fitRows = typeof board.fitRows === 'function' ? board.fitRows : (list, items, row, rest) => {
+    list.replaceChildren(...items.slice(0, 4).map(row));
+    rest(Math.max(0, items.length - 4));
+  };
   let drawnOn = null;
   function render() {
     drawnOn = today();
@@ -557,7 +562,7 @@
       }
       const newcomer = all.length === 1 && me() && !s.mine ? [{ ...me(), me: true, days: new Set(), now: 0, today: false }] : [];
       const rows = all.length > 1 ? order.filter((x) => mineToday || x !== s) : [...newcomer, ...s.members, ...s.outside.filter(mayTick).map((m) => ({ ...m, now: 0 }))].map((m) => ({ s, m }));
-      board.fitRows($('cover-list'), rows, coverRow, (n) => {
+      fitRows($('cover-list'), rows, coverRow, (n) => {
         $('more').hidden = n === 0;
         $('more').textContent = fill(T.more, { n });
       });
