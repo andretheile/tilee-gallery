@@ -1,0 +1,632 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: var(--t-top, 16px) var(--board-gap, 16px) var(--board-gap, 16px); }
+  :root:not([data-view='cover']) body { overflow-y: auto; }
+  body > * { flex-shrink: 0; }
+  /* Without a view (the gallery's preview) the cards say all that the cover says. */
+  :root:not([data-view]) .t-cover { display: none !important; }
+  p, h2, h3, ul { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  [hidden] { display: none !important; }
+
+  .lead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .lead .flame { width: 26px; height: 26px; }
+  .lead .words { min-width: 0; color: var(--board-muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .flame { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--board-muted); stroke-width: 1.8; stroke-linejoin: round; }
+  .hot .flame { fill: var(--board-accent); stroke: var(--board-accent); }
+  .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .small { font-size: var(--t-s); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .t-row { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+  .grow { flex: 1; min-width: 0; }
+  .grow > * { display: block; }
+  .strong { font-weight: 600; }
+  .streak { display: inline-flex; align-items: center; gap: 4px; flex: none; min-width: 42px; justify-content: flex-end; }
+  .t-check { flex: none; position: relative; --t-check-size: 24px; }
+
+  /* Opened: a card for each challenge. */
+  .cards { display: flex; flex-direction: column; gap: 12px; }
+  .card { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--board-border); border-radius: var(--t-radius, 8px); }
+  .card h2 { font-size: var(--t-l); font-weight: 650; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .head { display: flex; align-items: flex-start; gap: 8px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .member { flex-wrap: wrap; row-gap: 4px; padding: 6px 0; }
+  .member .grow { flex: 1 1 0; }
+  .rank { flex: none; width: 1.4em; color: var(--board-muted); }
+  .days { display: flex; align-items: center; gap: 5px; flex: none; }
+  .dot { width: 12px; height: 12px; border-radius: var(--t-pill, 999px); border: 1px solid color-mix(in srgb, var(--board-muted) 55%, var(--board-surface)); }
+  .dot.on { background: var(--board-accent); border-color: var(--board-accent); }
+  .dot.off { border-color: transparent; background: color-mix(in srgb, var(--board-fg) 8%, var(--board-surface)); }
+  .dot.now:not(.on) { border-color: var(--board-accent); border-width: 2px; }
+  .link { align-self: flex-start; border: 0; padding: 4px 0; background: none; cursor: pointer; font-size: var(--t-s); color: var(--board-muted); }
+  .link.armed { color: var(--board-danger); }
+
+  .panel { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--board-border); }
+  .form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .form .wide { grid-column: 1 / -1; }
+  .field { display: grid; gap: 3px; }
+  .field > span { font-size: var(--t-s); color: var(--board-muted); }
+  .field > * { width: 100%; min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .error { font-size: var(--t-s); color: var(--board-danger); }
+
+  /* Narrow: a member's days stand on a line of their own under the name. */
+  @media (max-width: 480px) { .member .days { order: 1; flex-basis: 100%; justify-content: flex-end; } }
+  @media (max-height: 170px) { :root[data-view='cover'] #cover-list, :root[data-view='cover'] #more, :root[data-view='cover'] #example, :root[data-view='cover'] #hint { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    #cover, #cover-list, #more, #example, #hint, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+  @media (pointer: coarse) {
+    .t-row { min-height: 48px; }
+    .t-check::after { content: ''; position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; }
+    .days { gap: 7px; }
+    .days .t-check { margin: 0 7px; }
+    .days .t-check + .t-check { margin-left: 13px; }
+    .link { min-height: 44px; min-width: 44px; text-align: left; }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip" id="example" style="align-self: flex-start" hidden></span>
+<p class="line" id="line"></p>
+<div class="lead t-cover" id="cover" hidden></div>
+<ul class="t-cover" id="cover-list" hidden></ul>
+<p class="t-cover t-muted small" id="more" hidden></p>
+<p class="t-muted small" id="hint" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<p class="error" id="error" role="status" hidden></p>
+
+<div class="cards t-detail" id="cards"></div>
+<div class="panel t-detail" id="editor" hidden>
+  <h3 class="t-label" id="add-title"></h3>
+  <div class="chips" id="presets"></div>
+  <form class="form" id="add" autocomplete="off">
+    <label class="field wide"><span id="l-name"></span><input class="t-field" id="f-name" maxlength="40" required></label>
+    <label class="field"><span id="l-mode"></span><select class="t-field" id="f-mode"></select></label>
+    <label class="field"><span id="l-days"></span><select class="t-field" id="f-days"></select></label>
+    <label class="field"><span id="l-goal"></span><select class="t-field" id="f-goal"></select></label>
+    <label class="field"><span id="l-prize"></span><input class="t-field" id="f-prize" maxlength="40"></label>
+    <button class="t-button t-primary wide" type="submit" id="f-add"></button>
+  </form>
+  <h3 class="t-label" id="names-title"></h3>
+  <p class="t-muted small" id="names-text"></p>
+  <div class="chips" id="names"></div>
+  <form class="form" id="add-name" autocomplete="off">
+    <input class="t-field" id="f-person" maxlength="30">
+    <button class="t-button" type="submit" id="f-person-add"></button>
+  </form>
+  <button class="t-button" type="button" id="start-empty" hidden></button>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "challenges": [ { "id": string, "name": string,
+  //                     "mode": "against" | "together",
+  //                     "days": "all" | "weekdays",        the days that count; on the others nothing breaks
+  //                     "goal"?: number, "prize"?: string } ],   days in a row, and what they win
+  //   "names":      [ { "id": string, "name": string } ],  who takes part without the board; whoever may edit ticks for them
+  //   "done":       { "<challenge id>": { "<name id>": [ run, ... ] } },
+  //   "example"?: true                                     made-up example data; "Start empty" clears it
+  // }
+  // A run is a day, "YYYY-MM-DD", or the first and last of days in a row, "YYYY-MM-DD/YYYY-MM-DD". A day may
+  // also be written "@today" or "@today-3d" (the example is), counted from the viewer's today.
+  //
+  // The people the tile knows are not in the data: anyone who may change it could write any name there.
+  // Each person's days are their own mark under the challenge's id, { "r": [ run, ... ] }.
+  //
+  // The rules, the same for an agent that reads this data:
+  // - Somebody takes part in a challenge from the first day they ticked. Who never did is not in it.
+  // - A streak is the days in a row, back from today; today not done yet does not break it.
+  // - Together, a day counts when everybody who took part by then has done it.
+  // - Only today and yesterday can be ticked.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', example: 'Example', emptyTitle: 'No streak yet', emptyText: 'Open the tile and pick the first challenge for your family.', emptyRead: 'The first challenge will appear here.',
+      emptyOpen: 'Pick a challenge below.',
+      days: '{n} day|{n} days', leads: '{name} leads', level: '{names} are level', nobody: 'Nobody has started yet', none: 'No streak running: today is a good day to start',
+      together: 'Together', against: 'Against each other', togetherRow: '{days} together', dayRow: 'day in a row, all together|days in a row, all together',
+      leadsRow: 'day: {who}|days: {who}', open: 'Still open today: {names}', all: 'Everyone has done it today', and: 'and', more: '+ {n} more',
+      keptToday: 'of your streaks kept today', restDay: 'Day off today',
+      did: 'I did it today', didDone: 'Done today', yesterday: 'Yesterday too', join: 'Join: I did it today', best: 'best {n}', you: '{name} (you)',
+      goal: '{n} of {goal} days', goalAgainst: 'First to {goal} days in a row', goalPrize: '{text}: {prize}', reached: 'You did it: {goal} days!', won: '{name} was first to {goal} days',
+      notIn: 'Not in it yet: {names}', tick: '{name}, {day}: {state}', today: 'today', yest: 'yesterday', yes: 'done', no: 'not done',
+      remove: 'Delete challenge', confirm: 'Tap again to delete it and its streaks',
+      addTitle: 'New challenge', name: 'What do you do every day?', mode: 'How you play', dayset: 'Which days count', everyDay: 'Every day', weekdays: 'Monday to Friday', goalLabel: 'Goal', noGoal: 'No goal', prize: 'Prize (optional)', prizeHolder: 'Pizza night', add: 'Start the challenge',
+      presets: ['Read for 10 minutes', 'Move for 20 minutes', 'Practise an instrument', 'Tidy up for 5 minutes', 'A day without sweets'],
+      namesTitle: 'Taking part without the board', namesText: 'Children or grandparents, for example. You tick their days.', person: 'A name', addPerson: 'Add', removePerson: 'Remove {name}',
+      startEmpty: 'Start empty (remove the example)',
+      share: 'To play with your family, share this tile with them and let it know its people, or add names below.',
+      unnamed: 'This tile does not show your name, so you cannot tick your days. You can change that in Settings, Your name in tiles.',
+      noPress: 'Tap again in a few seconds.', couldNotSave: 'Could not save: {reason}',
+      nowKeep: '{what}: keep your {days} going', nowLast: '{what}: only you are missing today', nowOpen: '{what}: still open today', nowOthers: '{what}: open for {names}', nowTomorrow: 'Tick today’s streaks',
+    },
+    de: {
+      locale: 'de-DE', example: 'Beispiel', emptyTitle: 'Noch keine Serie', emptyText: 'Öffne die Kachel und such die erste Aufgabe für deine Familie aus.', emptyRead: 'Hier erscheint die erste Aufgabe.',
+      emptyOpen: 'Such unten eine Aufgabe aus.',
+      days: '{n} Tag|{n} Tage', leads: '{name} führt', level: '{names} liegen gleichauf', nobody: 'Noch hat niemand angefangen', none: 'Gerade läuft keine Serie: Heute ist ein guter Tag dafür',
+      together: 'Zusammen', against: 'Gegeneinander', togetherRow: '{days} zusammen', dayRow: 'Tag in Folge, alle zusammen|Tage in Folge, alle zusammen',
+      leadsRow: 'Tag: {who}|Tage: {who}', open: 'Heute noch offen: {names}', all: 'Heute haben es alle geschafft', and: 'und', more: '+ {n} weitere',
+      keptToday: 'deiner Serien heute gehalten', restDay: 'Heute ist frei',
+      did: 'Heute geschafft', didDone: 'Heute erledigt', yesterday: 'Gestern auch', join: 'Mitmachen: heute geschafft', best: 'Rekord {n}', you: '{name} (du)',
+      goal: '{n} von {goal} Tagen', goalAgainst: 'Wer zuerst {goal} Tage in Folge schafft', goalPrize: '{text}: {prize}', reached: 'Geschafft: {goal} Tage!', won: '{name} hat {goal} Tage zuerst geschafft',
+      notIn: 'Noch nicht dabei: {names}', tick: '{name}, {day}: {state}', today: 'heute', yest: 'gestern', yes: 'geschafft', no: 'offen',
+      remove: 'Aufgabe löschen', confirm: 'Noch einmal tippen: löscht auch die Serien',
+      addTitle: 'Neue Aufgabe', name: 'Was macht ihr jeden Tag?', mode: 'So spielt ihr', dayset: 'Welche Tage zählen', everyDay: 'Jeden Tag', weekdays: 'Montag bis Freitag', goalLabel: 'Ziel', noGoal: 'Kein Ziel', prize: 'Preis (freiwillig)', prizeHolder: 'Pizzaabend', add: 'Aufgabe starten',
+      presets: ['10 Minuten lesen', '20 Minuten bewegen', 'Instrument üben', '5 Minuten aufräumen', 'Ein Tag ohne Süßes'],
+      namesTitle: 'Ohne Board dabei', namesText: 'Zum Beispiel Kinder oder Großeltern. Ihre Tage hakst du ab.', person: 'Ein Name', addPerson: 'Eintragen', removePerson: '{name} entfernen',
+      startEmpty: 'Leer anfangen (Beispiel entfernen)',
+      share: 'Um mit deiner Familie zu spielen, teil die Kachel mit ihr und mach sie mit ihren Menschen bekannt, oder trag unten Namen ein.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du deine Tage nicht abhaken. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}',
+      nowKeep: '{what}: Halt deine Serie, {days}', nowLast: '{what}: Heute fehlst nur noch du', nowOpen: '{what}: heute noch offen', nowOthers: '{what}: offen bei {names}', nowTomorrow: 'Serien von heute abhaken',
+    },
+  };
+  const lang = (board.lang || navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
+  const T = WORDS[lang];
+  const LOCALE = board.locale || T.locale;
+  document.documentElement.lang = lang;
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const MAX_CHALLENGES = 8;
+  const MAX_NAMES = 12;
+  const MARK_RUNS = 36;   // a mark holds at most 1 KB
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const rules = new Intl.PluralRules(LOCALE);
+  const plural = (text, n, more) => { const [one, other = one] = text.split('|'); return fill(rules.select(n) === 'one' ? one : other, { n, ...more }); };
+  const daysText = (n) => plural(T.days, n);
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const asList = (v) => (Array.isArray(v) ? v : []);
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const short = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
+  const listOf = (names, most = 3) => {
+    if (names.length > most) return `${names.slice(0, most).join(', ')} +${names.length - most}`;
+    return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${T.and} ${names[names.length - 1]}`;
+  };
+
+  // ---- days: whole numbers, counted in UTC so that summer time never moves one; "today" is the viewer's
+  const DAY = 86400000;
+  const toDay = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY);
+  const isoOf = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+  const today = () => toDay(new Date().toLocaleDateString('en-CA'));
+  const midnight = (n, hour = 0) => { const [y, m, d] = isoOf(n).split('-').map(Number); return new Date(y, m - 1, d, hour); };
+  function readDay(text) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) { const n = toDay(text); return Number.isNaN(n) ? null : n; }
+    const m = /^@today(?:([+-]\d{1,4})d)?$/.exec(text);
+    return m ? today() + Number(m[1] || 0) : null;
+  }
+  const counts = (ch, n) => ch.days !== 'weekdays' || ![0, 6].includes(new Date(n * DAY).getUTCDay());
+  const before = (ch, n) => { do n--; while (!counts(ch, n)); return n; };
+
+  /** Runs as a Set of the days that count, none after today. */
+  function readRuns(ch, runs) {
+    const set = new Set();
+    for (const run of asList(runs).slice(0, 2000)) {
+      if (typeof run !== 'string') continue;
+      const [a, b = a] = run.split('/').map(readDay);
+      if (a === null || b === null) continue;
+      const end = Math.min(b, today());
+      for (let n = Math.max(a, end - 4000); n <= end; n++) if (counts(ch, n)) set.add(n);
+    }
+    return set;
+  }
+  /** The other way: days in a row become one run, also over the days that do not count. */
+  function writeRuns(ch, set, most = Infinity) {
+    const runs = [];
+    for (const n of [...set].sort((a, b) => a - b)) {
+      const last = runs[runs.length - 1];
+      if (last && last[1] === before(ch, n)) last[1] = n; else runs.push([n, n]);
+    }
+    // Too many for a mark: the oldest go, never the longest, which is the record.
+    while (runs.length > most) {
+      const longest = runs.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a));
+      runs.splice(runs[0] === longest ? 1 : 0, 1);
+    }
+    return runs.map(([a, b]) => (a === b ? isoOf(a) : `${isoOf(a)}/${isoOf(b)}`));
+  }
+
+  /** What `has(day)` makes of the days from `first` to today: the streak now, the best, the day it first reached the goal. */
+  function streakOf(ch, has, first) {
+    const t = today();
+    let run = 0;
+    let best = 0;
+    let reached = null;
+    for (let n = first; n <= t; n++) {
+      if (!counts(ch, n)) continue;
+      if (has(n)) run++;
+      else if (n !== t) run = 0;   // today is not over yet
+      best = Math.max(best, run);
+      if (ch.goal && reached === null && run >= ch.goal) reached = n;
+    }
+    return { now: run, best, reached };
+  }
+
+  // ---- the data
+  function normalize(data) {
+    const d = asObject(data);
+    const id = (v) => typeof v.id === 'string' && v.id !== '';
+    const named = (v) => typeof v.name === 'string' && v.name.trim() !== '';
+    const challenges = asList(d.challenges).map(asObject).filter((c) => id(c) && named(c)).map((c) => ({
+      id: c.id, name: c.name.trim(), mode: c.mode === 'together' ? 'together' : 'against', days: c.days === 'weekdays' ? 'weekdays' : 'all',
+      ...(Number.isInteger(c.goal) && c.goal > 0 ? { goal: c.goal } : {}),
+      ...(typeof c.prize === 'string' && c.prize.trim() ? { prize: c.prize.trim() } : {}),
+    }));
+    const names = asList(d.names).map(asObject).filter((n) => id(n) && named(n)).map((n) => ({ id: n.id, name: n.name.trim() }));
+    const done = {};
+    for (const c of challenges) {
+      done[c.id] = {};
+      for (const n of names) {
+        const set = readRuns(c, asObject(asObject(d.done)[c.id])[n.id]);
+        if (set.size) done[c.id][n.id] = writeRuns(c, set);
+      }
+    }
+    return { challenges, names, done, ...(d.example === true ? { example: true } : {}) };
+  }
+
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const myMark = (ch) => (me() && asList(asObject(board.marks)[ch.id]).find((m) => m.by.id === me().id)) || null;
+
+  /** Everything the tile shows of a challenge, worked out once a drawing. */
+  function look(ch) {
+    const t = today();
+    const marks = knows() ? asList(asObject(board.marks)[ch.id]) : [];
+    const everyone = [
+      ...(knows() ? board.people : []).map((p) => ({ id: p.id, name: p.name, me: Boolean(me() && me().id === p.id), days: readRuns(ch, asObject(asObject(marks.find((m) => m.by.id === p.id)).value).r) })),
+      ...view.names.map((n) => ({ id: n.id, name: n.name, entered: true, days: readRuns(ch, view.done[ch.id][n.id]) })),
+    ];
+    const members = everyone.filter((m) => m.days.size).map((m) => {
+      const first = Math.min(...m.days);
+      return { ...m, first, today: m.days.has(t), ...streakOf(ch, (n) => m.days.has(n), first) };
+    });
+    members.sort((a, b) => b.now - a.now || b.best - a.best || a.name.localeCompare(b.name, LOCALE));
+    for (const m of members) m.rank = 1 + members.filter((o) => o.now > m.now).length;
+    const outside = everyone.filter((m) => !m.days.size);
+    const start = members.length ? Math.min(...members.map((m) => m.first)) : t;
+    const all = streakOf(ch, (n) => members.some((m) => m.first <= n) && members.every((m) => m.first > n || m.days.has(n)), start);
+    const rest = !counts(ch, t);
+    const open = rest ? [] : members.filter((m) => !m.today);
+    const top = members.length ? members[0].now : 0;
+    const leaders = top ? members.filter((m) => m.now === top) : [];
+    const winners = members.filter((m) => m.reached !== null).sort((a, b) => a.reached - b.reached);
+    const won = winners.filter((m) => m.reached === winners[0].reached);
+    const together = ch.mode === 'together';
+    return { ch, members, outside, all, rest, open, leaders, won, together, n: together ? all.now : top, mine: members.find((m) => m.me) || null };
+  }
+  const leaderText = (s) => (s.leaders.length === 1 ? fill(T.leads, { name: s.leaders[0].name }) : fill(T.level, { names: listOf(s.leaders.map((m) => m.name), 2) }));
+  const statusText = (s) => {
+    if (!s.members.length) return T.nobody;
+    if (!s.n) return T.none;
+    return s.together ? plural(T.dayRow, s.n) : plural(T.leadsRow, s.n, { who: leaderText(s) });
+  };
+  const todayText = (s) => (s.rest ? T.restDay : s.open.length ? fill(T.open, { names: listOf(s.open.map((m) => m.name)) }) : s.members.length ? T.all : '');
+  /** One short line of a challenge, for the cover's list and the smallest frames. */
+  const shortText = (s) => (!s.n ? (s.members.length ? daysText(0) : T.nobody) : s.together ? fill(T.togetherRow, { days: daysText(s.n) }) : `${leaderText(s)}, ${daysText(s.n)}`);
+
+  // ---- changes: shown at once, stored with board.update, taken back with a message on failure
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let raw = null;
+  let errorTimer;
+  function show() { view = pending.reduce((s, own) => own.fn(s), stored); render(); }
+  function failed(err) {
+    const code = err && err.code;
+    $('error').textContent = code === 'no_press' || code === 'too_fast' ? T.noPress : code === 'unnamed' ? T.unnamed : fill(T.couldNotSave, { reason: err && err.message ? err.message : err });
+    $('error').hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000);
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    board.update((data) => fn(normalize(data))).then(
+      () => { own.stored = true; },
+      (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  const flip = (set, n, on) => { const next = new Set(set); if (on) next.add(n); else next.delete(n); return next; };
+  /** Sets a day of somebody without the board; it never flips, so that it means the same on newer data. */
+  const setDay = (ch, nameId, n, on) => (s) => {
+    if (!s.done[ch.id] || !s.names.some((x) => x.id === nameId)) return s;
+    return { ...s, done: { ...s.done, [ch.id]: { ...s.done[ch.id], [nameId]: writeRuns(ch, flip(readRuns(ch, s.done[ch.id][nameId]), n, on)) } } };
+  };
+  // One's own day: a mark, set in this press.
+  let busy = false;
+  function setMine(ch, n, on) {
+    if (!me() || busy) return;
+    const mark = myMark(ch);
+    const next = flip(readRuns(ch, asObject(mark && mark.value).r), n, on);
+    busy = true;
+    render();
+    (next.size ? board.setMark(ch.id, { r: writeRuns(ch, next, MARK_RUNS) }) : board.clearMark(ch.id))
+      .catch(failed).finally(() => { busy = false; render(); });
+  }
+
+  // ---- drawing
+  const FLAME = '<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 1.5 1 2 2 2 3 1-2 1-5 1-7z"/></svg>';
+  function el(tag, className, ...inside) {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    e.append(...inside);
+    return e;
+  }
+  function flame(n) {
+    const s = el('span', n ? 'streak hot' : 'streak');
+    s.innerHTML = FLAME;
+    s.append(String(n));
+    s.setAttribute('role', 'img');
+    s.setAttribute('aria-label', daysText(n));
+    return s;
+  }
+  function button(className, text, key, press) {
+    const b = el('button', className, text);
+    b.type = 'button';
+    b.dataset.key = key;
+    b.addEventListener('click', press);
+    return b;
+  }
+  function check(name, day, on, key, press) {
+    const b = button('t-check', '', key, press);
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', fill(T.tick, { name, day, state: on ? T.yes : T.no }));
+    return b;
+  }
+  const mayTick = (m) => m.entered && !board.readOnly;
+  const nameOf = (m) => (m.me ? fill(T.you, { name: m.name }) : m.name);
+  /** The day's tick of one's own, or of somebody without the board. */
+  function todayCheck(s, m, where) {
+    const n = today();
+    const press = () => (m.me ? setMine(s.ch, n, !m.today) : change(setDay(s.ch, m.id, n, !m.today)));
+    const b = check(m.name, T.today, Boolean(m.today), `${where}:${s.ch.id}:${m.id}:t`, press);
+    b.disabled = m.me && busy;
+    return b;
+  }
+
+  /** On the cover, one challenge shows its people, several show one line each. */
+  function coverRow(item) {
+    if (item.ch) {
+      const words = el('div', 'grow', el('span', 'cut strong', item.ch.name), el('span', 'cut small t-muted', shortText(item)));
+      const li = el('li', 't-row', words);
+      if (me() && !item.rest) li.append(todayCheck(item, item.mine || { ...me(), me: true, today: false }, 'c'));
+      else li.append(flame(item.n));
+      return li;
+    }
+    const { s, m } = item;
+    const li = el('li', 't-row', el('span', m.me ? 'grow cut strong' : 'grow cut', nameOf(m)), flame(m.now));
+    if (!s.rest && (m.me || mayTick(m))) li.append(todayCheck(s, m, 'c'));
+    else if (!s.rest) li.append(dot(s.ch, m, today()));
+    return li;
+  }
+  function dot(ch, m, n) {
+    const on = m.days.has(n);
+    const d = el('span', `dot${on ? ' on' : ''}${!counts(ch, n) ? ' off' : ''}${n === today() ? ' now' : ''}`);
+    d.setAttribute('aria-hidden', 'true');
+    return d;
+  }
+  function memberRow(s, m) {
+    const t = today();
+    const li = el('li', 't-row member');
+    if (!s.together) li.append(el('span', 'rank', m.days.size ? `${m.rank}.` : ''));
+    const best = m.best > m.now ? el('span', 'cut small t-muted', fill(T.best, { n: m.best })) : '';
+    li.append(el('div', 'grow', el('span', m.me ? 'cut strong' : 'cut', nameOf(m)), best));
+    const days = el('div', 'days');
+    for (let n = t - 6; n <= t; n++) {
+      if (n >= t - 1 && mayTick(m) && counts(s.ch, n)) {
+        const on = m.days.has(n);
+        days.append(check(m.name, n === t ? T.today : T.yest, on, `d:${s.ch.id}:${m.id}:${n - t}`, () => change(setDay(s.ch, m.id, n, !on))));
+      } else days.append(dot(s.ch, m, n));
+    }
+    li.append(days, flame(m.now || 0));
+    return li;
+  }
+
+  let armed = null;
+  function card(s) {
+    const { ch } = s;
+    const t = today();
+    const box = el('section', 'card', el('div', 'head', el('h2', '', ch.name), el('span', 't-chip', s.together ? T.together : T.against)));
+    const lead = el('div', s.n ? 'lead hot' : 'lead');
+    leadInto(lead, s);
+    box.append(lead);
+    const status = todayText(s);
+    if (status) box.append(el('p', 'small t-muted', status));
+
+    if (ch.goal) {
+      const done = s.together ? s.all.reached !== null : s.won.length > 0;
+      const text = done ? (s.together ? fill(T.reached, ch) : fill(T.won, { name: listOf(s.won.map((m) => m.name)), goal: ch.goal }))
+        : s.together ? fill(T.goal, { n: s.n, goal: ch.goal }) : fill(T.goalAgainst, ch);
+      const meter = el('div', 't-meter', el('i'));
+      meter.firstChild.style.width = `${done ? 100 : Math.min(100, Math.round((100 * s.n) / ch.goal))}%`;
+      box.append(meter, el('p', done ? 'small strong' : 'small', ch.prize ? fill(T.goalPrize, { text, prize: ch.prize }) : text));
+    }
+
+    if (me()) {
+      const mine = s.mine;
+      const acts = el('div', 'acts');
+      if (!s.rest) {
+        const on = Boolean(mine && mine.today);
+        const b = button(on ? 't-button' : 't-button t-primary', on ? `✓ ${T.didDone}` : mine ? T.did : T.join, `m:${ch.id}:t`, () => setMine(ch, t, !on));
+        b.setAttribute('aria-pressed', String(on));
+        b.disabled = busy;
+        acts.append(b);
+      }
+      if (mine && counts(ch, t - 1)) {
+        const on = mine.days.has(t - 1);
+        // A day that is already there needs no button: it would only invite taking it back.
+        if (!on) { const b = button('t-button', T.yesterday, `m:${ch.id}:y`, () => setMine(ch, t - 1, true)); b.disabled = busy; acts.append(b); }
+      }
+      if (acts.childElementCount) box.append(acts);
+    }
+
+    const list = el('ul', '', ...s.members.map((m) => memberRow(s, m)));
+    // Names that never ticked are in the list only for whoever can tick for them.
+    const waiting = s.outside.filter((m) => !m.me);
+    for (const m of waiting.filter(mayTick)) list.append(memberRow(s, { ...m, now: 0, best: 0 }));
+    box.append(list);
+    const rest = waiting.filter((m) => !mayTick(m));
+    if (rest.length) box.append(el('p', 'small t-muted', fill(T.notIn, { names: listOf(rest.map((m) => m.name)) })));
+
+    if (!board.readOnly) {
+      const sure = armed === ch.id;
+      box.append(button(sure ? 'link armed' : 'link', sure ? T.confirm : T.remove, `x:${ch.id}`, () => {
+        if (!sure) { armed = ch.id; render(); return; }
+        armed = null;
+        if (knows() && (!me() || me().owner) && asList(asObject(board.marks)[ch.id]).length) board.clearMarks(ch.id).catch((e) => { if (!e || e.code !== 'not_owner') failed(e); });
+        change((d) => { const done = { ...d.done }; delete done[ch.id]; return { ...d, challenges: d.challenges.filter((c) => c.id !== ch.id), done }; });
+      }));
+    }
+    return box;
+  }
+  function leadInto(box, s) {
+    box.innerHTML = FLAME;
+    box.append(el('span', 't-figure', String(s.n)), el('span', 'words', statusText(s)));
+    box.classList.toggle('hot', s.n > 0);
+  }
+
+  // Today's lines: from the late afternoon, for whoever still has a day to tick.
+  let said = null;
+  function sayNow(all) {
+    if (!loaded || view.example || typeof board.setNow !== 'function') return;
+    const t = today();
+    const lines = [];
+    for (const s of all) {
+      if (lines.length === 2) break;
+      const what = short(s.ch.name, 30);
+      let text = null;
+      if (me()) {
+        if (!s.mine || s.rest || s.mine.today) continue;
+        text = s.together && s.open.length === 1 && s.members.length > 1 ? fill(T.nowLast, { what }) : s.mine.now ? fill(T.nowKeep, { what, days: daysText(s.mine.now) }) : fill(T.nowOpen, { what });
+      } else if (!knows() && !board.readOnly && s.open.length) text = fill(T.nowOthers, { what, names: short(listOf(s.open.map((m) => m.name)), 34) });
+      if (text) lines.push({ text: short(text, 80), from: midnight(t, 17), until: midnight(t + 1), due: isoOf(t) });
+    }
+    // Tomorrow's, in case nobody opens the board until then; it is drawn anew when somebody does.
+    const plays = all.some((s) => counts(s.ch, t + 1) && (me() ? s.mine : !knows() && !board.readOnly && s.members.length));
+    if (plays) lines.push({ text: T.nowTomorrow, from: midnight(t + 1, 17), until: midnight(t + 2), due: isoOf(t + 1) });
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  let drawnOn = null;
+  function render() {
+    drawnOn = today();
+    const all = view.challenges.map(look);
+    const some = all.length > 0;
+    const asked = me() ? all.filter((s) => !s.rest) : [];
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+    document.body.classList.toggle('is-empty', loaded && !some && raw !== null);
+    $('example').textContent = T.example;
+    $('example').hidden = !view.example;
+    $('empty').hidden = !loaded || some;
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : COVER ? T.emptyText : T.emptyOpen;
+    const hint = knows() && !me() ? T.unnamed : !COVER && !knows() && !board.readOnly && loaded && !view.example && !view.names.length ? T.share : '';
+    $('hint').textContent = hint;
+    $('hint').hidden = !hint;
+
+    // The cover leads with the challenge that waits for the one looking, or the first.
+    const waits = (s) => !s.rest && (me() ? !(s.mine && s.mine.today) : s.open.length > 0);
+    const order = [...all.filter(waits), ...all.filter((s) => !waits(s))];
+    $('cover').hidden = !some;
+    $('cover-list').hidden = !some;
+    $('line').textContent = some ? `${order[0].n ? `${daysText(order[0].n)} · ` : ''}${order[0].ch.name}${order[0].leaders.length && !order[0].together ? `, ${leaderText(order[0])}` : ''}` : loaded ? T.emptyTitle : '';
+    if (some) {
+      // Several challenges: how many of today's the one looking has done; for others, the longest streak.
+      const s = all.length === 1 ? all[0] : all.reduce((a, b) => (b.n > a.n ? b : a));
+      const mineToday = all.length > 1 && asked.length > 0;
+      if (mineToday) {
+        const n = asked.filter((x) => x.mine && x.mine.today).length;
+        $('cover').innerHTML = FLAME;
+        $('cover').append(el('span', 't-figure', `${n}/${asked.length}`), el('span', 'words', T.keptToday));
+        $('cover').classList.toggle('hot', n === asked.length);
+      } else {
+        leadInto($('cover'), s);
+        if (all.length > 1) $('cover').querySelector('.words').prepend(el('b', '', s.ch.name), document.createElement('br'));
+      }
+      const newcomer = all.length === 1 && me() && !s.mine ? [{ ...me(), me: true, days: new Set(), now: 0, today: false }] : [];
+      const rows = all.length > 1 ? order.filter((x) => mineToday || x !== s) : [...newcomer, ...s.members, ...s.outside.filter(mayTick).map((m) => ({ ...m, now: 0 }))].map((m) => ({ s, m }));
+      board.fitRows($('cover-list'), rows, coverRow, (n) => {
+        $('more').hidden = n === 0;
+        $('more').textContent = fill(T.more, { n });
+      });
+    } else $('more').hidden = true;
+
+    if (!COVER) {
+      $('cards').hidden = !some;
+      $('cards').replaceChildren(...all.map(card));
+      $('editor').hidden = board.readOnly === true || !loaded;
+      $('f-add').disabled = view.challenges.length >= MAX_CHALLENGES;
+      $('f-person-add').disabled = view.names.length >= MAX_NAMES;
+      $('names').hidden = !view.names.length;
+      $('names').replaceChildren(...view.names.map((n) => {
+        const b = button('t-button', `${n.name} ×`, `n:${n.id}`, () => change((d) => ({
+          ...d, names: d.names.filter((x) => x.id !== n.id),
+          done: Object.fromEntries(Object.entries(d.done).map(([id, by]) => { const rest = { ...by }; delete rest[n.id]; return [id, rest]; })),
+        })));
+        b.setAttribute('aria-label', fill(T.removePerson, n));
+        return b;
+      }));
+      $('start-empty').hidden = !view.example;
+    }
+    if (focused) [...document.querySelectorAll('[data-key]')].find((b) => b.dataset.key === focused)?.focus();
+    sayNow(all);
+  }
+
+  // ---- the forms
+  const options = (id, list) => $(id).replaceChildren(...list.map(([value, text]) => new Option(text, value)));
+  for (const [id, text] of Object.entries({ 'add-title': T.addTitle, 'l-name': T.name, 'l-mode': T.mode, 'l-days': T.dayset, 'l-goal': T.goalLabel, 'l-prize': T.prize, 'f-add': T.add, 'names-title': T.namesTitle, 'names-text': T.namesText, 'f-person-add': T.addPerson, 'start-empty': T.startEmpty })) $(id).textContent = text;
+  options('f-mode', [['against', T.against], ['together', T.together]]);
+  options('f-days', [['all', T.everyDay], ['weekdays', T.weekdays]]);
+  options('f-goal', [['', T.noGoal], ...[7, 14, 30, 50, 100].map((n) => [String(n), daysText(n)])]);
+  $('f-prize').placeholder = T.prizeHolder;
+  $('f-person').placeholder = T.person;
+  $('f-person').setAttribute('aria-label', T.person);
+  $('presets').replaceChildren(...T.presets.map((text) => button('t-button', text, `p:${text}`, () => { $('f-name').value = text; $('f-add').focus(); })));
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = $('f-name').value.trim();
+    if (!name) return;
+    const goal = Number($('f-goal').value);
+    const prize = $('f-prize').value.trim();
+    const made = { id: newId(), name, mode: $('f-mode').value, days: $('f-days').value, ...(goal ? { goal } : {}), ...(goal && prize ? { prize } : {}) };
+    change((d) => (d.challenges.some((c) => c.id === made.id) || d.challenges.length >= MAX_CHALLENGES ? d : { ...d, challenges: [...d.challenges, made], done: { ...d.done, [made.id]: {} } }));
+    $('add').reset();
+    prizeOnlyWithGoal();
+  });
+  const prizeOnlyWithGoal = () => { $('f-prize').disabled = !$('f-goal').value; };
+  $('f-goal').addEventListener('change', prizeOnlyWithGoal);
+  prizeOnlyWithGoal();
+  $('add-name').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const made = { id: newId(), name: $('f-person').value.trim() };
+    if (!made.name) return;
+    change((d) => (d.names.some((n) => n.id === made.id) || d.names.length >= MAX_NAMES ? d : { ...d, names: [...d.names, made] }));
+    $('f-person').value = '';
+  });
+  $('start-empty').addEventListener('click', () => change(() => ({ challenges: [], names: [], done: {} })));
+
+  board.onData((data) => {
+    raw = data;
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+  setInterval(() => { if (loaded && today() !== drawnOn) { stored = normalize(raw); show(); } }, 60000);   // a new day
+</script>
+</body>
+</html>

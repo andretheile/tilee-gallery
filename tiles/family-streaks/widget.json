@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Family streaks",
+  "description": "Streaks a family keeps against each other or together: everyone ticks their own day, the tile counts the days in a row and shows who leads and who is still open today.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}
