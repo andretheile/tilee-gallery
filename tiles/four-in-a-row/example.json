@@ -1,0 +1,9 @@
+{
+  "example": true,
+  "names": ["Aylin", "Mateo"],
+  "games": [
+    { "first": 0, "moves": "6141623541120301343541322", "date": "@today-9d" },
+    { "first": 1, "moves": "251320330122533213154", "date": "@today-3d" },
+    { "first": 0, "moves": "3212231235110", "date": "@today" }
+  ]
+}

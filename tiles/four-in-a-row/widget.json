@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Four in a row",
+  "description": "The classic game for two on a shared board: drop a disc when it is your turn, and Today says when it is.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}

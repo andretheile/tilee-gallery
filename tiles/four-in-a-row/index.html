@@ -1,0 +1,543 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--t-top, 16px) var(--board-gap, 16px) var(--board-gap, 16px); }
+  :root[data-view='open'] body { overflow-y: auto; }
+  :root:not([data-view='cover']) body > * { flex-shrink: 0; }
+  p { margin: 0; }
+  [hidden] { display: none !important; }
+
+  /* The two colours are the look's own red and amber, brought to the brightness of a game piece. */
+  :root { --one: var(--board-danger); --two: var(--board-warning); --ring: var(--board-surface); --face: color-mix(in srgb, var(--board-accent) 30%, var(--board-surface)); }
+  @supports (color: oklch(from red l c h)) {
+    :root { --one: oklch(from var(--board-danger) 0.6 0.2 h); --two: oklch(from var(--board-warning) 0.83 0.16 h); --ring: oklch(from var(--board-warning) 0.58 0.13 h); }
+  }
+
+  .lead { flex: none; font-size: var(--t-xl); font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+  .lead.mine { color: var(--board-accent); }
+  .sub { flex: none; font-size: var(--t-s); }
+  .cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hint, .error { font-size: var(--t-s); }
+  .error { color: var(--board-danger); }
+  .example { align-self: flex-start; }
+
+  svg { display: block; width: 100%; height: 100%; }
+  .face { fill: var(--face); }
+  .back { fill: var(--board-surface); }
+  .hole { fill: none; stroke: color-mix(in srgb, var(--board-fg) 22%, transparent); stroke-width: 0.3; }
+  .disc.one { fill: var(--one); }
+  .disc.two { fill: var(--two); }
+  /* A ring on the second colour, so the two differ without their colours too. */
+  .ring { fill: none; stroke: var(--ring); stroke-width: 0.7; }
+  .dim { opacity: 0.35; }
+  .ghost { opacity: 0.5; }
+  .four { fill: none; stroke: var(--board-fg); stroke-width: 0.9; }
+  .last { fill: var(--board-surface); }
+  .fall { animation: fall 0.45s cubic-bezier(0.5, 0, 0.9, 0.6); }
+  @keyframes fall { from { transform: translateY(var(--from)); } }
+  @media (prefers-reduced-motion: reduce) { .fall { animation: none; } }
+
+  #mini { flex: 1; min-height: 0; }
+  .detail { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  .play { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .board { position: relative; width: 100%; max-width: 460px; aspect-ratio: 72 / 62; }
+  .cols { position: absolute; inset: 0 1.3889%; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .cols button { border: 0; padding: 0; margin: 0; min-width: 0; border-radius: var(--t-radius); background: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .cols button:disabled { cursor: default; }
+  .cols button:focus-visible { outline: 2px solid var(--board-accent); outline-offset: -2px; }
+  .cols button[aria-pressed='true'] { background: color-mix(in srgb, var(--board-fg) 10%, transparent); }
+  @media (hover: hover) { .cols button:not(:disabled):hover { background: color-mix(in srgb, var(--board-fg) 7%, transparent); } }
+  .drop { max-width: 460px; }
+  .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .players, .past { list-style: none; margin: 0; padding: 0; }
+  .players li { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+  .players li + li { border-top: 1px solid var(--board-border); }
+  .players .chip { flex: none; width: 18px; height: 18px; }
+  .players .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .players .turn .name { font-weight: 650; }
+  .players .wins { flex: none; color: var(--board-muted); font-size: var(--t-s); }
+  .past li { font-size: var(--t-s); padding: 3px 0; display: flex; justify-content: space-between; gap: 10px; }
+  .past li span:last-child { flex: none; color: var(--board-muted); }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+  @media (min-width: 640px) { .detail { grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 24px; } }
+  @media (max-width: 340px) { :root[data-view='open'] body { padding-left: 6px; padding-right: 6px; } }
+
+  @media (max-height: 170px) { :root[data-view='cover'] .sub, :root[data-view='cover'] .example { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    body > :not(.line) { display: none !important; }
+    .line { display: block; }
+  }
+</style>
+</head>
+<body class="t-fill">
+<p class="line" id="line"></p>
+<span class="t-chip example" id="example" hidden></span>
+<p class="lead" id="lead" role="status"></p>
+<p class="sub t-muted" id="sub" hidden></p>
+<div class="t-cover" id="mini"></div>
+<p class="hint t-muted t-detail" id="hint" hidden></p>
+<div class="error" id="error" role="alert" hidden></div>
+
+<div class="t-detail detail">
+  <div class="play">
+    <div class="board" id="board"><div id="big"></div><div class="cols" id="cols" role="group"></div></div>
+    <button class="t-button t-primary drop" type="button" id="drop"></button>
+    <button class="t-button t-primary drop" type="button" id="again"></button>
+  </div>
+  <div class="side">
+    <ul class="players" id="players"></ul>
+    <div class="tools">
+      <button class="t-button" type="button" id="quit"></button>
+      <button class="t-button" type="button" id="start-empty"></button>
+    </div>
+    <p class="t-label" id="past-title"></p>
+    <ul class="past" id="past"></ul>
+  </div>
+</div>
+
+<script>
+  // Where the tile knows its people, a game is marks and nothing in the data: under the key "g<number>"
+  // each of the two players has one mark, which only that person can set, so nobody moves for the other:
+  //   { "m": "3420",          the columns (0 to 6) this player dropped a disc into, in order
+  //     "j": 1767000000000,   when they joined; the earliest is the first player, the next the second
+  //     "o": "pp_…" | null,   whom they play against, by the tile's id; null until they know
+  //     "x"?: 1 }             they gave up
+  // The game is both lists played in turn. Dropping a disc with no game running starts one, and the
+  // first other person to drop one plays against them; everyone else watches. Marks need no right to
+  // edit, so the tile is shared "to view". The score is counted from the finished games' marks.
+  //
+  // Where it does not know its people (a preview, a page, before its owner switched that on), two play
+  // on one screen, and the games are the data (dataVersion 1):
+  // {
+  //   "games":   [ { "first": 0 | 1, "moves": string, "date": "YYYY-MM-DD", "gaveUp"?: true } ],
+  //              oldest first; "moves" are the columns (0 to 6) of both in turn, "first" is who began,
+  //              "gaveUp" says that whoever was next gave up
+  //   "names"?:  [ string, string ],
+  //   "example"?: true
+  // }
+  // A date may also be written "@today-3d" (the example is), counted from the viewer's today.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', today: 'today', yesterday: 'yesterday', example: 'Example', one: 'Red', two: 'Yellow', you: 'You', open: 'Still open',
+      yourTurn: 'Your turn', waiting: 'Waiting for {name}', turnOf: '{name} is next', openMine: 'Waiting for an answer', openOther: '{name} started a game',
+      fresh: 'Drop the first disc', freshRead: 'No game yet', won: 'You won', lost: '{name} won', draw: 'A draw', ended: 'The game ended early',
+      played: '{name} played column {c}, {day}', youPlayed: 'You played column {c}, {day}', gaveUp: '{name} gave up, {day}', youGaveUp: 'You gave up, {day}', full: 'The board is full',
+      endedText: 'The other player is no longer here.', openMineText: 'Whoever drops the next disc plays against you.', openOtherText: 'Drop a disc to play against {name}.',
+      freshText: 'Whoever answers plays against you.', freshLocal: 'Two people, one screen, in turn.', openTile: 'Open the tile to play.',
+      choose: 'Choose a column', drop: 'Drop in column {c}', column: 'Column {c}, {n} free', cols: 'Columns', again: 'New game', cancel: 'Back to the last game',
+      quit: 'Give up', quitSure: 'Tap again to give up', takeBack: 'Take the game back', wins1: '{n} win', wins: '{n} wins', pastTitle: 'Last games', pastWon: '{name} won', pastDraw: 'Draw', pastEnded: 'Ended early', moves: '{n} moves · {day}',
+      startEmpty: 'Remove the example',
+      unnamed: 'This tile does not show your name, so you can only watch. You can change that in Settings, Your name in tiles.',
+      local: 'To play over days, each on your own board: share this tile with the other person and let it know the people it is shared with.',
+      noPress: 'Tap it again in a few seconds.', couldNotSave: 'Could not save: {reason}',
+      nowTurn: 'Your turn: {name} played column {c} (move {n})', nowOpen: '{name} started game {g}. Will you play?', nowLost: '{name} won game {g}. Play again?', nowDraw: 'Game {g} against {name} is a draw', nowGaveUp: '{name} gave up: you won game {g}',
+    },
+    de: {
+      locale: 'de-DE', today: 'heute', yesterday: 'gestern', example: 'Beispiel', one: 'Rot', two: 'Gelb', you: 'Du', open: 'Noch offen',
+      yourTurn: 'Du bist dran', waiting: 'Warten auf {name}', turnOf: '{name} ist dran', openMine: 'Warten auf eine Antwort', openOther: '{name} hat ein Spiel begonnen',
+      fresh: 'Wirf den ersten Stein', freshRead: 'Noch kein Spiel', won: 'Du hast gewonnen', lost: '{name} hat gewonnen', draw: 'Unentschieden', ended: 'Vorzeitig beendet',
+      played: '{name}: Spalte {c}, {day}', youPlayed: 'Du: Spalte {c}, {day}', gaveUp: '{name} hat aufgegeben, {day}', youGaveUp: 'Du hast aufgegeben, {day}', full: 'Das Brett ist voll',
+      endedText: 'Die andere Person ist nicht mehr dabei.', openMineText: 'Wer den nächsten Stein wirft, spielt gegen dich.', openOtherText: 'Wirf einen Stein, um gegen {name} zu spielen.',
+      freshText: 'Wer antwortet, spielt gegen dich.', freshLocal: 'Zu zweit an einem Bildschirm, abwechselnd.', openTile: 'Öffne die Kachel zum Spielen.',
+      choose: 'Wähl eine Spalte', drop: 'In Spalte {c} werfen', column: 'Spalte {c}, {n} frei', cols: 'Spalten', again: 'Neues Spiel', cancel: 'Zurück zum letzten Spiel',
+      quit: 'Aufgeben', quitSure: 'Noch einmal tippen zum Aufgeben', takeBack: 'Spiel zurücknehmen', wins1: '{n} Sieg', wins: '{n} Siege', pastTitle: 'Letzte Spiele', pastWon: '{name} hat gewonnen', pastDraw: 'Unentschieden', pastEnded: 'Vorzeitig beendet', moves: '{n} Züge · {day}',
+      startEmpty: 'Beispiel entfernen',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du nur zuschauen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      local: 'Um über Tage zu spielen, jeder am eigenen Board: Teil die Kachel mit der anderen Person und mach sie mit den Menschen bekannt, mit denen sie geteilt ist.',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}',
+      nowTurn: 'Du bist dran: {name} warf in Spalte {c} (Zug {n})', nowOpen: '{name} hat Spiel {g} begonnen. Spielst du mit?', nowLost: '{name} hat Spiel {g} gewonnen. Noch eins?', nowDraw: 'Spiel {g} gegen {name} ist unentschieden', nowGaveUp: '{name} hat aufgegeben: Spiel {g} geht an dich',
+    },
+  };
+  const lang = /^de\b/i.test(board.lang || navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const LOCALE = board.locale || T.locale;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const COLS = 7;
+  const ROWS = 6;
+
+  // ---- days
+  const isoOf = (d) => d.toLocaleDateString('en-CA');
+  const today = () => isoOf(new Date());
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoOf(d); };
+  const midnight = (iso) => new Date(`${iso}T00:00:00`);
+  function realDate(value) {
+    if (typeof value !== 'string') return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    const m = /^@today(?:([+-]\d{1,4})d)?$/.exec(value);
+    return m ? addDays(today(), Number(m[1] || 0)) : null;
+  }
+  const dayOfMark = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? today() : isoOf(d); };
+  function dayText(iso) {
+    if (iso === today()) return T.today;
+    if (iso === addDays(today(), -1)) return T.yesterday;
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
+  }
+
+  // ---- the rules
+  /** The discs after `cols`, in turn, up to the first that cannot be: [{ c, r, p }], the four that won, and whether it is full. */
+  function replay(cols) {
+    const height = Array(COLS).fill(0);
+    const at = {};
+    const discs = [];
+    let four = null;
+    for (const c of cols) {
+      if (four || height[c] >= ROWS) break;
+      const disc = { c, r: height[c]++, p: discs.length % 2 };
+      discs.push(disc);
+      at[`${disc.c},${disc.r}`] = disc.p;
+      for (const [dc, dr] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+        const run = [disc];
+        for (const way of [1, -1]) for (let i = 1; at[`${disc.c + way * i * dc},${disc.r + way * i * dr}`] === disc.p; i++) run.push({ c: disc.c + way * i * dc, r: disc.r + way * i * dr });
+        if (run.length >= 4) four = [...(four || []), ...run];
+      }
+    }
+    return { discs, four, height, full: discs.length === COLS * ROWS };
+  }
+  const digits = (text) => (typeof text === 'string' && /^[0-6]{0,42}$/.test(text) ? [...text].map(Number) : null);
+
+  // A game as the page shows it: `players` the two (the second null while nobody answered), the first
+  // begins; `turn` 0 or 1, null once it is over; `winner` 0, 1 or null.
+  function finish(game, cols, quitter) {
+    const { discs, four, height, full } = replay(cols);
+    const last = discs[discs.length - 1] || null;
+    const winner = four ? last.p : quitter === null ? null : 1 - quitter;
+    const over = Boolean(four || full || quitter !== null || game.ended);
+    return { ...game, discs, four, height, full, last, winner, quitter: four ? null : quitter, over, turn: over ? null : discs.length % 2 };
+  }
+
+  // ---- games from the marks
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const nameOf = (p) => (p.me ? T.you : p.name);
+  function gameOfMarks(n, marks) {
+    const players = marks.map((m) => ({ by: m.by, at: m.at, v: asObject(m.value) }))
+      .filter((m) => digits(m.v.m) && m.v.m && Number.isFinite(m.v.j))
+      .sort((a, b) => a.v.j - b.v.j || (a.by.id < b.by.id ? -1 : 1)).slice(0, 2)
+      .map((m) => ({ id: m.by.id, name: m.by.name, me: Boolean(me() && me().id === m.by.id), at: m.at, cols: digits(m.v.m), v: m.v }));
+    if (!players.length) return null;
+    const [a, b] = players;
+    const cols = [];
+    for (let i = 0; i < a.cols.length; i++) {
+      cols.push(a.cols[i]);
+      if (!b || i >= b.cols.length) break;
+      cols.push(b.cols[i]);
+    }
+    const quitter = b ? players.findIndex((p) => p.v.x === 1) : -1;
+    // Left alone in a game that had two: the other said no to being named, or is no longer shared with.
+    const ended = !b && (Boolean(a.v.o) || a.cols.length > 1);
+    const at = players.map((p) => p.at).sort().pop();
+    return finish({ n, players: [a, b || null], ended, date: dayOfMark(at) }, cols, quitter < 0 ? null : quitter);
+  }
+  function gamesOfMarks() {
+    return Object.keys(board.marks || {}).map((key) => /^g([1-9]\d{0,5})$/.exec(key)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b)
+      .map((n) => gameOfMarks(n, board.marks[`g${n}`])).filter(Boolean);
+  }
+
+  // ---- games from the data
+  function normalize(data) {
+    const x = asObject(data);
+    const names = Array.isArray(x.names) && x.names.length === 2 && x.names.every((n) => typeof n === 'string' && n.trim()) ? x.names.map((n) => n.slice(0, 40)) : null;
+    const games = (Array.isArray(x.games) ? x.games : []).map(asObject).filter((g) => digits(g.moves))
+      .map((g) => ({ first: g.first === 1 ? 1 : 0, moves: g.moves, date: realDate(g.date) || today(), ...(g.gaveUp === true ? { gaveUp: true } : {}) }));
+    return { games, names, example: x.example === true };
+  }
+  const forStore = (s) => ({ games: s.games.slice(-200), ...(s.names ? { names: s.names } : {}), ...(s.example ? { example: true } : {}) });
+  function gamesOfData() {
+    // Without names a player is their colour, which goes with who begins.
+    const people = (stored.names || [T.one, T.two]).map((name, i) => ({ id: String(i), name, me: false }));
+    return stored.games.map((g, i) => {
+      const cols = digits(g.moves);
+      const players = stored.names ? [people[g.first], people[1 - g.first]] : people;
+      return finish({ n: i + 1, players, ended: false, date: g.date }, cols, g.gaveUp ? cols.length % 2 : null);
+    });
+  }
+
+  // ---- state
+  let stored = normalize(null);
+  let loaded = false;
+  let fresh = null;    // the number of the finished game after which this person pressed "New game"
+  let aim = null;      // the column chosen, not dropped yet
+  let armed = false;   // "Give up" pressed once
+  let busy = false;    // a disc on its way
+  let shown = null;    // the last disc drawn, so that only a new one falls
+  let errorTimer;
+
+  const EMPTY = { discs: [], four: null, height: Array(COLS).fill(0), players: [null, null], over: false, turn: 0, last: null, winner: null, quitter: null };
+  function situation() {
+    const games = knows() ? gamesOfMarks() : gamesOfData();
+    const latest = games[games.length - 1] || null;
+    const starting = !latest || (latest.over && fresh === latest.n);
+    const game = starting ? { ...EMPTY, n: latest ? latest.n + 1 : 1, date: today() } : latest;
+    const mine = game.players.findIndex((p) => p && p.me);
+    const waitingForAnyone = knows() && !starting && !game.over && !game.players[1];
+    let may;
+    if (!knows()) may = !board.readOnly && !game.over;
+    else if (!me()) may = false;
+    else if (starting) may = true;
+    else if (waitingForAnyone) may = mine < 0;
+    else may = !game.over && mine >= 0 && game.turn === mine;
+    return { games, latest, game, starting, mine, waitingForAnyone, may };
+  }
+
+  // ---- changes
+  function showError(message) { $('error').textContent = message; $('error').hidden = false; clearTimeout(errorTimer); errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000); }
+  function failed(err) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast') return showError(T.noPress);
+    if (code === 'unnamed') return showError(T.unnamed);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function send(promise) {
+    busy = true;
+    armed = false;
+    promise.catch(failed).then(() => { busy = false; render(); });
+    render();
+  }
+  function drop(c) {
+    const s = situation();
+    if (busy || !s.may || s.game.height[c] >= ROWS) return;
+    const { game } = s;
+    aim = null;
+    if (knows()) {
+      const own = s.mine >= 0 ? game.players[s.mine] : null;
+      const other = game.players.find((p) => p && !p.me) || null;
+      // Always later than the one answered, whatever this device's clock says.
+      const j = own ? own.v.j : Math.max(Date.now(), other ? other.v.j + 1 : 0);
+      // Only the discs that counted, then this one.
+      const before = own ? game.discs.filter((d) => d.p === s.mine).map((d) => d.c) : [];
+      return send(board.setMark(`g${game.n}`, { m: [...before, c].join(''), j, o: other ? other.id : null }));
+    }
+    const count = stored.games.length;
+    const moves = game.discs.map((d) => d.c).join('');
+    send(board.update((data) => {
+      const now = normalize(data);
+      const list = now.games;
+      if (s.starting) {
+        if (list.length !== count) return forStore(now);
+        const last = list[list.length - 1];
+        return forStore({ ...now, games: [...list, { first: last ? 1 - last.first : 0, moves: String(c), date: today() }] });
+      }
+      // Somebody else dropped a disc meanwhile: theirs stays, this one was for another board.
+      const g = list[list.length - 1];
+      if (!g || list.length !== count || g.moves !== moves) return forStore(now);
+      return forStore({ ...now, games: [...list.slice(0, -1), { ...g, moves: moves + c, date: today() }] });
+    }));
+  }
+  function quit() {
+    const s = situation();
+    if (busy) return;
+    if (knows()) {
+      if (s.mine < 0) return;
+      const own = s.game.players[s.mine];
+      return send(s.waitingForAnyone ? board.clearMark(`g${s.game.n}`) : board.setMark(`g${s.game.n}`, { ...own.v, x: 1 }));
+    }
+    const count = stored.games.length;
+    send(board.update((data) => {
+      const now = normalize(data);
+      if (now.games.length !== count) return forStore(now);
+      return forStore({ ...now, games: now.games.map((g, i) => (i === count - 1 ? { ...g, gaveUp: true } : g)) });
+    }));
+  }
+
+  // ---- what it says
+  function words(s) {
+    const { game, mine } = s;
+    const other = mine >= 0 ? game.players[1 - mine] : null;
+    const lastBy = game.last && game.players[game.last.p];
+    const v = { c: game.last ? game.last.c + 1 : '', day: dayText(game.date) };
+    const lastMove = lastBy ? fill(lastBy.me ? T.youPlayed : T.played, { ...v, name: lastBy.name }) : '';
+    if (s.starting) {
+      const can = s.may;
+      return { lead: can ? T.fresh : T.freshRead, sub: !can ? '' : COVER ? T.openTile : knows() ? T.freshText : T.freshLocal, mine: false };
+    }
+    if (s.waitingForAnyone) {
+      const by = game.players[0];
+      return by.me ? { lead: T.openMine, sub: T.openMineText } : { lead: fill(T.openOther, { name: by.name }), sub: me() ? fill(T.openOtherText, { name: by.name }) : '', mine: s.may };
+    }
+    if (game.over) {
+      if (game.ended) return { lead: T.ended, sub: T.endedText };
+      if (game.winner === null) return { lead: T.draw, sub: T.full };
+      const w = game.players[game.winner];
+      const q = game.quitter === null ? null : game.players[game.quitter];
+      return { lead: w.me ? T.won : fill(T.lost, { name: w.name }), sub: q ? fill(q.me ? T.youGaveUp : T.gaveUp, { ...v, name: q.name }) : lastMove, mine: w.me };
+    }
+    if (s.may && knows()) return { lead: T.yourTurn, sub: lastMove, mine: true };
+    if (other) return { lead: fill(T.waiting, { name: other.name }), sub: lastMove };
+    return { lead: fill(T.turnOf, { name: game.players[game.turn].name }), sub: lastMove };
+  }
+
+  // Today, for the person looking alone: their turn, a game nobody answered, and how a game ended that the
+  // other finished. Each text names the move or the game, so a line put away does not silence the next.
+  let said = null;
+  function sayNow(s) {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const g = s.latest;
+    if (g && me()) {
+      const seat = g.players.findIndex((p) => p && p.me);
+      const other = g.players.find((p) => p && !p.me);
+      const v = { name: other ? Array.from(other.name).slice(0, 24).join('') : '', g: g.n, c: g.last ? g.last.c + 1 : '', n: g.discs.length };
+      const soon = midnight(addDays(today(), 14));
+      const after = midnight(addDays(g.date, 2));
+      if (!g.over && !g.players[1]) { if (seat < 0) lines.push({ text: fill(T.nowOpen, v), until: soon }); }
+      else if (!g.over && seat >= 0 && g.turn === seat) lines.push({ text: fill(T.nowTurn, v), until: soon });
+      else if (g.over && !g.ended && seat >= 0 && after > new Date()) {
+        if (g.quitter !== null) { if (g.quitter !== seat) lines.push({ text: fill(T.nowGaveUp, v), until: after }); }
+        else if (g.last.p !== seat) lines.push({ text: fill(g.winner === null ? T.nowDraw : T.nowLost, v), until: after });
+      }
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  // ---- drawing
+  const el = (name, attributes = {}, ...children) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, v);
+    node.append(...children);
+    return node;
+  };
+  const make = (name, className, text) => { const node = document.createElement(name); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
+  const X = (c) => c * 10 + 5;
+  const Y = (r) => (ROWS - 1 - r) * 10 + 5;
+  function disc(c, r, p, className = '') {
+    const g = el('g', { class: className });
+    g.append(el('circle', { class: `disc ${p ? 'two' : 'one'}`, cx: X(c), cy: Y(r), r: 4.4 }));
+    if (p) g.append(el('circle', { class: 'ring', cx: X(c), cy: Y(r), r: 2.6 }));
+    return g;
+  }
+  /** The board seen from the front: the discs are behind its face and show through the holes. */
+  function picture(game, ghost, fall) {
+    const holes = [];
+    const rims = [];
+    for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+      holes.push(el('circle', { cx: X(c), cy: Y(r), r: 4, fill: 'black' }));
+      rims.push(el('circle', { class: 'hole', cx: X(c), cy: Y(r), r: 4 }));
+    }
+    const box = { x: -1, y: -1, width: 72, height: 62, rx: 3 };
+    const svg = el('svg', { viewBox: '-1 -1 72 62', role: 'img', 'aria-label': $('lead').textContent });
+    svg.append(el('mask', { id: 'holes', maskUnits: 'userSpaceOnUse', x: -1, y: -1, width: 72, height: 62 }, el('rect', { ...box, fill: 'white' }), ...holes), el('rect', { ...box, class: 'back' }));
+    const won = game.four && new Set(game.four.map((d) => `${d.c},${d.r}`));
+    for (const d of game.discs) {
+      const node = disc(d.c, d.r, d.p, won && !won.has(`${d.c},${d.r}`) ? 'dim' : '');
+      if (fall && d === game.last) { node.classList.add('fall'); node.style.setProperty('--from', `${-(ROWS - d.r) * 10}px`); }
+      if (!won && d === game.last) node.append(el('circle', { class: 'last', cx: X(d.c), cy: Y(d.r), r: 1.1 }));
+      svg.append(node);
+    }
+    if (ghost !== null) svg.append(disc(ghost, game.height[ghost], game.turn, 'ghost'));
+    svg.append(el('rect', { ...box, class: 'face', mask: 'url(#holes)' }), ...rims);
+    if (won) for (const key of won) { const [c, r] = key.split(',').map(Number); svg.append(el('circle', { class: 'four', cx: X(c), cy: Y(r), r: 4.1 })); }
+    return svg;
+  }
+
+  const columns = Array.from({ length: COLS }, (_, c) => {
+    const b = make('button');
+    b.type = 'button';
+    // The first press shows where the disc lands, the second drops it: a slip on a phone costs nothing.
+    b.addEventListener('click', () => { if (aim === c) drop(c); else { aim = c; armed = false; render(); } });
+    b.addEventListener('keydown', (event) => {
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      for (let i = c + step; i >= 0 && i < COLS; i += step) if (!columns[i].disabled) { columns[i].focus(); break; }
+    });
+    return b;
+  });
+  $('cols').append(...columns);
+  $('cols').setAttribute('aria-label', T.cols);
+
+  function drawPlayers(s) {
+    const { game, games } = s;
+    const wins = (id) => games.filter((g) => g.over && g.winner !== null && g.players[g.winner].id === id).length;
+    $('players').replaceChildren(...game.players.map((p, i) => {
+      const li = make('li', game.turn === i && p ? 'turn' : '');
+      const chip = el('svg', { viewBox: `0 0 10 10`, class: 'chip', 'aria-hidden': 'true' });
+      const g = disc(0, 0, i);
+      g.setAttribute('transform', `translate(0 ${-(Y(0) - 5)})`);
+      chip.append(g);
+      const nobody = s.starting ? (i ? T.two : T.one) : T.open;
+      li.append(chip, make('span', 'name', p ? nameOf(p) : nobody));
+      if (p) { const n = wins(p.id); li.append(make('span', 'wins', fill(n === 1 ? T.wins1 : T.wins, { n }))); }
+      return li;
+    }));
+    const past = games.filter((g) => g.over).slice(-5).reverse();
+    $('past-title').hidden = past.length === 0;
+    $('past').replaceChildren(...past.map((g) => {
+      const li = make('li');
+      const w = g.winner === null ? null : g.players[g.winner];
+      li.append(make('span', '', g.ended ? T.pastEnded : !w ? T.pastDraw : w.me ? T.won : fill(T.pastWon, { name: w.name })), make('span', '', fill(T.moves, { n: g.discs.length, day: dayText(g.date) })));
+      return li;
+    }));
+  }
+
+  function render() {
+    if (!loaded) return;
+    const s = situation();
+    const { game } = s;
+    if (aim !== null && (!s.may || game.height[aim] >= ROWS)) aim = null;
+    const say = words(s);
+    $('example').hidden = knows() || !stored.example;
+    $('lead').textContent = say.lead;
+    $('lead').classList.toggle('mine', say.mine === true);
+    $('sub').textContent = say.sub;
+    $('sub').hidden = !say.sub;
+    $('sub').classList.toggle('cut', COVER);
+    $('line').textContent = [say.lead, say.sub].filter(Boolean).join(' · ');
+    $('hint').hidden = knows() ? Boolean(me()) : board.readOnly === true;
+    $('hint').textContent = knows() ? T.unnamed : T.local;
+    const now = `${game.n}:${game.discs.length}`;
+    const [n, count] = (shown || '0:0').split(':').map(Number);
+    const fall = shown !== null && ((game.n === n && game.discs.length === count + 1) || (game.n === n + 1 && game.discs.length === 1));
+    if (COVER) $('mini').replaceChildren(picture(game, null, fall));
+    else {
+      $('big').replaceChildren(picture(game, aim, fall));
+      columns.forEach((b, c) => {
+        b.disabled = busy || !s.may || game.height[c] >= ROWS;
+        b.setAttribute('aria-pressed', String(aim === c));
+        b.setAttribute('aria-label', fill(T.column, { c: c + 1, n: ROWS - game.height[c] }));
+      });
+      $('drop').hidden = !s.may;
+      $('drop').disabled = busy || aim === null;
+      $('drop').textContent = aim === null ? T.choose : fill(T.drop, { c: aim + 1 });
+      const canStart = knows() ? Boolean(me()) : !board.readOnly;
+      $('again').hidden = !(game.over && canStart);
+      const canQuit = !s.starting && !game.over && (knows() ? s.mine >= 0 : !board.readOnly);
+      const back = s.starting && s.latest;
+      $('quit').hidden = !(canQuit || back);
+      $('quit').textContent = back ? T.cancel : s.waitingForAnyone ? T.takeBack : armed ? T.quitSure : T.quit;
+      $('start-empty').hidden = knows() || !stored.example || board.readOnly === true;
+      drawPlayers(s);
+    }
+    shown = now;
+    sayNow(s);
+  }
+
+  $('drop').addEventListener('click', () => { if (aim !== null) drop(aim); });
+  $('again').addEventListener('click', () => { const { latest } = situation(); fresh = latest ? latest.n : null; aim = null; armed = false; render(); });
+  $('quit').addEventListener('click', () => {
+    const s = situation();
+    if (s.starting) { fresh = null; aim = null; return render(); }
+    if (!s.waitingForAnyone && !armed) { armed = true; return render(); }
+    quit();
+  });
+  $('start-empty').addEventListener('click', () => { fresh = null; send(board.update(() => ({ games: [] }))); });
+  for (const [id, text] of Object.entries({ example: T.example, again: T.again, 'past-title': T.pastTitle, 'start-empty': T.startEmpty })) $(id).textContent = text;
+
+  board.onData((data) => { stored = normalize(data); loaded = true; render(); });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+</script>
+</body>
+</html>
