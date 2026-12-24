@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 3 },
+  "tags": ["game", "riddles", "puzzle", "escape", "family", "fun", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Staple and Clip",
+    "description": "A little escape game: Clip the paperclip is caught in an endless spreadsheet, and his sister Staple has to get him out. Five rooms, five riddles, and a hint whenever you are stuck. Shared with edit rights, you play it together."
+  },
+  "de": {
+    "title": "Tacki und Klips",
+    "description": "Ein kleines Escape-Spiel: Klips, die Büroklammer, steckt in einer endlosen Tabelle fest, und seine Schwester Tacki muss ihn rausholen. Fünf Räume, fünf Rätsel, und ein Tipp, wenn du nicht weiterkommst. Geteilt mit Bearbeitungsrecht spielt ihr zusammen."
+  }
+}

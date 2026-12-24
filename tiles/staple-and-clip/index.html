@@ -1,0 +1,836 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  /* The game has its own paper, ink and paint, the same in light and dark; what is around it is the board's. */
+  :root {
+    --ink: #2c2a3a; --paper: #fdf8ec; --rule: #ddd3bb; --head: #efe5cd; --steel: #a9bdd3; --shine: #e6eff8;
+    --clip: #1aa392; --sun: #f6bb42; --coral: #ee6b57; --night: #35305c; --night-2: #4a4480; --soft: #6b6580;
+    --white: #ffffff; --lines: #ffffff1c; --shade: #0000004d; --stain: #a9713f; --dust: #cfc8d8; --sky: #bfe3ea; --grass: #8fcf9f; --warm: #ffe9b5; --wall: #e8dcc0; --fixed: #a9bdd355; --way-out: #1aa39233; --hover: #f6bb4233;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; overflow: hidden; padding: var(--t-top, 16px) var(--board-gap, 16px) var(--board-gap, 16px); }
+  p, h2 { margin: 0; }
+  svg { display: block; }
+  .art path, .art circle, .art rect, .art ellipse { vector-effect: none; }
+
+  /* ---- at rest: a picture, what it is about, and how far one is */
+  .cover { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .pic { flex: 1; min-height: 0; border-radius: 10px; overflow: hidden; background: var(--night); }
+  .pic svg { width: 100%; height: 100%; }
+  .lead { flex: none; font-size: var(--t-xl, 18px); font-weight: 650; line-height: 1.25; }
+  .lead p, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { flex: none; font-size: var(--t-s, 12px); }
+  .tiny { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-height: 150px) { .pic { display: none; } .cover { justify-content: center; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    .cover, .game { display: none !important; }
+    .tiny { display: block; }
+  }
+
+  /* ---- opened: the line on top, the sheet, who speaks, what to press, the tabs */
+  .game { flex: 1; min-height: 0; width: 100%; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 0 -4px; padding: 0 4px; }
+  .fx { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--t-s, 12px); }
+  .fx b { flex: none; padding: 3px 8px; border: 1px solid var(--board-border); border-radius: 5px; }
+  .fx i { flex: none; color: var(--board-muted); }
+  .fx span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+  .stage { flex: none; position: relative; aspect-ratio: 5 / 3.7; border-radius: 10px; overflow: hidden; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); font-size: 13px; }
+  .stage button { font: inherit; color: inherit; }
+  .stage :focus-visible { outline: 3px solid var(--coral); outline-offset: -3px; }
+  .stage > .full { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .grid { position: absolute; inset: 0; display: grid; grid-template-rows: 24px repeat(4, minmax(0, 1fr)); transition: grid-template-columns 0.45s ease; }
+  .h { display: grid; place-items: center; background: var(--head); border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); color: var(--soft); font-size: 11px; font-weight: 600; min-width: 0; overflow: hidden; }
+  .c { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: none; overflow: hidden; }
+  button.c { cursor: pointer; }
+  button.c:hover { background: var(--hover); }
+  .c.text { justify-items: start; padding: 0 8px; white-space: nowrap; }
+  .c.num { justify-items: end; padding: 0 6px; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
+  .c svg { width: 74%; height: 74%; }
+
+  .actor { position: absolute; z-index: 3; left: 0; top: 0; width: 60px; height: 60px; pointer-events: none; transition: transform 0.3s ease; }
+  .actor svg { width: 100%; height: 100%; }
+  .hop svg { animation: hop 0.3s ease; }
+  .bob { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+  .spin svg { animation: spin 0.9s ease; }
+  .shake { animation: shake 0.35s ease; }
+  .pop { animation: pop 0.45s ease both; }
+  @keyframes hop { 40% { transform: translateY(-22%) scale(0.96, 1.05); } }
+  @keyframes bob { 50% { transform: translateY(-3%) scale(1.01, 0.99); } }
+  @keyframes spin { to { transform: rotate(720deg); } }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  @keyframes pop { from { transform: scale(0); } 70% { transform: scale(1.15); } }
+  @keyframes fall { from { transform: translateY(-40px) rotate(0); } to { transform: translateY(420px) rotate(500deg); } }
+
+  /* 1: the door */
+  .wider { position: absolute; right: 0; top: 0; bottom: 0; width: 28px; display: grid; place-items: center; padding: 0; border: 0; border-left: 1px solid var(--rule); background: var(--sun); cursor: pointer; font-weight: 700; }
+  .narrow { position: relative; padding-right: 28px; }
+  .door { position: relative; overflow: hidden; background: var(--wall); border-bottom: 1px solid var(--rule); }
+  .door svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .leaf { transition: transform 0.8s ease; transform-origin: 78px 0; }
+  .is-open .leaf { transform: scaleX(0.16); }
+  /* 2: the column that is not there */
+  .gap { position: relative; padding: 0; border: 0; background: var(--soft); cursor: pointer; }
+  .gap::after { content: ''; position: absolute; z-index: 2; inset: -2px -14px; }
+  .seam { background: var(--soft); }
+  /* 3: the arrows */
+  .turn { place-items: start; padding: 9% 0 0 12%; }
+  .turn svg { width: 54%; height: 54%; transition: transform 0.2s ease; }
+  .fixed { background: var(--fixed); cursor: default; }
+  .fixed::before { content: '$'; position: absolute; right: 5px; top: 2px; font-size: 11px; font-weight: 700; color: var(--soft); }
+  .hole { background: var(--night); color: var(--white); font-size: 10px; font-weight: 700; }
+  .out { background: var(--way-out); }
+  .out svg { width: 64%; height: 64%; }
+  .trail { box-shadow: inset 0 0 0 3px var(--sun); }
+  /* 4: the bridge */
+  .deep { background: linear-gradient(var(--night-2), var(--night)); }
+  .deep .c, .deep .h { border-color: var(--lines); }
+  .stone { margin: 9% 7%; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); font-size: 16px; font-weight: 700; box-shadow: 0 4px 0 var(--shade); transition: opacity 0.2s, background 0.2s; }
+  .stage .stone:hover:not(:disabled) { background: var(--warm); }
+  .stone:disabled { cursor: default; opacity: 0.45; }
+  .stone.on { opacity: 1; background: var(--sun); }
+  /* 5: the cage */
+  .word { position: absolute; left: 0; right: 0; bottom: 4%; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .word div { display: flex; gap: 8px; }
+  .tile { width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 2px solid var(--ink); border-radius: 8px; background: var(--sun); font-size: 19px !important; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
+  .tile:disabled { cursor: default; opacity: 0.25; box-shadow: none; }
+  .slot { background: var(--paper); box-shadow: none; }
+  .slot:disabled { opacity: 1; border-style: dashed; }
+  .bars { transition: transform 1s ease; }
+  .is-open .bars { transform: translateY(-190px); }
+  .bit { animation: fall 3.4s linear infinite; transform-box: fill-box; }
+
+  .talk { flex: none; display: flex; align-items: center; gap: 10px; min-height: 58px; }
+  .face { flex: none; width: 48px; height: 48px; padding: 3px; border-radius: 12px; background: var(--paper); border: 2px solid var(--ink); }
+  .face svg { width: 100%; height: 100%; }
+  .bubble { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--board-border); border-radius: 12px; background: var(--board-bg); overflow-wrap: anywhere; }
+  .bubble b { margin-right: 4px; }
+  .actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .code { display: flex; gap: 8px; }
+  .code .t-field { width: 130px; }
+  .letters { margin-left: auto; display: flex; gap: 4px; }
+  .letters span { width: 24px; height: 24px; display: grid; place-items: center; border: 1.5px solid var(--ink); border-radius: 5px; background: var(--sun); color: var(--ink); font-weight: 800; }
+
+  .tabs { flex: none; display: flex; gap: 2px; border-top: 2px solid var(--board-border); }
+  .tabs button { flex: 1; min-width: 0; padding: 7px 4px; border: 1px solid var(--board-border); border-top: 0; border-radius: 0 0 8px 8px; background: var(--board-surface); color: var(--board-fg); font-size: var(--t-s, 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .tabs button[aria-current='true'] { background: var(--board-accent); border-color: var(--board-accent); color: var(--board-accent-fg); font-weight: 650; }
+  .tabs button:disabled { color: var(--board-muted); cursor: default; }
+  .error { flex: none; color: var(--board-danger); font-size: var(--t-s, 12px); }
+
+  @media (max-width: 420px) {
+    .stage { aspect-ratio: 5 / 4.3; font-size: 12px; }
+    .stone { font-size: 14px; }
+    .tabs button { padding-inline: 0; letter-spacing: -0.02em; }
+  }
+  @media (pointer: coarse) { .tabs button { min-height: 44px; } .tile { width: 46px; height: 46px; } }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<p class="tiny" id="tiny"></p>
+<div class="cover t-cover" id="cover">
+  <div class="pic art" id="pic" aria-hidden="true"></div>
+  <div class="lead"><p class="t-lead" id="lead"></p></div>
+  <p class="sub t-muted" id="sub"></p>
+</div>
+<main class="game t-detail" id="game" hidden>
+  <div class="fx" id="fx"><b id="cell"></b><i aria-hidden="true">ƒ</i><span id="formula"></span></div>
+  <div class="scroll">
+    <section class="stage art" id="stage"></section>
+    <div class="talk"><div class="face art" id="face" aria-hidden="true"></div><p class="bubble" id="said" role="status"></p></div>
+    <div class="actions" id="actions">
+      <form class="code" id="code" autocomplete="off" hidden><input class="t-field" id="code-text" maxlength="20"><button class="t-button t-primary" type="submit" id="code-go"></button></form>
+      <button class="t-button t-primary" id="go" type="button" hidden></button>
+      <button class="t-button t-primary" id="next" type="button" hidden></button>
+      <button class="t-button" id="back" type="button" hidden></button>
+      <button class="t-button" id="hint" type="button"></button>
+      <button class="t-button" id="again" type="button" hidden></button>
+      <span class="letters" id="letters" role="img" hidden></span>
+    </div>
+    <p class="error" id="error" role="status" hidden></p>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</main>
+
+<script>
+  // Data (dataVersion 1):
+  // { "solved": [ { "room": "door" | "gap" | "loop" | "bridge" | "cage", "on": "YYYY-MM-DD", "hints": number } ] }
+  // The rooms done, each once, with how many hints were taken there. The game alone writes it; a room opens
+  // when the one before it is done. Shared to edit, everyone plays the same game; whoever may only look
+  // plays on their own screen. To start over: { "solved": [] }.
+  const WORDS = {
+    en: {
+      staple: 'Staple', clip: 'Clip', lead: 'Free Clip from the sheet!', leadFree: 'Clip is free!', subNew: 'Open it to help Staple find her brother', sub: 'Room {n} of 5', subFree: 'His sister Staple got him out',
+      hint: 'Ask Clip for a hint', hintAgain: 'Another hint', next: 'Next room', finish: 'Get out of here', go: 'Off she goes', back: 'One stone back', open: 'Open', code: 'Code of the door', again: 'Play again', againSure: 'Really start over?',
+      tabDoor: 'Door', tabGap: 'Gap', tabLoop: 'Arrows', tabBridge: 'Bridge', tabCage: 'Cage', done: 'done', shut: 'still shut', letters: 'Letters found: {letters}', cellEmpty: 'empty', couldNotSave: 'Could not save: {reason}',
+      hello: 'It looks like you are stuck. Would you like help? ',
+      // 1
+      doorIntro: 'My brother Clip only wanted to help with a table. Now he is stuck in it! This door leads further in. But what is its code?', doorHead: 'Door', codeHead: 'Code', pantry: 'Pantry', cellar: 'Cellar', further: 'Further in', wider: 'Make column B wider',
+      doorWider: 'Oh! It is getting wider.', doorShown: 'There it is! It just did not fit into its cell.', doorWrong: 'The door does not budge.', doorHash: 'Very funny. That is exactly what it says there.', doorOther: 'That is the code of another door. I want to go further in.', doorEmpty: 'I need a code to type in.',
+      doorWin: 'Open! And there is a letter behind it: {letter}.', doorHint1: 'The code is right there in the sheet. It only has too little room.', doorHint2: 'Press the yellow arrows beside the B until the column is wide enough.',
+      // 2
+      gapIntro: 'Another lock. I searched every column for the key: A, B, C, E, F. Nothing!', gapButton: 'The thick line between C and E', gapFound: 'Column D! Somebody has hidden it. And there is the key!', gapKey: 'Got the key. Now for the lock.', gapLocked: 'Locked. A key would be nice.',
+      gapWin: 'Click! A letter was hanging on the key: {letter}.', gapHint1: 'Say the columns again, slowly.', gapHint2: 'There is no D. Press the thick line between C and E.',
+      coffee: 'Coffee stain', coffeeSay: 'A coffee stain. Older than I am.', plane: 'Paper plane', planeSay: 'A paper plane. Somebody had a long meeting.', plant: 'Potted plant', plantSay: 'The plant is made of plastic. It is still thirsty.', note: 'Note', noteSay: '“Final_v7_really_final”. Poor thing.', dust: 'Dust bunny', dustSay: 'A dust bunny. It says no key, only dust.', pencil: 'Pencil', pencilSay: 'A pencil stub. Chewed.', cup: 'Cup', cupSay: 'An empty cup. So that is where the stain is from.', lock: 'Lock', key: 'Key',
+      // 3
+      loopIntro: 'Here every cell sends me on to the next one. Press an arrow to turn it; the ones with a $ are fixed. Get me to the exit!', up: 'arrow up', right: 'arrow to the right', down: 'arrow down', left: 'arrow to the left', fixed: 'fixed', holeName: 'hole', exit: 'exit', ref: '#REF!',
+      loopRound: 'Round and round and … a circular reference! I feel sick.', loopHole: '#REF! There used to be a cell here. Back to the start.', loopEdge: 'The sheet ends here. That was close!', loopWin: 'I am through! And I picked up a letter on the way: {letter}.',
+      loopHint1: 'Think backwards: from which cells can she get to the exit at all?', loopHint2: 'She has to go along the top to column D first, then down, and one step back to C.',
+      // 4
+      bridgeIntro: 'A bridge of numbers. It holds only if my five stones make exactly 100: one from each column, and I can only jump to a stone next to me.', bridgeOff: 'The bridge says {sum}. It wants 100. Everybody back!', bridgeWin: 'Exactly 100! And a letter is stuck to the last stone: {letter}.',
+      bridgeHint1: 'She starts on row 3 and ends on row 3.', bridgeHint2: 'Her second stone is 33.', sum: 'SUM', of100: 'of 100', stone: '{cell}, {n}',
+      // 5
+      cageIntro: 'Clip! There you are!', cageAsk: 'Staple! The cage listens to a formula. It wants a word of four letters.', if_: 'IF', isOpen: '"open"', isShut: '"shut"', cageWrong: '“{word}”? The cage does not know that word.', cageTrap: '“{word}”? This is a spreadsheet, not the sea.', slot: 'Place {n}', slotEmpty: 'Place {n}, empty',
+      cageHint1: 'You found four letters. The order you found them in is a trap.', cageHint2: 'What do I want to be? Rhymes with “tree”.', cageWin: 'Free! I only wanted to ask whether they needed help …',
+      endSay: 'Next time you ask me first. Do you want to save the changes? I already did: one brother.', endHints: 'Freed with {n} hint.|Freed with {n} hints.', endNoHints: 'Freed without a single hint!',
+    },
+    de: {
+      staple: 'Tacki', clip: 'Klips', lead: 'Hol Klips aus der Tabelle!', leadFree: 'Klips ist frei!', subNew: 'Öffne sie und hilf Tacki, ihren Bruder zu finden', sub: 'Raum {n} von 5', subFree: 'Seine Schwester Tacki hat ihn rausgeholt',
+      hint: 'Klips um einen Tipp bitten', hintAgain: 'Noch ein Tipp', next: 'Nächster Raum', finish: 'Nichts wie raus', go: 'Los geht’s', back: 'Einen Stein zurück', open: 'Öffnen', code: 'Code der Tür', again: 'Nochmal spielen', againSure: 'Wirklich von vorn?',
+      tabDoor: 'Tür', tabGap: 'Lücke', tabLoop: 'Pfeile', tabBridge: 'Brücke', tabCage: 'Käfig', done: 'geschafft', shut: 'noch zu', letters: 'Gefundene Buchstaben: {letters}', cellEmpty: 'leer', couldNotSave: 'Nicht gespeichert: {reason}',
+      hello: 'Es sieht so aus, als kämst du nicht weiter. Brauchst du Hilfe? ',
+      doorIntro: 'Mein Bruder Klips wollte nur bei einer Tabelle helfen. Jetzt steckt er drin fest! Diese Tür führt weiter hinein. Aber wie ist ihr Code?', doorHead: 'Tür', codeHead: 'Code', pantry: 'Vorrat', cellar: 'Keller', further: 'Weiter', wider: 'Spalte B breiter machen',
+      doorWider: 'Oh! Sie wird breiter.', doorShown: 'Da ist er ja! Er hat nur nicht in die Zelle gepasst.', doorWrong: 'Die Tür rührt sich nicht.', doorHash: 'Sehr witzig. Genau das steht da.', doorOther: 'Das ist der Code von einer anderen Tür. Ich will weiter hinein.', doorEmpty: 'Ich brauche einen Code zum Eintippen.',
+      doorWin: 'Offen! Und dahinter liegt ein Buchstabe: {letter}.', doorHint1: 'Der Code steht in der Tabelle. Er hat nur zu wenig Platz.', doorHint2: 'Drück auf die gelben Pfeile neben dem B, bis die Spalte breit genug ist.',
+      gapIntro: 'Schon wieder ein Schloss. Ich habe jede Spalte nach dem Schlüssel abgesucht: A, B, C, E, F. Nichts!', gapButton: 'Die dicke Linie zwischen C und E', gapFound: 'Spalte D! Die hat jemand ausgeblendet. Und da ist der Schlüssel!', gapKey: 'Ich hab den Schlüssel. Jetzt zum Schloss.', gapLocked: 'Zu. Ein Schlüssel wäre schön.',
+      gapWin: 'Klick! Am Schlüssel hing ein Buchstabe: {letter}.', gapHint1: 'Sag die Spalten nochmal auf, ganz langsam.', gapHint2: 'Das D fehlt. Drück auf die dicke Linie zwischen C und E.',
+      coffee: 'Kaffeefleck', coffeeSay: 'Ein Kaffeefleck. Älter als ich.', plane: 'Papierflieger', planeSay: 'Ein Papierflieger. Da war wohl eine Besprechung sehr lang.', plant: 'Topfpflanze', plantSay: 'Die Pflanze ist aus Plastik. Durst hat sie trotzdem.', note: 'Zettel', noteSay: '„Endgültig_v7_wirklich_endgültig“. Armes Ding.', dust: 'Wollmaus', dustSay: 'Eine Wollmaus. Kein Schlüssel, nur Staub.', pencil: 'Bleistift', pencilSay: 'Ein Bleistiftstummel. Angeknabbert.', cup: 'Tasse', cupSay: 'Eine leere Tasse. Daher also der Fleck.', lock: 'Schloss', key: 'Schlüssel',
+      loopIntro: 'Hier schickt mich jede Zelle zur nächsten. Drück auf einen Pfeil, um ihn zu drehen; die mit $ sind fest. Bring mich zum Ausgang!', up: 'Pfeil nach oben', right: 'Pfeil nach rechts', down: 'Pfeil nach unten', left: 'Pfeil nach links', fixed: 'fest', holeName: 'Loch', exit: 'Ausgang', ref: '#BEZUG!',
+      loopRound: 'Immer im Kreis und im Kreis und … ein Zirkelbezug! Mir ist schlecht.', loopHole: '#BEZUG! Hier war mal eine Zelle. Zurück zum Anfang.', loopEdge: 'Hier hört die Tabelle auf. Das war knapp!', loopWin: 'Ich bin durch! Und unterwegs lag ein Buchstabe: {letter}.',
+      loopHint1: 'Denk rückwärts: Von welchen Zellen kommt sie überhaupt zum Ausgang?', loopHint2: 'Sie muss erst oben entlang bis Spalte D, dann nach unten und einen Schritt zurück nach C.',
+      bridgeIntro: 'Eine Brücke aus Zahlen. Sie hält nur, wenn meine fünf Steine genau 100 ergeben: aus jeder Spalte einer, und ich kann nur auf einen Stein direkt neben mir springen.', bridgeOff: 'Die Brücke sagt {sum}. Sie will 100. Alles zurück!', bridgeWin: 'Genau 100! Und am letzten Stein klebt ein Buchstabe: {letter}.',
+      bridgeHint1: 'Sie fängt in Zeile 3 an und hört in Zeile 3 auf.', bridgeHint2: 'Ihr zweiter Stein ist die 33.', sum: 'SUMME', of100: 'von 100', stone: '{cell}, {n}',
+      cageIntro: 'Klips! Da bist du ja!', cageAsk: 'Tacki! Der Käfig hört auf eine Formel. Er will ein Wort mit vier Buchstaben.', if_: 'WENN', isOpen: '"offen"', isShut: '"zu"', cageWrong: '„{word}“? Das Wort kennt der Käfig nicht.', cageTrap: '„{word}“? Ich bin doch keine Banane.', slot: 'Platz {n}', slotEmpty: 'Platz {n}, leer',
+      cageHint1: 'Ihr habt vier Buchstaben gefunden. Die Reihenfolge, in der ihr sie gefunden habt, ist eine Falle.', cageHint2: 'Was will ich sein? Reimt sich auf „drei“.', cageWin: 'Frei! Dabei wollte ich nur fragen, ob jemand Hilfe braucht …',
+      endSay: 'Nächstes Mal fragst du erst mich. Möchtest du die Änderungen speichern? Hab ich schon: ein Bruder.', endHints: 'Befreit mit {n} Tipp.|Befreit mit {n} Tipps.', endNoHints: 'Befreit ganz ohne Tipp!',
+    },
+  };
+  // The page's language where the board says it, else the browser's.
+  const lang = /^de\b/i.test(board.lang || navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values = {}) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const today = () => new Date().toLocaleDateString('en-CA');   // the viewer's local date
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms) => new Promise((done) => setTimeout(done, calm ? Math.min(ms, 60) : ms));
+  const at = (x, y) => `${'ABCDEF'[x]}${y + 1}`;
+
+  // ------------------------------------------------------------ the drawings (no text of a person ever goes in here)
+  const INK = 'var(--ink)';
+  const eyes = (x1, x2, y, r, mood) => (mood === 'dizzy'
+    ? [x1, x2].map((x) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--white)" stroke="${INK}" stroke-width="1.8"/><path d="M${x - r / 2} ${y - r / 2}l${r} ${r}M${x + r / 2} ${y - r / 2}l${-r} ${r}" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>`)
+    : [x1, x2].map((x) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--white)" stroke="${INK}" stroke-width="1.8"/><circle cx="${x + 1.2}" cy="${y + (mood === 'sad' ? 1.4 : 0.4)}" r="${r * 0.48}" fill="${INK}"/><circle cx="${x + 2}" cy="${y - 1}" r="${r * 0.16}" fill="var(--white)"/>`)).join('');
+  const mouth = (x, y, mood) => (mood === 'happy' ? `<path d="M${x - 5} ${y}q5 6 10 0z" fill="var(--coral)" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`
+    : mood === 'sad' ? `<path d="M${x - 4} ${y + 3}q4 -4 8 0" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>`
+    : `<path d="M${x - 4} ${y}q4 4 8 0" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>`);
+  /** Staple, on her two legs, with a bow; 64 by 64. */
+  const staple = (mood = 'fine') => `<g class="bob">
+    <path d="M8 58V20Q8 9 19 9H45Q56 9 56 20V58H46V36H18V58Z" fill="var(--steel)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M12.5 54V21Q12.5 13 20 13H40" fill="none" stroke="var(--shine)" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M6 58h13M45 58h13" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>
+    ${eyes(25, 39, 21, 5.6, mood)}${mouth(32, 29, mood)}
+    <circle cx="17.5" cy="29" r="2.4" fill="var(--coral)" opacity=".55"/><circle cx="46.5" cy="29" r="2.4" fill="var(--coral)" opacity=".55"/>
+    <path d="M46 9l-9 -6v11zM46 9l9 -6v11z" fill="var(--sun)" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><circle cx="46" cy="9" r="2.8" fill="var(--sun)" stroke="${INK}" stroke-width="2"/></g>`;
+  /** Clip, her brother: one bent wire, round glasses; 64 by 64. */
+  const WIRE = 'M41 27V46a8.5 8.5 0 0 1 -17 0V17a11.5 11.5 0 0 1 23 0V46a14.5 14.5 0 0 1 -29 0V25';
+  const clip = (mood = 'fine') => `<g class="bob" style="animation-delay:-1.1s">
+    <path d="${WIRE}" fill="none" stroke="${INK}" stroke-width="9.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${WIRE}" fill="none" stroke="var(--clip)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${eyes(26, 42, 22, 6.4, mood)}
+    <path d="M32.4 21.5q1.6 -1.6 3.2 0" fill="none" stroke="${INK}" stroke-width="2"/>${mouth(34, 34, mood)}</g>`;
+  const svg = (inner, box = '0 0 64 64', extra = '') => `<svg viewBox="${box}" ${extra} aria-hidden="true">${inner}</svg>`;
+  const placed = (who, x, y, size) => `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 64 64">${who}</svg>`;
+  const line = `fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"`;
+  const THINGS = {
+    coffee: `<ellipse cx="32" cy="34" rx="20" ry="18" fill="none" stroke="var(--stain)" stroke-width="5" opacity=".6"/><circle cx="54" cy="14" r="3.5" fill="var(--stain)" opacity=".6"/>`,
+    plane: `<path d="M6 32L58 10L42 54L30 38Z" fill="var(--white)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><path d="M58 10L30 38V52L36 44" ${line}/>`,
+    plant: `<path d="M32 40C10 34 14 14 18 10C30 16 32 28 32 40C34 24 44 16 54 18C54 32 44 40 32 40Z" fill="var(--clip)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 40H44L41 58H23Z" fill="var(--coral)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>`,
+    note: `<path d="M10 10H54V42L42 54H10Z" fill="var(--sun)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><path d="M54 42H42V54M18 22H46M18 31H40M18 40H32" ${line}/>`,
+    dust: `<path d="M12 44q-6 -8 4 -12q-2 -12 10 -10q6 -10 14 0q12 -2 10 10q10 6 0 14q-4 8 -14 4q-8 6 -14 0q-8 2 -10 -6z" fill="var(--dust)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>${eyes(26, 38, 34, 4, 'fine')}`,
+    pencil: `<path d="M12 52L16 38L44 10L54 20L26 48Z" fill="var(--sun)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 38L26 48M38 16L48 26" ${line}/>`,
+    cup: `<path d="M12 18H44V42Q44 54 32 54H24Q12 54 12 42Z" fill="var(--white)" stroke="${INK}" stroke-width="2.4"/><path d="M44 24H50Q56 24 56 32T48 40H44" ${line}/><path d="M12 28H44" stroke="var(--coral)" stroke-width="5"/>`,
+    lock: `<path d="M20 30V20a12 12 0 0 1 24 0V30" fill="none" stroke="${INK}" stroke-width="6"/><rect x="12" y="28" width="40" height="28" rx="6" fill="var(--coral)" stroke="${INK}" stroke-width="2.4"/><path d="M32 38V47" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`,
+    key: `<circle cx="20" cy="32" r="12" fill="var(--sun)" stroke="${INK}" stroke-width="2.4"/><circle cx="17" cy="32" r="4" fill="var(--paper)" stroke="${INK}" stroke-width="2.4"/><path d="M32 29H58V35H54V42H48V35H32Z" fill="var(--sun)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>`,
+    arrow: `<path d="M8 25H34V12L58 32L34 52V39H8Z" fill="var(--steel)" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>`,
+    exit: `<path d="M14 58V8H50V58Z" fill="var(--night)" stroke="${INK}" stroke-width="2.6"/><path d="M14 8L36 14V62L14 58Z" fill="var(--clip)" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><circle cx="30" cy="37" r="2.6" fill="var(--sun)"/>`,
+  };
+  const paperLines = (w, h, step, color) => {
+    let d = '';
+    for (let x = step; x < w; x += step) d += `M${x} 0V${h}`;
+    for (let y = step; y < h; y += step) d += `M0 ${y}H${w}`;
+    return `<path d="${d}" stroke="${color}" stroke-width="1" fill="none"/>`;
+  };
+  const cage = (x, y, size, mood) => {
+    const bars = [0, 1, 2, 3, 4, 5].map((i) => `<path d="M${x + 6 + i * (size - 12) / 5} ${y}V${y + size}" stroke="${INK}" stroke-width="7"/><path d="M${x + 5 + i * (size - 12) / 5} ${y}V${y + size}" stroke="var(--steel)" stroke-width="2.6"/>`).join('');
+    return `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="var(--shade)"/>${placed(clip(mood), x + size * 0.14, y + size * 0.16, size * 0.78)}<g class="bars">${bars}</g>
+      <rect x="${x - 6}" y="${y - 9}" width="${size + 12}" height="13" rx="4" fill="var(--steel)" stroke="${INK}" stroke-width="2.4"/><rect x="${x - 6}" y="${y + size - 4}" width="${size + 12}" height="13" rx="4" fill="var(--steel)" stroke="${INK}" stroke-width="2.4"/>`;
+  };
+  const confetti = (w) => Array.from({ length: 22 }, (_, i) => `<rect class="bit" x="${(i * 97) % w}" y="${-10 + (i * 53) % 220 - (calm ? 0 : 60)}" width="7" height="11" rx="1.5" fill="var(--${['sun', 'coral', 'clip', 'steel'][i % 4]})" style="animation-delay:${-(i * 0.37) % 3.4}s"/>`).join('');
+  function coverPicture(free) {
+    return svg(`<rect width="360" height="190" fill="var(--night)"/>${paperLines(360, 190, 30, 'var(--lines)')}
+      <path d="M0 160H360V190H0Z" fill="var(--night-2)"/>${free ? confetti(360) : ''}
+      ${free ? `${placed(staple('happy'), 92, 74, 92)}${placed(clip('happy'), 178, 70, 96)}`
+        : `<path d="M128 140q30 -34 78 -14" fill="none" stroke="var(--sun)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>${placed(staple('sad'), 40, 74, 92)}${cage(216, 48, 108, 'sad')}`}`, '0 0 360 190', 'preserveAspectRatio="xMidYMid slice"');
+  }
+
+  // ------------------------------------------------------------ data
+  const IDS = ['door', 'gap', 'loop', 'bridge', 'cage'];
+  const TABS = { door: T.tabDoor, gap: T.tabGap, loop: T.tabLoop, bridge: T.tabBridge, cage: T.tabCage };
+  /** The letter behind each room, in the order they are found: together a word that is a trap (REEF, REIF). */
+  const LETTERS = lang === 'de' ? ['R', 'E', 'I', 'F'] : ['R', 'E', 'E', 'F'];
+  const FREE = lang === 'de' ? 'FREI' : 'FREE';
+  const asObject = (data) => (data && typeof data === 'object' && !Array.isArray(data) ? data : {});
+  // Never changes `data`. Rooms count from the first on without a gap, each once.
+  function solvedOf(data) {
+    const list = Array.isArray(asObject(data).solved) ? asObject(data).solved : [];
+    const done = [];
+    for (const id of IDS) {
+      const entry = list.find((s) => s && s.room === id);
+      if (!entry) break;
+      done.push({ ...entry, hints: Number.isInteger(entry.hints) && entry.hints > 0 ? entry.hints : 0 });
+    }
+    return done;
+  }
+  let stored = [];
+  let pending = [];   // own changes on their way (board.update)
+  let loaded = false;
+  let mine = [];      // what somebody who may only look has solved, on their screen
+  let errorTimer;
+  const solved = () => (board.readOnly ? mine : pending.reduce((list, own) => own.fn(list), stored));
+
+  function change(fn) {
+    if (board.readOnly) {
+      mine = fn(mine);
+      return show();
+    }
+    const own = { fn, seen: [], stored: false };
+    pending.push(own);
+    show();
+    board.update((data) => ({ ...asObject(data), solved: fn(solvedOf(data)) }))
+      .then((value) => {
+        own.stored = true;
+        own.json = JSON.stringify(value);
+        if (!own.seen.includes(own.json)) return;
+        pending = pending.slice(pending.indexOf(own) + 1);   // the ones before it are stored with it
+        show();
+      })
+      .catch((err) => {
+        pending = pending.filter((p) => p !== own);
+        show();
+        $('error').textContent = fill(T.couldNotSave, { reason: err && err.message ? err.message : err });
+        $('error').hidden = false;
+        clearTimeout(errorTimer);
+        errorTimer = setTimeout(() => { $('error').hidden = true; }, 5000);
+      });
+  }
+
+  // ------------------------------------------------------------ the room one is in
+  let room = null;          // its id, or 'end'
+  let visit = 0;            // counts the rooms entered: what a walk still under way belongs to
+  const hintsTaken = {};    // room id → how many, on this screen
+  const stage = $('stage');
+  const isDone = (id) => solved().some((s) => s.room === id);
+
+  function say(who, text, mood = 'fine') {
+    $('face').innerHTML = svg(who === 'clip' ? clip(mood) : staple(mood));
+    const name = document.createElement('b');
+    name.textContent = `${T[who]}:`;
+    $('said').replaceChildren(name, ` ${text}`);
+  }
+  function formula(cell, text) {
+    $('cell').textContent = cell;
+    $('formula').textContent = text;
+  }
+  const el = (tag, className, text) => {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    if (tag === 'button') e.type = 'button';
+    return e;
+  };
+  const again = (target, name) => { target.classList.remove(name); void target.offsetWidth; target.classList.add(name); };
+  /** A sheet: the letters on top, the numbers at the side, and what `cell(x, y)` gives for each place. */
+  function sheet(names, columns, cell) {
+    const grid = el('div', 'grid');
+    grid.style.gridTemplateColumns = `24px ${columns}`;
+    const corner = el('span', 'h');
+    const heads = names.map((name) => (typeof name === 'string' ? el('span', 'h', name) : name));
+    grid.append(corner, ...heads);
+    for (let y = 0; y < 4; y++) grid.append(el('span', 'h', String(y + 1)), ...names.map((_, x) => cell(x, y)).filter(Boolean));
+    return grid;
+  }
+  const actor = (mood) => {
+    const a = el('div', 'actor');
+    a.innerHTML = svg(staple(mood));
+    a.setAttribute('aria-hidden', 'true');
+    return a;
+  };
+  /** Puts somebody on a cell; they stand there also when the frame changes its size. */
+  function stand(who, target, small) {
+    who.on = target;
+    who.small = small;
+    const box = target.getBoundingClientRect();
+    const all = stage.getBoundingClientRect();
+    if (!box.width) return;
+    const size = Math.min(box.width, box.height) * (small ? 0.6 : 0.92);
+    const [right, down] = small ? [box.width - size, box.height - size] : [(box.width - size) / 2, (box.height - size) / 2];
+    who.style.width = who.style.height = `${size}px`;
+    who.style.transform = `translate(${box.left - all.left - stage.clientLeft + right}px, ${box.top - all.top - stage.clientTop + down}px)`;
+  }
+  new ResizeObserver(() => { for (const a of stage.querySelectorAll('.actor')) if (a.on) stand(a, a.on, a.small); }).observe(stage);
+
+  function win(text, mood = 'happy', who = 'staple') {
+    const id = room;
+    const letter = LETTERS[IDS.indexOf(id)];
+    const entry = { room: id, on: today(), hints: hintsTaken[id] ?? 0 };
+    change((list) => (list.some((s) => s.room === id) ? list : [...list, entry]));
+    say(who, fill(text, { letter }), mood);
+    $('next').focus();
+  }
+
+  const ROOMS = {
+    // The code is there, but its column is too narrow: a sheet shows #### then.
+    door: {
+      hints: [T.doorHint1, T.doorHint2],
+      enter(done) {
+        const WIDTHS = ['66px', '84px', '104px'];
+        const SHOWS = ['##', '####', '1048576'];
+        let width = done ? 2 : 0;
+        const head = el('span', 'h', 'B');
+        head.className = `h${done ? '' : ' narrow'}`;
+        const more = el('button', 'wider', '↔');
+        more.setAttribute('aria-label', T.wider);
+        more.title = T.wider;
+        const number = el('span', 'c num');
+        const texts = [[T.doorHead, T.codeHead], [T.pantry, '12'], [T.cellar, '07'], [T.further, null]];
+        const door = el('div', 'door');
+        door.style.gridRow = '2 / 6';
+        door.style.gridColumn = '4';
+        door.innerHTML = svg(`<rect x="22" y="20" width="58" height="104" fill="var(--night)"/><path d="M22 124L36 104H66L80 124Z" fill="var(--sun)" opacity=".5"/><g class="leaf"><rect x="22" y="20" width="58" height="104" fill="var(--coral)" stroke="${INK}" stroke-width="2.4"/><path d="M30 30H72V64H30ZM30 74H72V114H30Z" fill="none" stroke="${INK}" stroke-width="1.8" opacity=".5"/><circle cx="31" cy="69" r="3.4" fill="var(--sun)" stroke="${INK}" stroke-width="1.8"/></g><path d="M22 124V20H80V124" ${line}/><path d="M0 124H150V150H0Z" fill="var(--rule)"/><path d="M0 124H150" ${line}/>${placed(staple(done ? 'happy' : 'fine'), 88, 72, 54)}`, '0 0 150 150', 'preserveAspectRatio="xMidYMax meet"');
+        const grid = sheet(['A', head, 'C'], '', (x, y) => {
+          if (x === 2) return y === 0 ? door : null;
+          if (x === 1 && y === 3) return number;
+          return el('span', `c ${x === 1 && y > 0 ? 'num' : 'text'}`, texts[y][x]);
+        });
+        const draw = () => {
+          grid.style.gridTemplateColumns = `24px minmax(62px, 0.8fr) ${WIDTHS[width]} 1.6fr`;
+          number.textContent = SHOWS[width];
+          more.hidden = width === 2;
+          head.classList.toggle('narrow', width < 2);
+        };
+        head.append(more);
+        more.addEventListener('click', () => {
+          width++;
+          draw();
+          say('staple', width === 2 ? T.doorShown : T.doorWider, width === 2 ? 'happy' : 'fine');
+          if (width === 2) $('code-text').focus();
+        });
+        draw();
+        stage.append(grid);
+        door.classList.toggle('is-open', done);
+        formula('B4', done ? '1048576' : '=2^20');
+        say('staple', done ? fill(T.doorWin, { letter: LETTERS[0] }) : T.doorIntro, done ? 'happy' : 'sad');
+        $('code').hidden = done;
+        $('code-text').value = '';
+        this.tried = (text) => {
+          const code = text.replace(/[\s.,'’]/g, '');
+          if (code === '1048576') {
+            door.classList.add('is-open');
+            $('code').hidden = true;
+            return win(T.doorWin);
+          }
+          again(door, 'shake');
+          say('staple', !code ? T.doorEmpty : /^#+$/.test(code) ? T.doorHash : ['12', '07', '7'].includes(code) ? T.doorOther : T.doorWrong, 'sad');
+        };
+      },
+    },
+    // One column is hidden: its letter is missing, and the line there is thicker.
+    gap: {
+      hints: [T.gapHint1, T.gapHint2],
+      enter(done) {
+        const things = { A2: 'coffee', B1: 'plane', C3: 'plant', E1: 'note', E3: 'dust', A4: 'cup', F2: 'pencil', F4: 'lock' };
+        let hasKey = done;
+        let shown = done;
+        const gap = shown ? el('span', 'h', 'D') : el('button', 'gap');
+        if (!shown) {
+          gap.setAttribute('aria-label', T.gapButton);
+          gap.addEventListener('click', () => { shown = true; build(); say('staple', T.gapFound, 'happy'); stage.querySelector('[data-thing="key"]').focus(); });
+        }
+        const thing = (name) => {
+          const b = el('button', 'c');
+          b.dataset.thing = name;
+          b.innerHTML = svg(THINGS[name]);
+          b.setAttribute('aria-label', T[name]);
+          b.addEventListener('click', () => {
+            if (name === 'key') {
+              hasKey = true;
+              b.replaceWith(el('span', 'c'));
+              formula('D2', T.key);
+              say('staple', T.gapKey, 'happy');
+              return stage.querySelector('[data-thing="lock"]').focus();
+            }
+            if (name !== 'lock') return say('staple', T[`${name}Say`]);
+            if (isDone('gap')) return;
+            if (!hasKey) { again(b, 'shake'); return say('staple', T.gapLocked, 'sad'); }
+            win(T.gapWin);
+          });
+          return b;
+        };
+        const build = () => {
+          const names = ['A', 'B', 'C', shown ? 'D' : gap, 'E', 'F'];
+          stage.querySelector('.grid')?.remove();
+          stage.append(sheet(names, `1fr 1fr 1fr ${shown ? '1fr' : '7px'} 1fr 1fr`, (x, y) => {
+            if (x === 3) return !shown ? el('span', 'seam') : y === 1 && !hasKey ? thing('key') : el('span', 'c');
+            const name = things[at(x, y)];
+            return name ? thing(name) : el('span', 'c');
+          }));
+          if (shown && !hasKey) stage.querySelector('[data-thing="key"] svg').classList.add('pop');
+        };
+        build();
+        formula('F4', T.lock);
+        say('staple', done ? fill(T.gapWin, { letter: LETTERS[1] }) : T.gapIntro, done ? 'happy' : 'sad');
+      },
+    },
+    // Every cell sends her on. One way leads to the exit; the arrows with a $ cannot be turned.
+    loop: {
+      hints: [T.loopHint1, T.loopHint2],
+      W: 5,
+      holes: [11, 14, 16],
+      fixed: { 2: 1, 4: 1, 6: 2, 7: 2, 13: 1 },
+      start: { 0: 2, 1: 2, 3: 1, 5: 0, 8: 2, 9: 3, 10: 1, 12: 3, 15: 1, 17: 0, 18: 3 },
+      exit: 19,
+      /** Where the arrows lead from A1: the cells in order, and how it ends. */
+      walk(turned) {
+        const way = [0];
+        for (;;) {
+          const k = way.at(-1);
+          if (k === this.exit) return { way, end: 'exit' };
+          const d = this.fixed[k] ?? turned[k];
+          const x = (k % this.W) + [0, 1, 0, -1][d];
+          const y = Math.floor(k / this.W) + [-1, 0, 1, 0][d];
+          if (x < 0 || y < 0 || x >= this.W || y > 3) return { way, end: 'edge' };
+          const next = y * this.W + x;
+          if (this.holes.includes(next)) return { way: [...way, next], end: 'hole' };
+          if (way.includes(next)) return { way: [...way, next], end: 'round' };
+          way.push(next);
+        }
+      },
+      enter(done) {
+        const turned = done ? { ...this.start, 0: 1, 1: 1, 3: 2, 8: 3, 12: 2, 17: 1, 18: 1 } : { ...this.start };
+        const DIRS = [T.up, T.right, T.down, T.left];
+        const cells = [];
+        let walking = false;
+        const point = (k) => {
+          const d = this.fixed[k] ?? turned[k];
+          // Turned on and on in one direction, so that the arrow never spins back.
+          cells[k].firstElementChild.style.transform = `rotate(${(d - 1) * 90}deg)`;
+          cells[k].setAttribute('aria-label', `${at(k % 5, Math.floor(k / 5))}, ${DIRS[((d % 4) + 4) % 4]}${k in this.fixed ? `, ${T.fixed}` : ''}`);
+        };
+        const grid = sheet(['A', 'B', 'C', 'D', 'E'], 'repeat(5, minmax(0, 1fr))', (x, y) => {
+          const k = y * 5 + x;
+          if (this.holes.includes(k)) return (cells[k] = el('span', 'c hole', T.ref));
+          if (k === this.exit) {
+            cells[k] = el('span', 'c out');
+            cells[k].innerHTML = svg(THINGS.exit);
+            return cells[k];
+          }
+          const b = (cells[k] = el(k in this.fixed ? 'span' : 'button', `c turn${k in this.fixed ? ' fixed' : ''}`));
+          b.innerHTML = svg(THINGS.arrow);
+          if (k in this.fixed) b.setAttribute('role', 'img');
+          else {
+            b.addEventListener('click', () => {
+              if (walking || isDone('loop')) return;
+              turned[k]++;
+              for (const c of cells) c.classList.remove('trail');
+              point(k);
+            });
+          }
+          return b;
+        });
+        stage.append(grid);
+        cells.forEach((c, k) => { if (c.classList.contains('turn')) point(k); });
+        const her = actor(done ? 'happy' : 'fine');
+        stage.append(her);
+        stand(her, cells[done ? this.exit : 0], true);
+        formula('A1', done ? '=E4' : '=A1');
+        say('staple', done ? fill(T.loopWin, { letter: LETTERS[2] }) : T.loopIntro, done ? 'happy' : 'fine');
+        $('go').hidden = done;
+        const face = (mood) => { her.innerHTML = svg(staple(mood)); };
+        this.go = async () => {
+          if (walking) return;
+          walking = true;
+          $('go').disabled = true;
+          const here = visit;
+          for (const c of cells) c.classList.remove('trail');
+          const { way, end } = this.walk(Object.fromEntries(Object.entries(turned).map(([k, d]) => [k, d % 4])));
+          face('fine');
+          for (const k of way) {
+            stand(her, cells[k], true);
+            again(her, 'hop');
+            cells[k].classList.add('trail');
+            formula(at(k % 5, Math.floor(k / 5)), `=${at(k % 5, Math.floor(k / 5))}`);
+            await wait(330);
+            if (visit !== here) return;
+          }
+          walking = false;
+          $('go').disabled = false;
+          if (end === 'exit') {
+            face('happy');
+            $('go').hidden = true;
+            return win(T.loopWin);
+          }
+          face('dizzy');
+          again(her, end === 'edge' ? 'shake' : 'spin');
+          say('staple', { round: T.loopRound, hole: T.loopHole, edge: T.loopEdge }[end], 'dizzy');
+          await wait(1100);
+          if (visit !== here || walking) return;
+          face('fine');
+          stand(her, cells[0], true);
+        };
+      },
+    },
+    // Five stones, one from each column, each beside the last: exactly one way makes 100.
+    bridge: {
+      hints: [T.bridgeHint1, T.bridgeHint2],
+      stones: [[18, 10, 11, 12, 26], [31, 31, 11, 34, 25], [19, 30, 9, 8, 16], [32, 33, 13, 23, 26]],
+      way: [2, 3, 2, 3, 2],
+      enter(done) {
+        const cells = [];
+        let way = done ? [...this.way] : [];
+        const her = actor(done ? 'happy' : 'fine');
+        const sum = () => way.reduce((n, y, x) => n + this.stones[y][x], 0);
+        const draw = () => {
+          const x = way.length;
+          for (const [i, b] of cells.entries()) {
+            const [bx, by] = [i % 5, Math.floor(i / 5)];
+            b.classList.toggle('on', way[bx] === by);
+            b.setAttribute('aria-pressed', String(way[bx] === by));
+            b.disabled = done || bx !== x || (x > 0 && Math.abs(by - way[x - 1]) > 1);
+          }
+          formula(x ? at(x - 1, way[x - 1]) : 'A1', `=${T.sum}(${way.map((y, i) => this.stones[y][i]).join(lang === 'de' ? ';' : ',')}) → ${sum()} ${T.of100}`);
+          $('back').hidden = done || !x;
+          her.style.visibility = x ? '' : 'hidden';
+          if (x) stand(her, cells[way[x - 1] * 5 + x - 1]);
+        };
+        const grid = sheet(['A', 'B', 'C', 'D', 'E'], 'repeat(5, minmax(0, 1fr))', (x, y) => {
+          const b = el('button', 'c stone', String(this.stones[y][x]));
+          b.setAttribute('aria-label', fill(T.stone, { cell: at(x, y), n: this.stones[y][x] }));
+          b.addEventListener('click', async () => {
+            way.push(y);
+            draw();
+            again(her, 'hop');
+            if (way.length < 5) return cells.find((c) => !c.disabled)?.focus();
+            const total = sum();
+            if (total === 100) {
+              done = true;
+              draw();
+              return win(T.bridgeWin);
+            }
+            const here = visit;
+            say('staple', fill(T.bridgeOff, { sum: total }), 'dizzy');
+            again(grid, 'shake');
+            $('back').hidden = true;
+            await wait(1000);
+            if (visit !== here || way.length < 5) return;
+            way = [];
+            draw();
+            cells.find((c) => !c.disabled)?.focus();
+          });
+          cells[y * 5 + x] = b;
+          return b;
+        });
+        grid.classList.add('deep');
+        her.style.marginTop = '-3%';
+        her.style.opacity = '0.85';
+        stage.append(grid, her);
+        draw();
+        say('staple', done ? fill(T.bridgeWin, { letter: LETTERS[3] }) : T.bridgeIntro, done ? 'happy' : 'fine');
+        this.back = () => { way.pop(); draw(); if (!way.length) cells.find((c) => !c.disabled)?.focus(); };
+      },
+    },
+    // The four letters make the word; in the order they were found they are a trap.
+    cage: {
+      hints: [T.cageHint1, T.cageHint2],
+      enter(done) {
+        const picture = (open) => svg(`<rect width="360" height="266" fill="var(--night)"/>${paperLines(360, 266, 30, 'var(--lines)')}<path d="M0 150H360V266H0Z" fill="var(--night-2)"/><path d="M180 0L120 156H300Z" fill="var(--sun)" opacity=".13"/>${placed(staple(open ? 'happy' : 'sad'), 40, 72, 88)}${cage(188, 34, 122, open ? 'happy' : 'sad')}`, '0 0 360 266', 'class="full" preserveAspectRatio="xMidYMin slice"');
+        const scene = el('div', done ? 'is-open' : '');
+        scene.innerHTML = picture(done);
+        stage.append(scene);
+        formula('A1', done ? T.isOpen.replaceAll('"', '') : '');
+        if (done) return say('clip', T.cageWin, 'happy');
+        const sep = lang === 'de' ? ';' : ',';
+        let put = [];   // which letters (by their place in LETTERS) are in the slots
+        const box = el('div', 'word');
+        const slots = el('div');
+        const tiles = el('div');
+        box.append(slots, tiles);
+        stage.append(box);
+        const draw = () => {
+          const focus = document.activeElement?.dataset?.key;
+          slots.replaceChildren(...[0, 1, 2, 3].map((n) => {
+            const b = el('button', 'tile slot', put[n] === undefined ? '' : LETTERS[put[n]]);
+            b.disabled = put[n] === undefined;
+            b.dataset.key = `s${n}`;
+            b.setAttribute('aria-label', b.disabled ? fill(T.slotEmpty, { n: n + 1 }) : `${fill(T.slot, { n: n + 1 })}: ${LETTERS[put[n]]}`);
+            b.addEventListener('click', () => { put.splice(n, 1); draw(); });
+            return b;
+          }));
+          tiles.replaceChildren(...LETTERS.map((letter, i) => {
+            const b = el('button', 'tile', letter);
+            b.disabled = put.includes(i);
+            b.dataset.key = `t${i}`;
+            b.addEventListener('click', () => { put.push(i); draw(); if (put.length === 4) judge(); });
+            return b;
+          }));
+          formula('A1', `=${T.if_}(A1="${[0, 1, 2, 3].map((n) => (put[n] === undefined ? '_' : LETTERS[put[n]])).join('')}"${sep}${T.isOpen}${sep}${T.isShut})`);
+          const to = focus && box.querySelector(`[data-key="${focus}"]`);
+          (to && !to.disabled ? to : focus ? box.querySelector('.tile:not(.slot):not(:disabled)') : null)?.focus();
+        };
+        const judge = async () => {
+          const word = put.map((i) => LETTERS[i]).join('');
+          const here = visit;
+          if (word === FREE) {
+            box.remove();
+            scene.innerHTML = picture(false);
+            void scene.offsetWidth;
+            scene.classList.add('is-open');
+            return win(T.cageWin, 'happy', 'clip');
+          }
+          say('clip', fill(word === LETTERS.join('') ? T.cageTrap : T.cageWrong, { word }), 'sad');
+          again(slots, 'shake');
+          await wait(900);
+          if (visit !== here || put.length < 4) return;
+          put = [];
+          draw();
+          tiles.firstElementChild.focus();
+        };
+        draw();
+        say('staple', T.cageIntro, 'happy');
+        const here = visit;
+        wait(1500).then(() => { if (visit === here && !put.length && !(hintsTaken.cage > 0)) say('clip', T.cageAsk, 'sad'); });
+      },
+    },
+    end: {
+      hints: [],
+      enter() {
+        stage.innerHTML = svg(`<rect width="360" height="266" fill="var(--sky)"/><circle cx="300" cy="52" r="26" fill="var(--sun)" stroke="${INK}" stroke-width="2.4"/><path d="M0 196q90 -40 180 -8t180 -6V266H0Z" fill="var(--grass)" stroke="${INK}" stroke-width="2.4"/>
+          <g transform="rotate(-7 60 170)"><rect x="18" y="110" width="78" height="100" fill="var(--paper)" stroke="${INK}" stroke-width="2.4"/>${`<path d="M18 130H96M18 150H96M18 170H96M18 190H96M44 110V210M70 110V210" stroke="var(--rule)" stroke-width="2"/>`}<path d="M44 210V166H78V210Z" fill="var(--night)" stroke="${INK}" stroke-width="2.4"/></g>
+          ${placed(staple('happy'), 128, 116, 100)}${placed(clip('happy'), 222, 110, 106)}${confetti(360)}`, '0 0 360 266', 'class="full" preserveAspectRatio="xMidYMid slice"');
+        const hints = solved().reduce((n, s) => n + s.hints, 0);
+        const [one, other] = T.endHints.split('|');
+        formula('XFD1048576', hints ? fill(new Intl.PluralRules(lang).select(hints) === 'one' ? one : other, { n: hints }) : T.endNoHints);
+        say('staple', T.endSay, 'happy');
+      },
+    },
+  };
+
+  function enter(id) {
+    room = id;
+    visit++;
+    stage.replaceChildren();
+    for (const one of ['code', 'go', 'back']) $(one).hidden = true;
+    $('go').disabled = false;
+    stage.setAttribute('aria-label', TABS[id] ?? T.leadFree);
+    ROOMS[id].enter(isDone(id));
+    controls();
+  }
+
+  /** What is around the sheet: the buttons, the letters found, the tabs. */
+  function controls() {
+    const done = solved();
+    const over = done.length === IDS.length;
+    const taken = hintsTaken[room] ?? 0;
+    const finished = room !== 'end' && isDone(room);
+    $('next').hidden = !finished;
+    $('next').textContent = room === 'cage' ? T.finish : T.next;
+    $('hint').hidden = room === 'end' || finished || taken >= ROOMS[room].hints.length;
+    $('hint').textContent = taken ? T.hintAgain : T.hint;
+    $('again').hidden = room !== 'end';
+    const letters = LETTERS.slice(0, Math.min(done.length, 4));
+    $('letters').hidden = !letters.length || room === 'end' || room === 'cage';
+    $('letters').setAttribute('aria-label', fill(T.letters, { letters: letters.join(', ') }));
+    $('letters').replaceChildren(...letters.map((l) => el('span', '', l)));
+    const focused = document.activeElement?.dataset?.room;
+    $('tabs').replaceChildren(...IDS.map((id, i) => {
+      const b = el('button', '', `${i < done.length ? '✓ ' : ''}${TABS[id]}`);
+      b.dataset.room = id;
+      b.disabled = i > done.length;
+      b.setAttribute('aria-label', `${TABS[id]}${i < done.length ? `, ${T.done}` : b.disabled ? `, ${T.shut}` : ''}`);
+      if (id === room || (room === 'end' && over && id === 'cage')) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', () => enter(id));
+      return b;
+    }));
+    if (focused) $('tabs').querySelector(`[data-room="${focused}"]`)?.focus();
+  }
+
+  const firstOpen = () => IDS[solved().length] ?? 'end';
+  let wasDone = null;   // whether the room one is in was done when it was last drawn
+  function show() {
+    if (!loaded) return;
+    const done = solved();
+    const free = done.length === IDS.length;
+    $('lead').textContent = free ? T.leadFree : T.lead;
+    $('sub').textContent = free ? T.subFree : done.length ? fill(T.sub, { n: done.length + 1 }) : T.subNew;
+    $('tiny').textContent = free ? T.leadFree : done.length ? `${T.lead} ${fill(T.sub, { n: done.length + 1 })}` : T.lead;
+    if ($('pic').dataset.free !== String(free)) {
+      $('pic').dataset.free = String(free);
+      $('pic').innerHTML = coverPicture(free);
+    }
+    $('game').hidden = false;
+    // Into the room that is open; and out of one that somebody else started over.
+    if (room === null || (room === 'end' ? !free : IDS.indexOf(room) > done.length)) enter(firstOpen());
+    else controls();
+  }
+
+  $('code').addEventListener('submit', (event) => {
+    event.preventDefault();
+    ROOMS.door.tried($('code-text').value);
+    if (!$('code').hidden) $('code-text').select();
+  });
+  $('go').addEventListener('click', () => ROOMS.loop.go());
+  $('back').addEventListener('click', () => ROOMS.bridge.back());
+  $('next').addEventListener('click', () => {
+    enter(room === 'cage' ? 'end' : IDS[IDS.indexOf(room) + 1]);
+    document.querySelector('.scroll').scrollTop = 0;
+  });
+  $('hint').addEventListener('click', () => {
+    const n = hintsTaken[room] ?? 0;
+    hintsTaken[room] = n + 1;
+    say('clip', (n === 0 ? T.hello : '') + ROOMS[room].hints[n]);
+    controls();
+  });
+  // The board has no confirm(): the first press asks, the second does it.
+  $('again').addEventListener('click', () => {
+    if (!$('again').dataset.sure) {
+      $('again').dataset.sure = 'yes';
+      $('again').textContent = T.againSure;
+      return;
+    }
+    for (const id of IDS) delete hintsTaken[id];
+    change(() => []);
+  });
+  $('again').addEventListener('blur', () => { delete $('again').dataset.sure; $('again').textContent = T.again; });
+  $('again').textContent = T.again;
+  $('go').textContent = T.go;
+  $('back').textContent = T.back;
+  $('code-go').textContent = T.open;
+  $('code-text').setAttribute('aria-label', T.code);
+  $('code-text').placeholder = T.code;
+
+  board.onData((data) => {
+    stored = solvedOf(data);
+    loaded = true;
+    const json = JSON.stringify(data);
+    for (const own of pending) own.seen.push(json);
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+</script>
+</body>
+</html>
