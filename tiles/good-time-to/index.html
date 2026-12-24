@@ -1,0 +1,465 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+    padding: var(--t-top, 16px) var(--board-gap, 16px) var(--board-gap, 16px);
+    background: var(--board-surface); color: var(--board-fg);
+    font: 13px/1.4 var(--board-font);
+    --good: var(--board-success, var(--board-accent));
+  }
+  :root[data-view='open'] body { overflow-y: auto; }
+  [hidden] { display: none !important; }
+  p { margin: 0; }
+  .muted { color: var(--board-muted); }
+  .cut { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .sky { flex: none; display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+  .sky b { font-size: 14px; font-weight: 650; }
+  .late { flex: none; margin-left: auto; color: var(--board-warning, var(--board-danger)); }
+
+  /* An activity: what to do, when, and a word on it. */
+  #list { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: 6px; }
+  :root[data-view='open'] #list { flex: none; justify-content: flex-start; gap: 22px; }
+  .row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+  .icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: var(--t-radius, 10px); color: var(--board-muted); background: color-mix(in srgb, var(--board-muted) 12%, var(--board-surface)); }
+  .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .soon .icon { color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--board-surface)); }
+  .now .icon { color: var(--board-surface); background: var(--good); }
+  .name { font-size: 14px; font-weight: 600; }
+  .note { font-size: 12px; color: var(--board-muted); }
+  .when { text-align: right; font-variant-numeric: tabular-nums; }
+  .when b { display: block; font-size: 15px; font-weight: 650; white-space: nowrap; }
+  .when span { font-size: 12px; color: var(--board-muted); }
+  .now .when b { color: var(--good); }
+  .none .when b { font-weight: 500; color: var(--board-muted); }
+
+  /* The hours of a day, one bar each: high is good, half fair, a flat line no. */
+  .day { margin: 12px 0 0 50px; }
+  .day h3 { display: flex; gap: 8px; margin: 0 0 4px; font-size: 12px; font-weight: 600; }
+  .day h3 span { font-weight: 400; color: var(--board-muted); }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
+  .bars i { flex: 1; min-width: 0; height: 3px; border-radius: 2px; background: var(--board-border); }
+  .bars .l2 { height: 24px; background: var(--good); }
+  .bars .l1 { height: 13px; background: color-mix(in srgb, var(--good) 45%, var(--board-surface)); }
+  .bars .lx { height: 3px; background: none; border-bottom: 2px dotted var(--board-muted); border-radius: 0; }
+  .bars .past { opacity: 0.35; }
+  .bars .hour { box-shadow: 0 3px 0 var(--board-surface), 0 5px 0 var(--board-fg); }
+  .clock { display: flex; margin-top: 7px; font-size: 10px; color: var(--board-muted); font-variant-numeric: tabular-nums; }
+  .clock span { flex: 1; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--board-muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .bars { width: 8px; height: 14px; }
+  .legend .l2 { height: 14px; }
+  .legend .l1 { height: 8px; }
+
+  .place { flex: none; padding-top: 14px; border-top: 1px solid var(--board-border); }
+  .place label { display: block; margin-bottom: 6px; font-weight: 600; }
+  form div { display: flex; gap: 8px; }
+  input, button { font: inherit; color: inherit; }
+  input { flex: 1; min-width: 0; padding: 6px 10px; background: var(--board-bg); border: 1px solid var(--board-border); border-radius: calc(var(--board-radius, 14px) * 0.5); }
+  button { flex: none; padding: 6px 14px; font-weight: 600; cursor: pointer; background: var(--board-accent); color: var(--board-accent-fg); border: 1px solid var(--board-accent); border-radius: var(--t-pill, 999px); }
+  input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 2px; }
+  .place p { margin-top: 6px; font-size: 12px; }
+  .fault { color: var(--board-danger); }
+  .about { flex: none; font-size: 12px; color: var(--board-muted); }
+  .about p + p { margin-top: 6px; }
+  .about a { color: inherit; }
+
+  .line { display: none; flex: none; font-weight: 600; }
+  .empty { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; text-align: center; color: var(--board-muted); }
+  .empty strong { color: var(--board-fg); }
+  :root[data-view='open'] .empty { flex: none; padding: 32px 0; }
+  body.blank #sky, body.blank #list, body.blank .legend, body.blank .line { display: none; }
+  body:not(.blank) > .empty { display: none; }
+
+  @media (max-width: 300px) {
+    .row { grid-template-columns: 30px minmax(0, 1fr); column-gap: 10px; }
+    .icon { width: 30px; height: 30px; grid-row: 1 / 3; }
+    .when { grid-column: 2; text-align: left; }
+    .when span { display: none; }
+    .note { display: none; }
+    .day { margin-left: 0; }
+  }
+  @media (max-height: 210px) { .note, .when span { display: none; } .icon { width: 28px; height: 28px; } }
+  @media (max-height: 150px) { #sky, .icon { display: none; } #list { gap: 2px; } .row { grid-template-columns: minmax(0, 1fr) auto; } }
+  @media (max-height: 150px) and (max-width: 300px) { .row { grid-template-columns: minmax(0, 1fr); } .when { grid-column: 1; } }
+  @media (max-height: 120px) {
+    body { justify-content: center; padding-top: 6px; padding-bottom: 6px; }
+    #list, .empty span { display: none; }
+    body:not(.blank) .line { display: block; }
+  }
+  @media (pointer: coarse) { input { font-size: 16px; } input, button { min-height: 44px; } .about a { display: inline-block; padding: 13px 0; margin: -13px 0; } }
+</style>
+</head>
+<body class="blank">
+<div class="sky" id="sky"><b id="degrees"></b><span class="cut muted" id="where"></span><span class="late" id="late" hidden></span></div>
+<p class="line cut" id="line"></p>
+<div id="list"></div>
+<div class="legend t-detail" id="legend"></div>
+<div class="empty t-empty" id="empty" role="status"><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<section class="place t-detail" id="place">
+  <form id="form" autocomplete="off">
+    <label for="wish" id="wish-label"></label>
+    <div><input id="wish" maxlength="80" required><button type="submit" id="save"></button></div>
+  </form>
+  <p id="said" role="status"></p>
+</section>
+<section class="about t-detail">
+  <p id="rules"></p>
+  <p id="source"></p>
+</section>
+
+<script>
+  // Data (dataVersion 1), written by refresh.mjs every hour; only "wish" is written by this page:
+  // { "wish"?: string,        the place as someone typed it
+  //   "notFound"?: string,    the wish that matched no place; "place" is then still the one before
+  //   "place": { "for": string | null, "name", "region": string | null, "latitude", "longitude" },
+  //                           "for" is the wish it was found by, null for the example place
+  //   "timezone": IANA name, "fetchedAt": ISO time,
+  //   "hours": [ { "time": ISO time, "date": "YYYY-MM-DD", "hour": 6..21, "temperature", "feels",
+  //                "laundry" | "run" | "air": [level, why] } ],   level 2 good, 1 fair, 0 no, null unknown
+  //   "times": [ { "what", "date", "level", "from": ISO, "until": ISO, "left": hours that must be left
+  //                to begin, "low", "high": degrees Celsius } ] }
+  // A time may also be written "@today+1d 14:00" or "@now", and a date "@today+1d" (the example is):
+  // counted from the viewer's today. The script never writes these.
+  const WORDS = {
+    en: {
+      laundry: 'Dry laundry outside', run: 'Go for a run', air: 'Air the flat',
+      lineLaundry: 'laundry', lineRun: 'a run', lineAir: 'airing',
+      now: 'Now', until: 'until {time}', today: 'Today', tomorrow: 'Tomorrow', notSoon: 'Rather not',
+      good: 'Good', fair: 'Possible', no: 'Rather not', unknownHour: 'No data', noData: 'No data',
+      driesWell: 'dries well', runGood: '{range}, dry', minutes: '{n} minutes are enough',
+      todayNot: 'today: {why}', soonNot: '{why}, today and tomorrow', later: 'too late for today',
+      nowLine: 'Now: {list}', nextLine: '{day} {time}: {what}', noneLine: 'Nothing suits today or tomorrow',
+      late: '{n} h old', where: '{place}', example: '{place} · open to set your place',
+      waitTitle: 'No weather yet', waitText: 'It comes with the first refresh.',
+      waitFor: 'The weather for {place} comes with the next refresh.',
+      oldTitle: 'The forecast has run out', oldText: 'The last one is from {time}. It returns with the next refresh that works.',
+      badTitle: 'Cannot read this forecast', badText: 'The next refresh writes it anew.',
+      place: 'Your place', placeHint: 'Such as Graz, or Neustadt, Austria', save: 'Save',
+      saved: '{place} comes with the next refresh, within the hour. Sooner: “Run the refresh script now” in the tile’s menu.',
+      notFound: 'No place called “{place}” was found, so this is still {old}. Try the nearest town.',
+      showing: 'This is the weather for {place}.', exampleSaid: 'Berlin is only an example. Everyone who sees this tile sees the place.',
+      couldNotSave: 'Could not save: {reason}',
+      rules: 'Rules of thumb, for 6:00 to 22:00. Laundry needs three dry hours of daylight with air that still takes up water. A run looks at felt temperature, rain, gusts, ice, strong sun and darkness. Airing helps while the air outside holds less water than the air inside.',
+      source: 'Weather: {meteo} ({licence}), judged by this tile. Places: {names}.',
+      why: {
+        storm: 'thunderstorm', snow: 'snow', rain: 'rain', maybeRain: 'maybe rain', wind: 'too windy', windy: 'windy', dark: 'dark',
+        damp: 'air too damp', slow: 'dries slowly', ice: 'slippery', hot: 'too hot', cold: 'too cold', sun: 'strong sun',
+        warm: 'warm', chilly: 'frosty', muggy: 'muggy outside', humid: 'humid outside', drivingRain: 'driving rain', unknown: 'no data',
+      },
+    },
+    de: {
+      laundry: 'Wäsche draußen trocknen', run: 'Laufen gehen', air: 'Lüften',
+      lineLaundry: 'Wäsche', lineRun: 'Laufen', lineAir: 'Lüften',
+      now: 'Jetzt', until: 'bis {time}', today: 'Heute', tomorrow: 'Morgen', notSoon: 'Eher nicht',
+      good: 'Gut', fair: 'Möglich', no: 'Eher nicht', unknownHour: 'Keine Daten', noData: 'Keine Daten',
+      driesWell: 'trocknet gut', runGood: '{range}, trocken', minutes: '{n} Minuten reichen',
+      todayNot: 'heute: {why}', soonNot: '{why}, heute und morgen', later: 'heute zu spät',
+      nowLine: 'Jetzt: {list}', nextLine: '{day} {time}: {what}', noneLine: 'Heute und morgen passt nichts',
+      late: '{n} Std. alt', where: '{place}', example: '{place} · öffnen und Ort eintragen',
+      waitTitle: 'Noch kein Wetter', waitText: 'Es kommt mit der ersten Aktualisierung.',
+      waitFor: 'Das Wetter für {place} kommt mit der nächsten Aktualisierung.',
+      oldTitle: 'Die Vorhersage ist abgelaufen', oldText: 'Die letzte ist von {time}. Sie kommt mit der nächsten Aktualisierung, die klappt, zurück.',
+      badTitle: 'Diese Vorhersage ist nicht lesbar', badText: 'Die nächste Aktualisierung schreibt sie neu.',
+      place: 'Dein Ort', placeHint: 'Etwa Graz oder Neustadt, Österreich', save: 'Speichern',
+      saved: '{place} kommt mit der nächsten Aktualisierung, innerhalb einer Stunde. Früher: „Aktualisierungsskript jetzt ausführen“ im Menü der Kachel.',
+      notFound: 'Kein Ort namens „{place}“ gefunden, deshalb ist das noch {old}. Versuch es mit der nächsten Stadt.',
+      showing: 'Das ist das Wetter für {place}.', exampleSaid: 'Berlin ist nur ein Beispiel. Den Ort sehen alle, die diese Kachel sehen.',
+      couldNotSave: 'Konnte nicht speichern: {reason}',
+      rules: 'Faustregeln, für 6 bis 22 Uhr. Wäsche braucht drei trockene Stunden Tageslicht und Luft, die noch Wasser aufnimmt. Beim Laufen zählen gefühlte Temperatur, Regen, Böen, Glätte, starke Sonne und Dunkelheit. Lüften hilft, solange die Luft draußen weniger Wasser enthält als die drinnen.',
+      source: 'Wetter: {meteo} ({licence}), bewertet von dieser Kachel. Orte: {names}.',
+      why: {
+        storm: 'Gewitter', snow: 'Schnee', rain: 'Regen', maybeRain: 'vielleicht Regen', wind: 'zu windig', windy: 'windig', dark: 'dunkel',
+        damp: 'Luft zu feucht', slow: 'trocknet langsam', ice: 'glatt', hot: 'zu heiß', cold: 'zu kalt', sun: 'starke Sonne',
+        warm: 'warm', chilly: 'frostig', muggy: 'draußen schwül', humid: 'draußen feucht', drivingRain: 'Schlagregen', unknown: 'keine Daten',
+      },
+    },
+  };
+  const ICONS = {
+    laundry: '<path d="M8.5 3.5 3.2 6.6l2.1 4.2 2.2-1.1v10.8h9V9.7l2.2 1.1 2.1-4.2-5.3-3.1c-.5 1.6-1.8 2.5-3.5 2.5S9 5.1 8.5 3.5z"/>',
+    run: '<path d="M3 15.5V8.8c1.7 1.2 3.5.9 4.8-1.3l5.2 4.6 5.2 1.3c1.9.5 2.8 1.5 2.8 3.6v1.5H4.5A1.5 1.5 0 0 1 3 17z"/><path d="M3 15.5h18M10.5 9.9 9.2 11.3M12.8 11.9l-1.3 1.4"/>',
+    air: '<path d="M4 20V4h7v16zM11 6l6-2v18l-6-2"/><path d="M14 12.5v1"/><path d="M19.5 9h2M19.5 12.5h2.5M19.5 16h2"/>',
+  };
+  const WHATS = ['laundry', 'run', 'air'];
+  const HOUR = 3600e3;
+  const FIRST = 6, END = 22;
+  // An older board has no board.lang and board.locale yet: the browser's language then.
+  const lang = board.lang || (/^de\b/i.test(navigator.language || '') ? 'de' : 'en');
+  const LOCALE = board.locale || navigator.language || lang;
+  const T = WORDS[lang] || WORDS.en;
+  document.documentElement.lang = lang;
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+  const isText = (v) => typeof v === 'string' && v.trim() !== '';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+
+  let data = null;
+  let known = false;     // whether the board has delivered anything yet, null included
+  let zone;
+  let fault = '';
+
+  const format = (options, at) => {
+    try { return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: zone }).format(at); }
+    catch { return new Intl.DateTimeFormat(LOCALE, options).format(at); }   // a time zone it does not know
+  };
+  const clock = (at) => format({ hour: 'numeric', minute: '2-digit' }, new Date(at));
+  const span = (from, until) => `${clock(from)}–${clock(until)}`;
+  const dateOf = (at) => {
+    const parts = {};
+    let f;
+    try { f = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }); }
+    catch { f = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }); }
+    for (const p of f.formatToParts(at)) parts[p.type] = p.value;
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  };
+  const nextDate = (date) => new Date(Date.parse(`${date}T12:00:00Z`) + 24 * HOUR).toISOString().slice(0, 10);
+  const FAHRENHEIT = /-US\b/.test(LOCALE);
+  const degree = (c) => Math.round(FAHRENHEIT ? c * 1.8 + 32 : c);
+  const range = (low, high) => (degree(low) === degree(high) ? `${degree(low)}°` : lang === 'de' ? `${degree(low)} bis ${degree(high)}°` : `${degree(low)} to ${degree(high)}°`);
+  const upper = (s) => s.charAt(0).toLocaleUpperCase(LOCALE) + s.slice(1);
+
+  const TOKEN = /^@today(?:\+(\d)d)?(?: (\d\d):00)?$/;
+  function real(text) {
+    if (text === '@now') return new Date().toISOString();
+    const m = typeof text === 'string' ? TOKEN.exec(text) : null;
+    if (!m) return text;
+    const n = new Date();
+    const at = new Date(n.getFullYear(), n.getMonth(), n.getDate() + Number(m[1] || 0), Number(m[2] || 0));
+    return m[2] ? at.toISOString() : dateOf(at);
+  }
+
+  // Only what has the shape above is used; an hour or a time that has not is left out.
+  function read(raw) {
+    const d = asObject(raw);
+    const hours = (Array.isArray(d.hours) ? d.hours : []).filter(Boolean)
+      .map((h) => ({ ...h, time: real(h.time), date: real(h.date) }))
+      .filter((h) => Number.isFinite(Date.parse(h.time)) && isText(h.date) && isNumber(h.hour))
+      .map((h) => ({ ...h, at: Date.parse(h.time) }));
+    const times = (Array.isArray(d.times) ? d.times : []).filter(Boolean)
+      .map((t) => ({ ...t, date: real(t.date), from: real(t.from), until: real(t.until) }))
+      .filter((t) => WHATS.includes(t.what) && isText(t.date) && Date.parse(t.until) > Date.parse(t.from))
+      .map((t) => ({ ...t, start: Date.parse(t.from), end: Date.parse(t.until) }));
+    const place = asObject(d.place);
+    return { hours, times, place: { for: place.for ?? null, name: isText(place.name) ? place.name : '', region: isText(place.region) ? place.region : '' } };
+  }
+  const judged = (hour, what) => {
+    const j = Array.isArray(hour?.[what]) ? hour[what] : [];
+    return { level: [0, 1, 2].includes(j[0]) ? j[0] : null, why: isText(j[1]) ? j[1] : null };
+  };
+  const reason = (why) => T.why[why] || '';
+
+  /** The time to say for an activity: today's first good one that is not over, else a fair one, else tomorrow's. */
+  function nextTime(times, what, today, now) {
+    for (const date of [today, nextDate(today)]) {
+      for (const level of [2, 1]) {
+        const found = times.filter((t) => t.what === what && t.date === date && t.level === level && t.end - (isNumber(t.left) ? t.left : 0) * HOUR > now)
+          .sort((a, b) => a.start - b.start)[0];
+        if (found) return { ...found, today: date === today };
+      }
+    }
+    return null;
+  }
+  /** What speaks most often against the given hours; null when nothing does. */
+  function mostly(hours, what) {
+    const count = new Map();
+    for (const h of hours) {
+      const { level, why } = judged(h, what);
+      if (level !== 2 && why) count.set(why, (count.get(why) || 0) + (level === 1 ? 1 : 2));
+    }
+    // Darkness is no news: it is named only when nothing else speaks against it.
+    if (count.size > 1) count.delete('dark');
+    return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  }
+
+  function advice(view, what, today, now) {
+    const time = nextTime(view.times, what, today, now);
+    const ahead = view.hours.filter((h) => h.at + HOUR > now && (h.date === today || h.date === nextDate(today)));
+    if (!time) {
+      const without = ahead.length > 0 && ahead.every((h) => judged(h, what).level === null);
+      const why = mostly(ahead, what);
+      return { state: 'none', when: without ? T.noData : T.notSoon, sub: '', note: !without && why ? upper(fill(T.soonNot, { why: reason(why) })) : '' };
+    }
+    const running = time.start <= now;
+    let note;
+    if (time.level === 1) note = reason(mostly(view.hours.filter((h) => h.at >= time.start && h.at < time.end && h.at + HOUR > now), what));
+    else if (what === 'laundry') note = T.driesWell;
+    else if (what === 'run') note = isNumber(time.low) && isNumber(time.high) ? fill(T.runGood, { range: range(time.low, time.high) }) : '';
+    else note = isNumber(time.low) ? fill(T.minutes, { n: time.low < 5 ? 5 : time.low < 13 ? 10 : 20 }) : '';
+    if (!time.today) {
+      const why = mostly(ahead.filter((h) => h.date === today), what);
+      const not = why ? fill(T.todayNot, { why: reason(why) }) : T.later;
+      note = [note, not].filter(Boolean).join(' · ');
+    }
+    return {
+      state: running ? 'now' : 'soon', fair: time.level === 1, time,
+      when: running ? T.now : span(time.start, time.end),
+      sub: running ? fill(T.until, { time: clock(time.end) }) : time.today ? T.today : T.tomorrow,
+      note: upper(note),
+    };
+  }
+
+  /** Hours in a row with the same reason, as words: "6–9 dark, 14–16 rain". */
+  function reasons(hours, what) {
+    const parts = [];
+    for (const h of hours) {
+      const { level, why } = judged(h, what);
+      const last = parts[parts.length - 1];
+      if (level === 2 || !why) { parts.push(null); continue; }
+      if (last && last.why === why && last.until === h.hour) last.until = h.hour + 1;
+      else parts.push({ why, from: h.hour, until: h.hour + 1 });
+    }
+    return parts.filter(Boolean).map((p) => `${p.from}\u2060–\u2060${p.until} ${reason(p.why)}`).join(', ');
+  }
+
+  function dayStrip(view, what, date, label, now) {
+    const box = el('div', 'day t-detail');
+    const hours = view.hours.filter((h) => h.date === date);
+    if (hours.length === 0) return null;
+    const words = reasons(hours, what);
+    const head = el('h3', '', label);
+    head.append(el('span', '', words));
+    const bars = el('div', 'bars');
+    bars.setAttribute('aria-hidden', 'true');
+    for (let hour = FIRST; hour < END; hour++) {
+      const h = hours.find((x) => x.hour === hour);
+      const { level } = judged(h, what);
+      const bar = el('i', `l${level ?? 'x'}`);
+      if (h && h.at + HOUR <= now) bar.classList.add('past');
+      if (h && h.at <= now && h.at + HOUR > now) bar.classList.add('hour');
+      bars.append(bar);
+    }
+    const axis = el('div', 'clock');
+    axis.setAttribute('aria-hidden', 'true');
+    for (let hour = FIRST; hour < END; hour += 4) axis.append(el('span', '', String(hour)));
+    box.append(head, bars, axis);
+    return box;
+  }
+
+  function blank(title, text, empty) {
+    document.body.classList.add('blank');
+    document.body.classList.toggle('is-empty', empty);
+    $('empty-title').textContent = title;
+    $('empty-text').textContent = text;
+  }
+
+  function render() {
+    if (!known) return;
+    const d = asObject(data);
+    const wish = isText(d.wish) ? d.wish.trim() : '';
+    zone = isText(d.timezone) ? d.timezone : undefined;
+    const view = read(data);
+    drawPlace(d, wish, view);
+    if (data === null || (d.hours === undefined && wish)) return blank(T.waitTitle, wish ? fill(T.waitFor, { place: wish }) : T.waitText, true);
+    if (view.hours.length === 0) return blank(T.badTitle, T.badText, false);
+
+    const now = Date.now();
+    const today = dateOf(new Date(now));
+    const fetched = isText(d.fetchedAt) ? Date.parse(real(d.fetchedAt)) : NaN;
+    const ahead = view.hours.filter((h) => h.at + HOUR > now && (h.date === today || h.date === nextDate(today)));
+    if (ahead.length === 0) {
+      const when = Number.isFinite(fetched) ? format({ dateStyle: 'medium', timeStyle: 'short' }, new Date(fetched)) : '?';
+      return blank(T.oldTitle, fill(T.oldText, { time: when }), false);
+    }
+    document.body.classList.remove('blank', 'is-empty');
+
+    const current = ahead.find((h) => h.at <= now);
+    $('degrees').textContent = current && isNumber(current.temperature) ? `${degree(current.temperature)}°` : '';
+    $('where').textContent = COVER && view.place.for === null && !wish && !board.readOnly ? fill(T.example, { place: view.place.name }) : view.place.name;
+    const age = (now - fetched) / HOUR;
+    $('late').hidden = !(age >= 3);
+    $('late').textContent = fill(T.late, { n: Math.floor(age) });
+
+    const all = WHATS.map((what) => ({ what, ...advice(view, what, today, now) }));
+    $('list').replaceChildren(...all.map((a) => {
+      const item = el('section');
+      const row = el('div', `row ${a.state}`);
+      const icon = el('span', 'icon');
+      icon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[a.what]}</svg>`;
+      const text = el('div', 'cut');
+      text.append(el('div', 'name cut', T[a.what]), el('div', 'note cut', a.note));
+      const when = el('div', 'when');
+      when.append(el('b', '', a.when), el('span', '', a.sub));
+      row.append(icon, text, when);
+      item.append(row);
+      if (!COVER) for (const [date, label] of [[today, T.today], [nextDate(today), T.tomorrow]]) {
+        const strip = dayStrip(view, a.what, date, label, now);
+        if (strip) item.append(strip);
+      }
+      return item;
+    }));
+
+    // The one line of a very low tile: what suits now, else what suits next.
+    const short = { laundry: T.lineLaundry, run: T.lineRun, air: T.lineAir };
+    const running = all.filter((a) => a.state === 'now');
+    const next = all.filter((a) => a.state === 'soon').sort((a, b) => a.time.start - b.time.start)[0];
+    $('line').textContent = running.length ? fill(T.nowLine, { list: running.map((a) => short[a.what]).join(', ') })
+      : next ? fill(T.nextLine, { day: next.sub, time: clock(next.time.start), what: short[next.what] })
+      : all.every((a) => a.when === T.noData) ? T.noData : T.noneLine;
+  }
+
+  function drawPlace(d, wish, view) {
+    $('form').hidden = Boolean(board.readOnly);
+    if (document.activeElement !== $('wish')) $('wish').value = wish;
+    // Until someone has chosen a place, the field comes first.
+    if (view.place.for === null && !wish) $('sky').after($('place'));
+    const full = [view.place.name, view.place.region].filter(Boolean).join(', ');
+    const missing = wish && d.notFound === wish;
+    $('said').className = fault || missing ? 'fault' : 'muted';
+    $('said').textContent = fault ? fill(T.couldNotSave, { reason: fault })
+      : missing ? fill(T.notFound, { place: wish, old: full })
+      : wish && view.place.for !== wish ? fill(T.saved, { place: wish })
+      : !full ? '' : view.place.for === null ? T.exampleSaid : fill(T.showing, { place: full });
+  }
+
+  // ---- the words that never change
+  $('wish-label').textContent = T.place;
+  $('wish').placeholder = T.placeHint;
+  $('save').textContent = T.save;
+  $('rules').textContent = T.rules;
+  $('legend').append(...[['l2', T.good], ['l1', T.fair], ['l0', T.no], ['lx', T.unknownHour]].map(([level, word]) => {
+    const item = el('span');
+    const bars = el('span', 'bars');
+    bars.append(el('i', level));
+    item.append(bars, word);
+    return item;
+  }));
+  const link = (text, href) => Object.assign(el('a', '', text), { href });
+  const LINKS = {
+    meteo: () => link('Open-Meteo.com', 'https://open-meteo.com/'),
+    licence: () => link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'),
+    names: () => link('GeoNames', 'https://www.geonames.org/'),
+  };
+  $('source').append(...T.source.split(/(\{\w+\})/).filter(Boolean).map((part) => (/^\{/.test(part) ? LINKS[part.slice(1, -1)]() : part)));
+
+  $('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const wish = $('wish').value.trim();
+    if (!wish || board.readOnly) return;
+    fault = '';
+    $('wish').blur();
+    // The page writes the wish only; the script finds the place and fetches its weather.
+    board.update((stored) => ({ ...asObject(stored), wish })).then(
+      (value) => { if (value !== undefined) data = value; render(); },
+      (error) => { fault = error?.message || String(error); render(); $('wish').value = wish; },
+    );
+  });
+  board.onData((value) => { data = value; known = true; render(); });
+  setInterval(render, 60e3);   // "Now" moves on without new data
+</script>
+</body>
+</html>

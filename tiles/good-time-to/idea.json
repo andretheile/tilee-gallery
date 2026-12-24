@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 3 },
+  "tags": ["weather", "forecast", "laundry", "running", "household", "family"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Good time to…",
+    "description": "Turns the live weather into advice: when to dry laundry outside, go for a run or air the flat, today and tomorrow, and what speaks against the other hours. Type your place into the opened tile. No sign-in, no key and no AI. It needs a workspace, which runs its script every hour. Weather from Open-Meteo, free for non-commercial use; the place you type is sent there."
+  },
+  "de": {
+    "title": "Gute Zeit für…",
+    "description": "Macht aus dem aktuellen Wetter einen Rat: wann du Wäsche draußen trocknen, laufen gehen oder lüften kannst, heute und morgen, und was gegen die anderen Stunden spricht. Deinen Ort tippst du in die geöffnete Kachel. Ohne Anmeldung, Schlüssel oder KI. Braucht einen Arbeitsbereich, der stündlich ihr Skript ausführt. Wetter von Open-Meteo, frei für nicht kommerzielle Nutzung; dein Ort wird dorthin gesendet."
+  }
+}
