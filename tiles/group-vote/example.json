@@ -1,0 +1,17 @@
+{
+  "example": true,
+  "question": "What shall we do together?",
+  "day": "@today+3d",
+  "options": [
+    { "id": "o1", "kind": "film", "text": "Film night with an old comedy" },
+    { "id": "o2", "kind": "food", "text": "Everyone makes pasta" },
+    { "id": "o3", "kind": "trip", "text": "Day trip to the lake" },
+    { "id": "o4", "kind": "other", "text": "Board games and pancakes" }
+  ],
+  "decided": "",
+  "votes": {
+    "o1": ["Mateo"],
+    "o2": ["Priya", "Jonas"],
+    "o3": ["Aylin", "Kwame", "Lena"]
+  }
+}

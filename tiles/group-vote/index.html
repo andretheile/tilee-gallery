@@ -1,0 +1,491 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  body > * { flex-shrink: 0; }
+  p { margin: 0; }
+  [hidden] { display: none !important; }
+  .question { font-weight: 650; overflow-wrap: anywhere; }
+  .question span { font-weight: 400; font-size: var(--t-s); color: var(--board-muted); }
+  :root[data-view='cover'] .question { display: flex; gap: .4em; white-space: nowrap; }
+  :root[data-view='cover'] .question b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .question b { font-weight: inherit; }
+  :root[data-view='open'] .question { font-size: var(--t-l); }
+  .example { align-self: flex-start; }
+  .foot, .hint, .error, .who { font-size: var(--t-s); }
+  .foot { color: var(--board-muted); }
+  .error { color: var(--board-danger); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .option { display: flex; align-items: center; gap: 4px; }
+  .option .main { flex: 1; min-width: 0; }
+  .vote { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 5px 10px; overflow: hidden; border: 1px solid var(--board-border); border-radius: min(var(--board-radius, 10px), 14px); background: none; color: inherit; font: inherit; text-align: left; }
+  button.vote { cursor: pointer; }
+  button.vote:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 1px; }
+  .vote > * { position: relative; }
+  .vote .bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--board-accent) 13%, transparent); transition: width .25s; }
+  .vote.mine { border-color: var(--board-accent); box-shadow: inset 0 0 0 1px var(--board-accent); }
+  .vote svg { flex: none; width: 18px; height: 18px; color: var(--board-muted); }
+  .vote.mine svg { color: var(--board-accent); }
+  .vote .text { flex: 1; min-width: 0; }
+  :root[data-view='cover'] .vote .text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root:not([data-view='cover']) .vote .text { overflow-wrap: anywhere; }
+  .vote.leads .text, .vote.leads .count { font-weight: 650; }
+  .vote .count { flex: none; min-width: 1.2em; text-align: right; font-variant-numeric: tabular-nums; }
+  .who { padding: 2px 10px 4px; color: var(--board-muted); overflow-wrap: anywhere; }
+  .who .you { color: var(--board-accent); font-weight: 650; }
+  .remove { flex: none; align-self: flex-start; border: 0; background: none; color: var(--board-muted); cursor: pointer; font: inherit; font-size: var(--t-l); min-width: 40px; min-height: 40px; }
+  .remove.sure { font-size: var(--t-s); color: var(--board-danger); }
+
+  .result { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--board-radius, 10px); border: 1px solid color-mix(in srgb, var(--board-accent) 35%, transparent); background: color-mix(in srgb, var(--board-accent) 11%, transparent); }
+  .result svg { flex: none; width: 30px; height: 30px; color: var(--board-accent); }
+  .result div { min-width: 0; }
+  .result b { display: block; font-size: var(--t-l); line-height: 1.25; overflow-wrap: anywhere; }
+  :root[data-view='cover'] .result b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .result span { font-size: var(--t-s); color: var(--board-muted); }
+
+  .detail { display: flex; flex-direction: column; gap: 12px; }
+  .section { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--board-border); }
+  form { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .row .t-field { flex: 1 1 9em; min-width: 0; }
+  .kinds { display: flex; flex-wrap: wrap; gap: 6px; border: 0; margin: 0; padding: 0; }
+  .kinds label { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--board-border); border-radius: 999px; font-size: var(--t-s); cursor: pointer; }
+  .kinds input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .kinds svg { width: 16px; height: 16px; }
+  .kinds label:has(input:checked) { border-color: var(--board-accent); color: var(--board-accent); box-shadow: inset 0 0 0 1px var(--board-accent); }
+  .kinds label:has(input:focus-visible) { outline: 2px solid var(--board-accent); outline-offset: 1px; }
+  .settle { white-space: normal; overflow-wrap: anywhere; }
+  summary { cursor: pointer; font-size: var(--t-s); color: var(--board-muted); padding: 4px 0; }
+  details form { margin: 8px 0; }
+  body.read-only .edit { display: none !important; }
+
+  /* A low cover keeps the question and the suggestion in front; a lower one only that one. */
+  @media (max-height: 200px) { :root[data-view='cover'] .option:not(.top), :root[data-view='cover'] .example, :root[data-view='cover'] .secrecy { display: none; } }
+  @media (max-height: 130px) { :root[data-view='cover'] .foot { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    body > :not(.line) { display: none !important; }
+    .line { display: block; }
+  }
+  /* Under a finger (manual: phone): everything to press takes 44 px. */
+  @media (pointer: coarse) {
+    .vote, .kinds label, .settle, .detail .t-button { min-height: 44px; }
+    .remove { min-width: 44px; min-height: 44px; }
+    summary { padding: 13px 0; }
+    .t-field { font-size: 16px; min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .vote .bar { transition: none; } }
+</style>
+</head>
+<body>
+<p class="line" id="line"></p>
+<span class="t-chip example" id="example" hidden></span>
+<p class="question" id="question"></p>
+<div class="result" id="result" role="status" hidden></div>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<ul class="options" id="options"></ul>
+<p class="foot" id="foot" hidden></p>
+<p class="foot secrecy" id="secrecy" hidden></p>
+<p class="hint t-muted" id="hint" hidden></p>
+<div class="error" id="error" role="alert" hidden></div>
+
+<div class="t-detail detail">
+  <p class="who" id="waiting" style="padding: 0" hidden></p>
+  <div class="section edit" id="settle-box" hidden>
+    <p class="t-label" id="settle-title"></p>
+    <p class="t-muted hint" id="settle-text"></p>
+    <div class="row" id="settle"></div>
+  </div>
+  <div class="edit" id="reopen-box" hidden><button class="t-button" type="button" id="reopen"></button></div>
+  <div class="section edit" id="add-box">
+    <p class="t-label" id="add-title"></p>
+    <form id="add" autocomplete="off">
+      <fieldset class="kinds" id="kinds"></fieldset>
+      <div class="row">
+        <input class="t-field" id="a-text" maxlength="60" required>
+        <button class="t-button t-primary" type="submit" id="a-add"></button>
+      </div>
+    </form>
+  </div>
+  <details class="section edit">
+    <summary id="ask-title"></summary>
+    <form id="ask" autocomplete="off">
+      <div class="row">
+        <input class="t-field" id="q-text" maxlength="60">
+        <input class="t-field" id="q-day" type="date">
+        <button class="t-button" type="submit" id="q-save"></button>
+      </div>
+    </form>
+    <button class="t-button" type="button" id="fresh"></button>
+  </details>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "question": string,                       "" for "What shall we do?" in the viewer's language
+  //   "day":      "YYYY-MM-DD" | "",            the day it is about, for the lines in Today
+  //   "options":  [ { "id": string, "kind": "film" | "food" | "trip" | "other", "text": string } ],
+  //   "decided":  string,                       the id of the suggestion it was settled on, "" while open
+  //   "example"?: true,                         made-up example data; "Start empty" clears it
+  //   "votes"?:   { "<option id>": [ string ] } the example's made-up names, see below
+  // }
+  // A day may also be written "@today+3d" (the example is): that day counted from the viewer's today;
+  // the next change stores it as a real date.
+  //
+  // A vote is never data: anyone who may change the data could write any name into it. It is the person's
+  // own mark, which only they set or clear, all under the one key "vote": { "o": the suggestion's id,
+  // "t": its text as they saw it }. One key has one place per person, so nobody has two votes, and voting
+  // for something else moves the vote. It counts only while the suggestion is there with the same text.
+  // Marks are seen by everyone the tile knows, so the tile says that votes are not secret.
+  // "votes" in the data only fills the example where the tile does not know its people (the gallery's
+  // preview); wherever people vote, it is not counted.
+  const KEY = 'vote';
+  const WORDS = {
+    en: {
+      locale: 'en-GB', example: 'Example', question: 'What shall we do?', today: 'today', tomorrow: 'tomorrow',
+      film: 'Film', food: 'Food', trip: 'Trip', other: 'Something else',
+      emptyTitle: 'Nothing suggested yet', emptyText: 'Suggest a film, a dinner or a trip.', emptyCover: 'Open the tile and suggest something.', emptyRead: 'Suggestions show here, and you vote with a tap.',
+      more: '+ {n} more', voted: '{n} of {all} voted', votedAll: 'Everyone has voted', votes: '{n} votes', votesOne: '1 vote', votesNone: 'No votes yet',
+      secrecy: 'Everyone sees who voted for what.', you: 'you', voteFor: 'Vote for {text}', takeBack: 'Take back your vote for {text}', counted: '{label}, {votes}',
+      waiting: 'Still to vote: {names}', reworded: 'Your suggestion was reworded after you voted. Vote again if you still want it.',
+      unnamed: 'This tile does not show your name, so you cannot vote here. You can change that in Settings, Your name in tiles.',
+      alone: 'To vote, share this tile with a list and let it know its people in the share dialog.', elsewhere: 'Voting is for the people this tile is shared with.',
+      settleTitle: 'Settle it', settleLead: '“{text}” is ahead.', settleTie: 'It is a tie. Talk it over, or someone moves their vote.', settle: 'Settle on “{text}”', reopen: 'Open the vote again',
+      decided: 'It’s settled', decidedDay: 'Settled for {day}', addTitle: 'Suggest something', holder: 'Day trip to the lake', add: 'Suggest', kind: 'What kind', twice: '“{text}” is already on the list.', full: 'The list is full: {n} suggestions are enough to choose from.',
+      remove: 'Remove {text}', sure: 'Remove?', sureLabel: 'Press again to remove {text}',
+      askTitle: 'Change the question', questionLabel: 'The question', dayLabel: 'The day (optional)', save: 'Save', fresh: 'Clear it all and ask something new', freshSure: 'Press again: all suggestions go', startEmpty: 'Start empty (remove the example)',
+      noPress: 'Tap it again in a few seconds.', couldNotSave: 'Could not save: {reason}',
+      line: '{state} · {q}', lineLead: '{text} is ahead', lineTie: 'A tie so far', nowVote: 'Your vote is missing: {q}', nowTomorrow: 'Tomorrow: {text}', nowToday: 'Today: {text}',
+    },
+    de: {
+      locale: 'de-DE', example: 'Beispiel', question: 'Was machen wir?', today: 'heute', tomorrow: 'morgen',
+      film: 'Film', food: 'Essen', trip: 'Ausflug', other: 'Etwas anderes',
+      emptyTitle: 'Noch kein Vorschlag', emptyText: 'Schlag einen Film, ein Essen oder einen Ausflug vor.', emptyCover: 'Öffne die Kachel und schlag etwas vor.', emptyRead: 'Hier stehen die Vorschläge, abgestimmt wird mit einem Tipp.',
+      more: '+ {n} weitere', voted: '{n} von {all} haben abgestimmt', votedAll: 'Alle haben abgestimmt', votes: '{n} Stimmen', votesOne: '1 Stimme', votesNone: 'Noch keine Stimme',
+      secrecy: 'Alle sehen, wer wofür stimmt.', you: 'du', voteFor: 'Für {text} stimmen', takeBack: 'Deine Stimme für {text} zurücknehmen', counted: '{label}, {votes}',
+      waiting: 'Es fehlen noch: {names}', reworded: 'Dein Vorschlag wurde umformuliert, nachdem du abgestimmt hast. Stimm noch einmal ab, wenn du ihn weiter willst.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du hier nicht abstimmen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      alone: 'Zum Abstimmen teil diese Kachel mit einer Liste und mach sie im Teilen-Dialog mit ihren Menschen bekannt.', elsewhere: 'Abstimmen können die Menschen, mit denen diese Kachel geteilt ist.',
+      settleTitle: 'Entscheiden', settleLead: '„{text}“ liegt vorn.', settleTie: 'Gleichstand. Redet darüber, oder jemand verschiebt die eigene Stimme.', settle: '„{text}“ wird es', reopen: 'Abstimmung wieder öffnen',
+      decided: 'Entschieden', decidedDay: 'Entschieden für {day}', addTitle: 'Etwas vorschlagen', holder: 'Ausflug an den See', add: 'Vorschlagen', kind: 'Was für etwas', twice: '„{text}“ steht schon da.', full: 'Die Liste ist voll: {n} Vorschläge reichen zum Auswählen.',
+      remove: '{text} entfernen', sure: 'Entfernen?', sureLabel: 'Noch einmal drücken, um {text} zu entfernen',
+      askTitle: 'Frage ändern', questionLabel: 'Die Frage', dayLabel: 'Der Tag (freiwillig)', save: 'Speichern', fresh: 'Alles leeren und etwas Neues fragen', freshSure: 'Noch einmal drücken: Alle Vorschläge gehen weg', startEmpty: 'Leer anfangen (Beispiel entfernen)',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}',
+      line: '{state} · {q}', lineLead: '{text} liegt vorn', lineTie: 'Bisher Gleichstand', nowVote: 'Deine Stimme fehlt: {q}', nowTomorrow: 'Morgen: {text}', nowToday: 'Heute: {text}',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const SVG = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  const ICONS = {
+    film: SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 12h18"/>'),
+    food: SVG('<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2.5-3-5.5S15.5 3 17 3z"/>'),
+    trip: SVG('<path d="M3 19 9.5 7l4 7 2-3L21 19z"/><circle cx="17.5" cy="5.5" r="1.8"/>'),
+    other: SVG('<path d="M12 3l2.3 6.2L21 12l-6.7 2.8L12 21l-2.3-6.2L3 12l6.7-2.8z"/>'),
+  };
+  const CHECK = SVG('<path d="M4.5 12.5 10 18 19.5 7"/>');
+  const KINDS = Object.keys(ICONS);
+  const MAX = 12;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const cut = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const at = (iso) => new Date(`${iso}T00:00:00`);
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return '';
+    if (DATE.test(value)) return value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : '';
+  }
+  function dayText(iso) {
+    if (iso === today()) return T.today;
+    if (iso === addDays(today(), 1)) return T.tomorrow;
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  /** The cover's day, as short as it is clear: "Sat" within the week, else "30 Nov". */
+  function dayShort(iso) {
+    if (iso >= today() && iso <= addDays(today(), 1)) return dayText(iso);
+    const near = iso > today() && iso < addDays(today(), 7);
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, near ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
+  }
+  const votesText = (n) => (n === 0 ? T.votesNone : n === 1 ? T.votesOne : fill(T.votes, { n }));
+
+  // ---- the data
+  function normalize(data) {
+    const x = asObject(data);
+    const options = (Array.isArray(x.options) ? x.options : []).map(asObject)
+      .filter((o) => typeof o.id === 'string' && o.id && typeof o.text === 'string' && o.text.trim())
+      .map((o) => ({ id: o.id, kind: KINDS.includes(o.kind) ? o.kind : 'other', text: o.text }));
+    const s = { question: typeof x.question === 'string' ? x.question : '', day: realDate(x.day), options, decided: options.some((o) => o.id === x.decided) ? x.decided : '' };
+    if (x.example === true) { s.example = true; s.votes = asObject(x.votes); }
+    return s;
+  }
+  const question = () => view.question.trim() || T.question;
+
+  // ---- people and votes
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const marks = () => (knows() && board.marks && board.marks[KEY]) || [];
+  const holds = (mark, o) => asObject(mark.value).o === o.id && asObject(mark.value).t === o.text;
+  function voters(o) {
+    if (knows()) return marks().filter((m) => holds(m, o)).map((m) => ({ id: m.by.id, name: m.by.name, me: Boolean(me() && m.by.id === me().id) }));
+    const names = view.example && Array.isArray(view.votes[o.id]) ? view.votes[o.id] : [];
+    return names.filter((n) => typeof n === 'string').map((name) => ({ id: null, name, me: false }));
+  }
+  /** The suggestions with their voters, and those in front: one, several in a tie, or none without votes. */
+  function tally() {
+    const all = view.options.map((o) => ({ ...o, by: voters(o) }));
+    const most = Math.max(0, ...all.map((o) => o.by.length));
+    return { all, front: most ? all.filter((o) => o.by.length === most) : [], total: all.reduce((n, o) => n + o.by.length, 0) };
+  }
+
+  // ---- changes
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function showError(message) { $('error').textContent = message; $('error').hidden = false; clearTimeout(errorTimer); errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000); }
+  function failed(err) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast') return showError(T.noPress);
+    if (code === 'unnamed') return showError(T.unnamed);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => fn(normalize(data))))
+      .then(() => { own.stored = true; }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  let voting = false;
+  function vote(o, mine) {
+    if (!me() || view.decided || voting) return;
+    voting = true;
+    (mine ? board.clearMark(KEY) : board.setMark(KEY, { o: o.id, t: o.text }))
+      .then(() => { $('error').hidden = true; render(); }, failed)
+      .finally(() => { voting = false; });
+  }
+
+  // A second press within four seconds does what cannot be undone.
+  let sure = null;
+  let sureTimer;
+  function twice(what, fn) {
+    clearTimeout(sureTimer);
+    if (sure === what) { sure = null; fn(); return; }
+    sure = what;
+    sureTimer = setTimeout(() => { sure = null; render(); }, 4000);
+    render();
+  }
+
+  // ---- drawing
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const icon = (svg) => { const t = document.createElement('template'); t.innerHTML = svg; return t.content.firstChild; };
+
+  function optionRow(o, t, seats) {
+    const li = el('li', o === t.top ? 'option top' : 'option');
+    const mine = o.by.some((v) => v.me);
+    const may = Boolean(me()) && !view.decided;
+    const main = el('div', 'main');
+    const b = el(may ? 'button' : 'div', `vote${mine ? ' mine' : ''}${t.front.includes(o) ? ' leads' : ''}`);
+    const bar = el('span', 'bar');
+    bar.style.width = `${Math.min(100, (o.by.length / seats) * 100)}%`;
+    b.append(bar, icon(mine ? CHECK : ICONS[o.kind]), el('span', 'text', o.text), el('span', 'count', String(o.by.length)));
+    if (may) {
+      b.type = 'button';
+      b.dataset.focus = `vote ${o.id}`;
+      b.setAttribute('aria-pressed', String(mine));
+      b.setAttribute('aria-label', fill(T.counted, { label: fill(mine ? T.takeBack : T.voteFor, { text: o.text }), votes: votesText(o.by.length) }));
+      b.addEventListener('click', () => vote(o, mine));
+    }
+    main.append(b);
+    if (!COVER && o.by.length) {
+      const who = el('div', 'who');
+      o.by.forEach((v, i) => { if (i) who.append(', '); who.append(el('span', v.me ? 'you' : '', v.me ? T.you : v.name)); });
+      main.append(who);
+    }
+    li.append(main);
+    if (!COVER && !board.readOnly && !view.decided) {
+      const asked = sure === o.id;
+      const x = el('button', asked ? 'remove sure edit' : 'remove edit', asked ? T.sure : '×');
+      x.type = 'button';
+      x.dataset.focus = `remove ${o.id}`;
+      x.setAttribute('aria-label', fill(asked ? T.sureLabel : T.remove, { text: o.text }));
+      x.addEventListener('click', () => twice(o.id, () => change((s) => ({ ...s, options: s.options.filter((p) => p.id !== o.id), decided: s.decided === o.id ? '' : s.decided }))));
+      li.append(x);
+    }
+    return li;
+  }
+
+  let said = null;
+  function sayNow() {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const day = view.day;
+    if (day && !view.example && day >= today() && day <= addDays(today(), 28)) {
+      const end = at(addDays(day, 1));
+      const won = view.options.find((o) => o.id === view.decided);
+      if (won) lines.push({ text: fill(T.nowTomorrow, { text: won.text }).slice(0, 80), from: at(addDays(day, -1)), until: at(day) }, { text: fill(T.nowToday, { text: won.text }).slice(0, 80), from: at(day), until: end });
+      else if (me() && view.options.length && !tally().all.some((o) => o.by.some((v) => v.me))) lines.push({ text: fill(T.nowVote, { q: cut(question(), 50) }), from: at(addDays(day, -3)), until: end });
+    }
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines.filter((l) => l.until > new Date())).catch((err) => console.error(err.message));
+  }
+
+  // Someone else's vote may arrive between a press and its release: drawing then would take the button
+  // away from under the finger, so it waits for the release.
+  let pressing = false;
+  let waiting = false;
+  function released() { setTimeout(() => { pressing = false; if (waiting) render(); }, 0); }
+  document.addEventListener('pointerdown', () => { pressing = true; });
+  document.addEventListener('pointerup', released);
+  document.addEventListener('pointercancel', released);
+
+  function render() {
+    if (pressing) { waiting = true; return; }
+    waiting = false;
+    const focus = document.activeElement && document.activeElement.dataset.focus;
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const t = tally();
+    const won = t.all.find((o) => o.id === view.decided);
+    t.top = won || t.front[0] || t.all[0];
+    const people = knows() ? board.people.length : 0;
+    const seats = Math.max(1, people || t.total);
+
+    $('example').hidden = !view.example;
+    $('question').hidden = !loaded;
+    $('question').replaceChildren(el('b', '', question()), view.day ? el('span', '', ` · ${COVER ? dayShort(view.day) : dayText(view.day)}`) : '');
+
+    $('result').hidden = !won;
+    if (won) {
+      const box = el('div');
+      box.append(el('span', '', view.day ? fill(T.decidedDay, { day: dayText(view.day) }) : T.decided), el('b', '', won.text), el('span', '', votesText(won.by.length)));
+      $('result').replaceChildren(icon(ICONS[won.kind]), box);
+    }
+
+    // The cover shows those in front, in the list's own order, so that a vote does not move the rows.
+    let rows = t.all;
+    if (COVER) {
+      const room = window.innerHeight >= 340 ? 5 : 3;
+      const first = [...t.all].sort((a, b) => b.by.length - a.by.length).slice(0, room);
+      rows = won ? [] : t.all.filter((o) => first.includes(o));
+    }
+    $('options').hidden = rows.length === 0;
+    $('options').replaceChildren(...rows.map((o) => optionRow(o, t, seats)));
+
+    $('empty').hidden = !loaded || t.all.length > 0;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : COVER ? T.emptyCover : T.emptyText;
+    const count = people ? (t.total >= people ? T.votedAll : fill(T.voted, { n: t.total, all: people })) : votesText(t.total);
+    const more = COVER && !won ? t.all.length - rows.length : 0;
+    $('foot').hidden = t.all.length === 0;
+    $('foot').textContent = [more > 0 ? fill(T.more, { n: more }) : '', count].filter(Boolean).join(' · ');
+    $('secrecy').hidden = t.all.length === 0;
+
+    const myMark = me() && marks().find((m) => m.by.id === me().id);
+    const reworded = myMark && t.all.some((o) => o.id === asObject(myMark.value).o && !holds(myMark, o));
+    const hint = !loaded || won ? '' : reworded ? T.reworded : knows() ? (me() ? '' : T.unnamed) : COVER || (view.example && board.readOnly) ? '' : board.readOnly ? T.elsewhere : T.alone;
+    $('hint').hidden = !hint;
+    $('hint').textContent = hint;
+
+    const state = won ? won.text : t.front.length === 1 ? fill(T.lineLead, { text: t.front[0].text }) : t.front.length ? T.lineTie : t.all.length ? T.votesNone : T.emptyTitle;
+    $('line').textContent = loaded ? fill(T.line, { q: question(), state }) : '';
+
+    if (!COVER) {
+      const open = knows() && !won && t.all.length ? board.people.filter((p) => !t.all.some((o) => o.by.some((v) => v.id === p.id))) : [];
+      $('waiting').hidden = open.length === 0;
+      $('waiting').textContent = fill(T.waiting, { names: open.map((p) => (me() && p.id === me().id ? T.you : p.name)).join(', ') });
+      $('settle-box').hidden = Boolean(won) || t.front.length === 0;
+      if (t.front.length) $('settle-text').textContent = t.front.length > 1 ? T.settleTie : fill(T.settleLead, { text: t.front[0].text });
+      $('settle').replaceChildren(...t.front.map((o) => {
+        const b = el('button', 't-button settle', fill(T.settle, { text: o.text }));
+        b.type = 'button';
+        b.dataset.focus = `settle ${o.id}`;
+        b.addEventListener('click', () => change((s) => (s.options.some((p) => p.id === o.id) ? { ...s, decided: o.id } : s)));
+        return b;
+      }));
+      $('reopen-box').hidden = !won;
+      $('add-box').hidden = Boolean(won);
+      $('fresh').textContent = view.example ? T.startEmpty : sure === 'fresh' ? T.freshSure : T.fresh;
+      if (!askTouched) { $('q-text').value = view.question; $('q-day').value = view.day; }
+    }
+    // Only while this page has the keyboard: the board stops a tile that takes it by itself.
+    if (focus && document.hasFocus() && document.activeElement === document.body) [...document.querySelectorAll('[data-focus]')].find((e) => e.dataset.focus === focus)?.focus();
+    sayNow();
+  }
+
+  // ---- the forms
+  let askTouched = false;
+  const texts = { example: T.example, secrecy: T.secrecy, 'empty-title': T.emptyTitle, 'settle-title': T.settleTitle, reopen: T.reopen, 'add-title': T.addTitle, 'a-add': T.add, 'ask-title': T.askTitle, 'q-save': T.save };
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
+  $('a-text').placeholder = T.holder;
+  $('a-text').setAttribute('aria-label', T.addTitle);
+  $('q-text').placeholder = T.question;
+  $('q-text').setAttribute('aria-label', T.questionLabel);
+  $('q-day').setAttribute('aria-label', T.dayLabel);
+  $('kinds').setAttribute('aria-label', T.kind);
+  $('kinds').append(...KINDS.map((kind, i) => {
+    const label = el('label');
+    const input = el('input');
+    input.type = 'radio';
+    input.name = 'kind';
+    input.value = kind;
+    input.checked = i === 0;
+    label.append(input, icon(ICONS[kind]), T[kind]);
+    return label;
+  }));
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const text = $('a-text').value.trim();
+    if (!text) return;
+    const same = (o) => o.text.trim().toLocaleLowerCase() === text.toLocaleLowerCase();
+    if (view.options.some(same)) return showError(fill(T.twice, { text }));
+    if (view.options.length >= MAX) return showError(fill(T.full, { n: MAX }));
+    const option = { id: newId(), kind: $('add').elements.kind.value, text };
+    change((s) => (s.options.some((o) => o.id === option.id || same(o)) ? s : { ...s, options: [...s.options, option] }));
+    $('a-text').value = '';
+  });
+  $('ask').addEventListener('input', () => { askTouched = true; });
+  $('ask').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const q = $('q-text').value.trim();
+    const day = DATE.test($('q-day').value) ? $('q-day').value : '';
+    askTouched = false;
+    change((s) => ({ ...s, question: q, day }));
+  });
+  $('reopen').addEventListener('click', () => change((s) => ({ ...s, decided: '' })));
+  const clear = () => { askTouched = false; change(() => ({ question: '', day: '', options: [], decided: '' })); };
+  $('fresh').addEventListener('click', () => (view.example ? clear() : twice('fresh', clear)));
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+  if (COVER) window.addEventListener('resize', render);
+</script>
+</body>
+</html>
