@@ -1,6 +1,6 @@
-<!-- One tile per pull request, and nothing outside its folder, tiles/<name>/, but the folder of the project it names, projects/<name>/, when the proposal adds or changes that project. -->
+<!-- One tile per pull request, and nothing outside its folder, tiles/<name>/ or games/<name>/, but the folder of the project it names, projects/<name>/, when the proposal adds or changes that project. -->
 
-**The tile:** `tiles/<name>/`, version <n>
+**The tile:** `tiles/<name>/` (a game: `games/<name>/`), version <n>
 
 **Its project, if it names one:** `projects/<name>/`, new at version <n> / changed from version <n> to <n> / unchanged (delete what does not apply). Other tiles that name it: <names, or none>
 

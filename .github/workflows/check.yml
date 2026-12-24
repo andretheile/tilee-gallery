@@ -37,12 +37,12 @@ jobs:
           set -eu
           # Without renames, so that a file moved out of .github/ is named at its old place too.
           changed="$(git diff --no-renames --name-only "$BASE"...HEAD)"
-          outside="$(printf '%s\n' "$changed" | grep -Ev '^((tiles/[a-z0-9][a-z0-9-]{0,39}|projects/[a-z][a-z0-9_]{0,31})/[^/]+)?$' || true)"
+          outside="$(printf '%s\n' "$changed" | grep -Ev '^(((tiles|games)/[a-z0-9][a-z0-9-]{0,39}|projects/[a-z][a-z0-9_]{0,31})/[^/]+)?$' || true)"
           if [ -n "$outside" ]; then
-            printf 'A proposal adds or changes one folder in tiles/, and at most the one folder in projects/ of the project it names. These are for a maintainer to change:\n%s\n' "$outside" >&2
+            printf 'A proposal adds or changes one folder in tiles/ or games/, and at most the one folder in projects/ of the project it names. These are for a maintainer to change:\n%s\n' "$outside" >&2
             exit 1
           fi
-          tiles="$(printf '%s\n' "$changed" | sed -n 's#^tiles/\([^/]*\)/.*#\1#p' | sort -u)"
+          tiles="$(printf '%s\n' "$changed" | sed -n -E 's#^((tiles|games)/[^/]*)/.*#\1#p' | sort -u)"
           if [ "$(printf '%s\n' "$tiles" | grep -c .)" -gt 1 ]; then
             printf 'A proposal changes one tile; this one changes several, each to be proposed alone:\n%s\n' "$tiles" >&2
             exit 1
@@ -53,16 +53,16 @@ jobs:
             exit 1
           fi
           # A tile that names a project runs as that project's user wherever the project is: a notice for the maintainer.
-          if [ -n "$tiles" ] && [ -f "tiles/$tiles/widget.json" ]; then
-            named="$(grep -Eo '"project"[[:space:]]*:[[:space:]]*"[a-z][a-z0-9_]{0,31}"' "tiles/$tiles/widget.json" | head -n 1 | sed -E 's/.*"([a-z][a-z0-9_]*)"$/\1/' || true)"
+          if [ -n "$tiles" ] && [ -f "$tiles/widget.json" ]; then
+            named="$(grep -Eo '"project"[[:space:]]*:[[:space:]]*"[a-z][a-z0-9_]{0,31}"' "$tiles/widget.json" | head -n 1 | sed -E 's/.*"([a-z][a-z0-9_]*)"$/\1/' || true)"
             if [ -n "$named" ]; then
-              printf '::notice::tiles/%s/ names the project %s: its scripts and jobs run as that project'"'"'s user, with its files and hosts, in every workspace that has it. Read them as code of that project, whoever proposes them.\n' "$tiles" "$named"
+              printf '::notice::%s/ names the project %s: its scripts and jobs run as that project'"'"'s user, with its files and hosts, in every workspace that has it. Read them as code of that project, whoever proposes them.\n' "$tiles" "$named"
             fi
           fi
           # The project a proposal changes is the one its tile names (the check below also fails a
           # project no tile names, and a tile whose project is missing or fails).
           if [ -n "$projects" ]; then
-            if [ -z "$tiles" ] || ! grep -Eq "\"project\"[[:space:]]*:[[:space:]]*\"$projects\"" "tiles/$tiles/widget.json" 2>/dev/null; then
+            if [ -z "$tiles" ] || ! grep -Eq "\"project\"[[:space:]]*:[[:space:]]*\"$projects\"" "$tiles/widget.json" 2>/dev/null; then
               printf 'A proposal changes projects/%s/ only together with the tile that names it.\n' "$projects" >&2
               exit 1
             fi

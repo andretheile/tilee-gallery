@@ -9,6 +9,8 @@ Nothing gets in unseen: every idea comes as a proposed change, the product's own
 ```
 tiles/           the ideas, one folder each, and nothing else
   <name>/
+games/           the ideas that are games, one folder each, and nothing else
+  <name>/
 projects/        the projects of packages the ideas name, one folder each, and nothing else
   <name>/
 README.md        this guide
@@ -16,11 +18,11 @@ LICENSE          the licence of every idea
 .github/         the owners file, the pull request's template, the check and the publishing
 ```
 
-Everything but `tiles/` is the maintainers'; a proposal may add or change a folder in `projects/`, but only with the code owners' review (`.github/CODEOWNERS`). An idea lives in `tiles/<name>/` and nowhere else, a project in `projects/<name>/`; the check fails a folder or a file at the top that is not one of those above.
+Everything but `tiles/` and `games/` is the maintainers'; a proposal may add or change a folder in `projects/`, but only with the code owners' review (`.github/CODEOWNERS`). An idea lives in `tiles/<name>/`, a game in `games/<name>/`, and nowhere else, a project in `projects/<name>/`; the check fails a folder or a file at the top that is not one of those above.
 
 ## What an idea is
 
-One folder per idea in `tiles/`, named as the idea: lowercase letters, digits and hyphens, at most 40 characters (`tiles/packing-list/`).
+One folder per idea in `tiles/`, or in `games/` for a game, named as the idea; a name is one idea's in both together, since the published gallery has the games in `tiles/` with the others. A name is lowercase letters, digits and hyphens, at most 40 characters (`tiles/packing-list/`).
 
 ```
 tiles/<name>/
@@ -89,7 +91,7 @@ A project from a repository, a tile with queries, an embed and a site are not ta
 
 The check is the product's own code, the same that a hub runs before it lists an idea, so what passes here is listed everywhere and what a hub would leave out fails here. It reads and parses the files and never runs anything of them. It refuses:
 
-- a folder or a file at the top that is not one of those above, anything in `tiles/` that is not an idea's folder, and anything in `projects/` that is not a project's folder;
+- a folder or a file at the top that is not one of those above, anything in `tiles/` or `games/` that is not an idea's folder, a name that is in both, and anything in `projects/` that is not a project's folder;
 - a file that is not one of those above, a folder or a link inside an idea, a file over 256 KB, an idea's files over 512 KB together;
 - a page that breaks the product's rules for a tile's page: it loads nothing (no `fetch`, no connection of any kind), keeps nothing in the browser, loads scripts only from `cdn.jsdelivr.net` and `cdnjs.cloudflare.com`, has every picture, font and style inline, and never navigates its own frame;
 - a script loaded from a CDN without an exact version (`…/npm/chart.js@4.4.1/…`; from GitHub a full commit; never a range, `latest` or a branch) or without its hash, `integrity="sha384-…"` (or SHA-512) with `crossorigin="anonymous"`, and a module a script imports from elsewhere. So what was checked is what runs: the browser refuses a file whose hash is not the one written. The value is the file's SHA-384 in base64: `curl -fsSL <address> | openssl dgst -sha384 -binary | openssl base64 -A`;
@@ -116,7 +118,7 @@ The check cannot know what a package does. It knows the lock's form, that the ma
 
 ## Proposing an idea
 
-One tile per pull request, and nothing outside its folder `tiles/<name>/` but, for a tile that names a project, that project's folder `projects/<name>/`: a new idea, or a new version of one with a higher `version`. A tile that runs a project of your workspace takes it along when the gallery does not have it with that lock and those hosts: as a new project, or as a new version of the gallery's, which every tile that names it then gets. When the gallery has it as it is, only the tile goes. Offer your tile to your hub's library first, then press "Share with everyone" on its card in the gallery: the page makes the folder from your offer exactly as the library holds it and shows it file by file. What comes next depends on the hub.
+One tile per pull request, and nothing outside its folder `tiles/<name>/` (`games/<name>/` for a game) but, for a tile that names a project, that project's folder `projects/<name>/`: a new idea, or a new version of one with a higher `version`. A tile that runs a project of your workspace takes it along when the gallery does not have it with that lock and those hosts: as a new project, or as a new version of the gallery's, which every tile that names it then gets. When the gallery has it as it is, only the tile goes. Offer your tile to your hub's library first, then press "Share with everyone" on its card in the gallery: the page makes the folder from your offer exactly as the library holds it and shows it file by file. What comes next depends on the hub.
 
 **From a Tilee hub with a gallery App** (its administrator set one up; the page then says "Propose it"):
 
@@ -148,7 +150,7 @@ Every idea here is under the Apache License, Version 2.0 (`LICENSE`): anyone may
 - **The product's copy.** Before a release, a maintainer of the product renews the copy it carries, in one step, from a clean checkout of this repository: `pnpm gallery:pull <checkout>` checks it, replaces `gallery/shared/tiles` and `gallery/shared/projects` and writes `index.json` and `source.json` (this repository's address and the commit). Then commit that in the product.
 - **Raising the product's version** in both workflows (`PRODUCT_REF`) is how a new check comes here; do it together with the product's release, so that the check and the hubs that fetch judge alike.
 - **Rules for `main`.** On `pull_request`, GitHub runs the workflow files of the proposal itself, so a proposal could change the check that judges it. Until rules enforce it, a maintainer looks at whether a proposal touches anything outside its one folder before merging, and `publish.yml` checks everything again with the workflow on `main` before anything is published. What enforces it on GitHub:
-  - a ruleset for `main` that requires a pull request with one approval, the review of the code owners (`.github/CODEOWNERS`: everything but `tiles/`, `projects/` included and a new file at the top too), and the status check of `check.yml`;
+  - a ruleset for `main` that requires a pull request with one approval, the review of the code owners (`.github/CODEOWNERS`: everything but `tiles/` and `games/`, `projects/` included and a new file at the top too), and the status check of `check.yml`;
   - the check as a required workflow taken from the default branch (a ruleset's "Require workflows to pass before merging", with `.github/workflows/check.yml` at `main`), so that the copy of the check that runs is the one already on `main`, whatever a proposal changes;
   - GitHub Pages with "GitHub Actions" as its source, for `publish.yml`.
   A required approval also stops a hub's merge of a proposal it sent, unless its App is allowed to bypass the rule.
