@@ -1,0 +1,43 @@
+{
+  "example": true,
+  "decks": [
+    { "id": "bio", "name": "Biology: the cell", "icon": "🔬" },
+    { "id": "es", "name": "Spanish for the holidays", "icon": "🌞" },
+    { "id": "eu", "name": "Capitals of Europe", "icon": "🗺️" }
+  ],
+  "cards": [
+    { "id": "b1", "deck": "bio", "q": "What do mitochondria do?", "a": "They turn sugar and oxygen into energy the cell can use.", "note": "Parts of a cell" },
+    { "id": "b2", "deck": "bio", "q": "Which part of a plant cell catches light?", "a": "The chloroplasts", "wrong": ["The nucleus", "The cell wall", "The vacuole"], "note": "Plant and animal cells" },
+    { "id": "b3", "deck": "bio", "q": "What does a plant cell have that an animal cell does not?", "a": "A cell wall, chloroplasts and one large vacuole.", "note": "Plant and animal cells" },
+    { "id": "b4", "deck": "bio", "q": "Where is the DNA kept in a plant or animal cell?", "a": "Mostly in the nucleus", "wrong": ["In the cell wall", "In the vacuole"], "note": "Parts of a cell" },
+    { "id": "b5", "deck": "bio", "q": "What is osmosis?", "a": "Water moving through a membrane to the side where more is dissolved in it.", "note": "Water in and out" },
+    { "id": "e1", "deck": "es", "q": "la cuenta, por favor", "a": "the bill, please" },
+    { "id": "e2", "deck": "es", "q": "¿Dónde está la playa?", "a": "Where is the beach?" },
+    { "id": "e3", "deck": "es", "q": "el helado", "a": "ice cream", "wrong": ["the ice cube", "the freezer", "the cold"] },
+    { "id": "e4", "deck": "es", "q": "mañana por la mañana", "a": "tomorrow morning" },
+    { "id": "c1", "deck": "eu", "q": "Capital of Slovenia?", "a": "Ljubljana", "wrong": ["Zagreb", "Bratislava", "Sarajevo"] },
+    { "id": "c2", "deck": "eu", "q": "Capital of Norway?", "a": "Oslo", "wrong": ["Bergen", "Stockholm", "Helsinki"] },
+    { "id": "c3", "deck": "eu", "q": "Capital of Portugal?", "a": "Lisbon", "wrong": ["Porto", "Madrid", "Faro"] },
+    { "id": "c4", "deck": "eu", "q": "Capital of Estonia?", "a": "Tallinn", "wrong": ["Riga", "Vilnius", "Tartu"] }
+  ],
+  "names": [
+    { "id": "n1", "name": "Mia" },
+    { "id": "n2", "name": "Ben" },
+    { "id": "n3", "name": "Mum" },
+    { "id": "n4", "name": "Grandpa" }
+  ],
+  "progress": {
+    "bio": {
+      "n1": { "c": "b1:4@5,b2:4@3,b3:2@0,b4:3@2,b5:1@0", "d": "@-8+9" },
+      "n2": { "c": "b1:2@1,b2:1@0", "d": "@-3+1" }
+    },
+    "es": {
+      "n3": { "c": "e1:4@6,e2:4@6,e3:3@1,e4:2@0", "d": "@-20+15,@-4+5" },
+      "n4": { "c": "e1:4@2,e2:2@0,e3:1@0", "d": "@-6+6" }
+    },
+    "eu": {
+      "n1": { "c": "c1:3@2,c2:4@7,c3:5@11", "d": "@-6+2" },
+      "n2": { "c": "c1:3@1,c2:4@4,c3:4@4,c4:2@0", "d": "@-12+6,@-2+3" }
+    }
+  }
+}
