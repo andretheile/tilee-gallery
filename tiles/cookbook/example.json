@@ -1,0 +1,575 @@
+{
+ "example": true,
+ "recipes": [
+  {
+   "id": "dal",
+   "title": "Red lentil dal",
+   "icon": "🍛",
+   "serves": 4,
+   "minutes": 35,
+   "tags": [
+    "vegetarian",
+    "quick"
+   ],
+   "ingredients": [
+    {
+     "amount": 300,
+     "unit": "g",
+     "item": "red lentils",
+     "shelf": "dry"
+    },
+    {
+     "amount": 1,
+     "item": "onion",
+     "shelf": "produce",
+     "note": "finely chopped"
+    },
+    {
+     "amount": 3,
+     "unit": "cloves",
+     "item": "garlic",
+     "shelf": "produce"
+    },
+    {
+     "amount": 1,
+     "unit": "piece",
+     "item": "ginger",
+     "shelf": "produce",
+     "note": "thumb-sized"
+    },
+    {
+     "amount": 2,
+     "unit": "tsp",
+     "item": "ground cumin",
+     "shelf": "dry"
+    },
+    {
+     "amount": 1,
+     "unit": "tsp",
+     "item": "turmeric",
+     "shelf": "dry"
+    },
+    {
+     "amount": 400,
+     "unit": "ml",
+     "item": "coconut milk",
+     "shelf": "dry"
+    },
+    {
+     "amount": 400,
+     "unit": "g",
+     "item": "chopped tomatoes",
+     "shelf": "dry"
+    },
+    {
+     "amount": 2,
+     "unit": "tbsp",
+     "item": "olive oil",
+     "shelf": "dry"
+    },
+    {
+     "amount": 1,
+     "item": "lemon",
+     "shelf": "produce"
+    },
+    {
+     "item": "salt",
+     "shelf": "dry"
+    },
+    {
+     "group": "To serve",
+     "amount": 250,
+     "unit": "g",
+     "item": "rice",
+     "shelf": "dry"
+    },
+    {
+     "group": "To serve",
+     "amount": 1,
+     "unit": "bunch",
+     "item": "coriander",
+     "shelf": "produce"
+    }
+   ],
+   "steps": [
+    "Fry the onion in the olive oil over a medium heat for 8 minutes, until golden.",
+    "Add the garlic, ginger, cumin and turmeric and stir for a minute.",
+    "Add the lentils, tomatoes, coconut milk and 400 ml water. Simmer for 20 minutes and stir now and then.",
+    "Cook the rice in the meantime.",
+    "Season with salt and the juice of the lemon. Serve with the rice and coriander on top."
+   ],
+   "added": "@today-60d",
+   "tip": "Tastes even better the next day, so make double."
+  },
+  {
+   "id": "lasagne",
+   "title": "Sunday lasagne",
+   "icon": "🍝",
+   "serves": 6,
+   "minutes": 110,
+   "tags": [
+    "sunday",
+    "oven"
+   ],
+   "ingredients": [
+    {
+     "group": "Meat sauce",
+     "amount": 500,
+     "unit": "g",
+     "item": "minced beef",
+     "shelf": "meat"
+    },
+    {
+     "group": "Meat sauce",
+     "amount": 2,
+     "item": "onions",
+     "shelf": "produce",
+     "note": "finely chopped"
+    },
+    {
+     "group": "Meat sauce",
+     "amount": 2,
+     "item": "carrots",
+     "shelf": "produce",
+     "note": "finely diced"
+    },
+    {
+     "group": "Meat sauce",
+     "amount": 2,
+     "unit": "cloves",
+     "item": "garlic",
+     "shelf": "produce"
+    },
+    {
+     "group": "Meat sauce",
+     "amount": 800,
+     "unit": "g",
+     "item": "chopped tomatoes",
+     "shelf": "dry"
+    },
+    {
+     "group": "Meat sauce",
+     "amount": 2,
+     "unit": "tbsp",
+     "item": "olive oil",
+     "shelf": "dry"
+    },
+    {
+     "group": "White sauce",
+     "amount": 50,
+     "unit": "g",
+     "item": "butter",
+     "shelf": "dairy"
+    },
+    {
+     "group": "White sauce",
+     "amount": 50,
+     "unit": "g",
+     "item": "flour",
+     "shelf": "dry"
+    },
+    {
+     "group": "White sauce",
+     "amount": 600,
+     "unit": "ml",
+     "item": "milk",
+     "shelf": "dairy"
+    },
+    {
+     "group": "To layer",
+     "amount": 12,
+     "unit": "sheets",
+     "item": "lasagne",
+     "shelf": "dry"
+    },
+    {
+     "group": "To layer",
+     "amount": 150,
+     "unit": "g",
+     "item": "parmesan",
+     "shelf": "dairy",
+     "note": "grated"
+    },
+    {
+     "group": "To layer",
+     "item": "salt",
+     "shelf": "dry"
+    }
+   ],
+   "steps": [
+    "Brown the beef in the olive oil, then add the onions, carrots and garlic for 10 minutes.",
+    "Add the tomatoes, season with salt and simmer for 40 minutes.",
+    "Melt the butter, stir in the flour for a minute, then whisk in the milk bit by bit until it thickens.",
+    "Heat the oven to 180 °C. Layer meat sauce, lasagne and white sauce, and finish with white sauce and parmesan.",
+    "Bake for 40 minutes and let it rest for 10 before cutting."
+   ],
+   "added": "@today-90d"
+  },
+  {
+   "id": "traybake",
+   "title": "Chicken and potato traybake",
+   "icon": "🍗",
+   "serves": 4,
+   "minutes": 60,
+   "tags": [
+    "oven",
+    "easy"
+   ],
+   "ingredients": [
+    {
+     "amount": 8,
+     "item": "chicken thighs",
+     "shelf": "meat"
+    },
+    {
+     "amount": 800,
+     "unit": "g",
+     "item": "potatoes",
+     "shelf": "produce",
+     "note": "in wedges"
+    },
+    {
+     "amount": 2,
+     "item": "red peppers",
+     "shelf": "produce",
+     "note": "in strips"
+    },
+    {
+     "amount": 1,
+     "item": "lemon",
+     "shelf": "produce"
+    },
+    {
+     "amount": 4,
+     "unit": "cloves",
+     "item": "garlic",
+     "shelf": "produce"
+    },
+    {
+     "amount": 3,
+     "unit": "tbsp",
+     "item": "olive oil",
+     "shelf": "dry"
+    },
+    {
+     "amount": 2,
+     "unit": "tsp",
+     "item": "dried oregano",
+     "shelf": "dry"
+    },
+    {
+     "item": "salt",
+     "shelf": "dry"
+    }
+   ],
+   "steps": [
+    "Heat the oven to 200 °C.",
+    "Toss the potatoes, peppers and garlic with the olive oil, oregano and salt on a large tray.",
+    "Lay the chicken on top, squeeze the lemon over it and tuck in the halves.",
+    "Roast for 45 minutes, until the chicken is crisp and cooked through."
+   ],
+   "added": "@today-40d"
+  },
+  {
+   "id": "pancakes",
+   "title": "Saturday pancakes",
+   "icon": "🥞",
+   "serves": 4,
+   "minutes": 25,
+   "tags": [
+    "breakfast",
+    "quick",
+    "kids"
+   ],
+   "ingredients": [
+    {
+     "amount": 250,
+     "unit": "g",
+     "item": "flour",
+     "shelf": "dry"
+    },
+    {
+     "amount": 2,
+     "item": "eggs",
+     "shelf": "dairy"
+    },
+    {
+     "amount": 500,
+     "unit": "ml",
+     "item": "milk",
+     "shelf": "dairy"
+    },
+    {
+     "amount": 1,
+     "unit": "tbsp",
+     "item": "sugar",
+     "shelf": "dry"
+    },
+    {
+     "amount": 40,
+     "unit": "g",
+     "item": "butter",
+     "shelf": "dairy"
+    },
+    {
+     "amount": 1,
+     "unit": "pinch",
+     "item": "salt",
+     "shelf": "dry"
+    }
+   ],
+   "steps": [
+    "Whisk the flour, eggs, sugar and salt with a little of the milk until smooth, then add the rest.",
+    "Let the batter rest for 10 minutes.",
+    "Fry thin pancakes in a little butter, a minute or two on each side."
+   ],
+   "added": "@today-75d"
+  },
+  {
+   "id": "soup",
+   "title": "Carrot and ginger soup",
+   "icon": "🥕",
+   "serves": 4,
+   "minutes": 30,
+   "tags": [
+    "vegetarian",
+    "quick"
+   ],
+   "ingredients": [
+    {
+     "amount": 800,
+     "unit": "g",
+     "item": "carrots",
+     "shelf": "produce"
+    },
+    {
+     "amount": 1,
+     "item": "onion",
+     "shelf": "produce"
+    },
+    {
+     "amount": 1,
+     "unit": "piece",
+     "item": "ginger",
+     "shelf": "produce"
+    },
+    {
+     "amount": 30,
+     "unit": "g",
+     "item": "butter",
+     "shelf": "dairy"
+    },
+    {
+     "amount": 1,
+     "unit": "l",
+     "item": "vegetable stock",
+     "shelf": "dry"
+    },
+    {
+     "amount": 100,
+     "unit": "ml",
+     "item": "cream",
+     "shelf": "dairy"
+    },
+    {
+     "amount": 1,
+     "unit": "loaf",
+     "item": "bread",
+     "shelf": "bakery"
+    }
+   ],
+   "steps": [
+    "Chop the carrots, onion and ginger and soften them in the butter for 5 minutes.",
+    "Add the stock and simmer for 20 minutes, until the carrots are soft.",
+    "Blend until smooth, stir in the cream and serve with the bread."
+   ],
+   "added": "@today-30d"
+  },
+  {
+   "id": "tacos",
+   "title": "Black bean tacos",
+   "icon": "🌮",
+   "serves": 4,
+   "minutes": 20,
+   "tags": [
+    "vegetarian",
+    "quick",
+    "kids"
+   ],
+   "ingredients": [
+    {
+     "amount": 8,
+     "item": "small tortillas",
+     "shelf": "bakery"
+    },
+    {
+     "amount": 2,
+     "unit": "cans",
+     "item": "black beans",
+     "shelf": "dry"
+    },
+    {
+     "amount": 1,
+     "unit": "tsp",
+     "item": "ground cumin",
+     "shelf": "dry"
+    },
+    {
+     "amount": 2,
+     "item": "avocados",
+     "shelf": "produce"
+    },
+    {
+     "amount": 1,
+     "item": "lime",
+     "shelf": "produce"
+    },
+    {
+     "amount": 200,
+     "unit": "g",
+     "item": "cherry tomatoes",
+     "shelf": "produce"
+    },
+    {
+     "amount": 100,
+     "unit": "g",
+     "item": "feta",
+     "shelf": "dairy"
+    }
+   ],
+   "steps": [
+    "Warm the beans with the cumin and a splash of water, and crush half of them.",
+    "Mash the avocados with the juice of the lime. Quarter the tomatoes.",
+    "Warm the tortillas in a dry pan.",
+    "Fill them with beans, avocado, tomatoes and crumbled feta."
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "crumble",
+   "title": "Apple crumble (the one from grandma!!)",
+   "icon": "🍎",
+   "serves": 6,
+   "tags": [],
+   "ingredients": [],
+   "steps": [
+    "Peel the apples, cut them up and put them in a dish with a bit of the sugar and the cinnamon. Rub the cold butter into the flour and the rest of the sugar with your fingers until it is crumbly, put it on top.",
+    "Then 35 min at 190 degrees until golden. enough for 6, with custard of course"
+   ],
+   "original": "Apple crumble (the one from grandma!!)\nhi all, here it is at last. you need about 1 kg apples, 150 g butter, 200 g flour and 120 g sugar, plus cinnamon.\nPeel the apples, cut them up and put them in a dish with a bit of the sugar and the cinnamon. Rub the cold butter into the flour and the rest of the sugar with your fingers until it is crumbly, put it on top.\nThen 35 min at 190 degrees until golden. enough for 6, with custard of course",
+   "added": "@today-1d",
+   "tidy": true
+  }
+ ],
+ "plan": [
+  {
+   "id": "m0",
+   "date": "@today-9d",
+   "recipe": "lasagne",
+   "serves": 6
+  },
+  {
+   "id": "m1",
+   "date": "@today-4d",
+   "recipe": "tacos",
+   "serves": 4
+  },
+  {
+   "id": "p1",
+   "date": "@today",
+   "recipe": "dal",
+   "serves": 4
+  },
+  {
+   "id": "p2",
+   "date": "@today+1d",
+   "recipe": "traybake",
+   "serves": 4
+  },
+  {
+   "id": "p3",
+   "date": "@today+2d",
+   "text": "Leftovers"
+  },
+  {
+   "id": "p4",
+   "date": "@today+3d",
+   "recipe": "soup",
+   "serves": 2
+  },
+  {
+   "id": "p5",
+   "date": "@today+5d",
+   "recipe": "lasagne",
+   "serves": 6
+  }
+ ],
+ "notes": [
+  {
+   "id": "n1",
+   "recipe": "dal",
+   "stars": 5,
+   "text": "Next time double the ginger. Everyone had seconds.",
+   "date": "@today-18d"
+  },
+  {
+   "id": "n2",
+   "recipe": "lasagne",
+   "stars": 5,
+   "text": "",
+   "date": "@today-9d"
+  },
+  {
+   "id": "n3",
+   "recipe": "lasagne",
+   "stars": 4,
+   "text": "Needs 10 minutes more in our oven.",
+   "date": "@today-37d"
+  },
+  {
+   "id": "n4",
+   "recipe": "traybake",
+   "stars": 4,
+   "text": "Cut the potatoes smaller.",
+   "date": "@today-15d"
+  },
+  {
+   "id": "n5",
+   "recipe": "pancakes",
+   "stars": 5,
+   "text": "Makes 12. We need 16.",
+   "date": "@today-13d"
+  },
+  {
+   "id": "n6",
+   "recipe": "tacos",
+   "stars": 3,
+   "text": "Good, but more lime.",
+   "date": "@today-4d"
+  }
+ ],
+ "got": {
+  "red lentil": {
+   "p1": 4
+  },
+  "coconut milk": {
+   "p1": 4
+  }
+ },
+ "home": [
+  "salt",
+  "olive oil"
+ ],
+ "extras": [
+  {
+   "id": "e1",
+   "text": "Kitchen roll",
+   "done": false
+  },
+  {
+   "id": "e2",
+   "text": "Coffee",
+   "done": true
+  }
+ ]
+}
