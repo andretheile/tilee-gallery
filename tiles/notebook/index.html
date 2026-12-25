@@ -82,6 +82,23 @@
   .sum .wiki { font-size: var(--t-s); }
   .qa summary { cursor: pointer; } .qa div { padding: 4px 0 2px 16px; color: var(--board-muted); }
 
+  /* The graph: lines in an SVG, every note a button over it. */
+  .page.wide { max-width: 1000px; }
+  .graph { position: relative; border: 1px solid var(--board-border); border-radius: var(--t-radius); overflow: hidden; background: var(--board-bg); }
+  .graph svg { position: absolute; inset: 0; }
+  .graph line { stroke: color-mix(in srgb, var(--board-muted) 55%, var(--board-bg)); stroke-width: 1.2; }
+  .graph line.far { stroke: color-mix(in srgb, var(--board-muted) 25%, var(--board-bg)); }
+  .dot-b { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; padding: 0; border: 0; background: none; cursor: pointer; }
+  .dot-b .o { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--board-border); background: var(--board-surface); line-height: 1; }
+  .dot-b .n { position: absolute; left: 0; transform: translateX(-50%); width: max-content; max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; border-radius: 4px; font-size: var(--t-s); background: color-mix(in srgb, var(--board-bg) 82%, transparent); }
+  .dot-b.quiet .n { display: none; }
+  .dot-b:hover, .dot-b:focus-visible { z-index: 2 !important; outline: none; }
+  .dot-b:hover .n, .dot-b:focus-visible .n { display: block; max-width: none; background: var(--board-surface); }
+  .dot-b:hover .o, .dot-b:focus-visible .o { border-color: var(--board-accent); outline: 2px solid var(--board-accent); }
+  .dot-b.mid .o { border: 2px solid var(--board-accent); background: color-mix(in srgb, var(--board-accent) 16%, var(--board-surface)); }
+  .dot-b.mid .n { font-weight: 650; font-size: var(--t-m); max-width: 180px; }
+  .dot-b.none .o { border-style: dashed; } .dot-b.none .n { color: var(--board-muted); }
+
   /* The editor. */
   .title-in { font-size: 20px !important; font-weight: 650; }
   .write { width: 100%; min-height: max(220px, calc(100vh - 290px)); resize: vertical; font-size: 15px; line-height: 1.6; }
@@ -103,6 +120,7 @@
   }
   @media (pointer: coarse) {
     .nav button, .rows button, .link, .t-chip[aria-pressed], .sum > summary, .qa summary { min-height: 44px; }
+    .dot-b::after { content: ''; position: absolute; inset: calc(50% - 22px); border-radius: 50%; }
     .link { min-width: 44px; } .icons button { width: 44px; height: 44px; }
     .tools .t-button { min-width: 44px; }
     .write { font-size: 16px; }
@@ -122,6 +140,7 @@
   <nav class="side" id="side">
     <input class="t-field" id="search" type="search" autocomplete="off">
     <ul class="nav" id="nav"></ul>
+    <button class="link" type="button" id="open-graph" hidden></button>
     <button class="link edit" type="button" id="new-subject"></button>
     <button class="link edit" type="button" id="open-import"></button>
     <button class="link edit" type="button" id="start-empty" hidden></button>
@@ -171,6 +190,7 @@
       changed: '{n} changed since', askAgain: 'Ask for a new one', asking: 'Asked for a new one', keep: 'Keep as a note', kept: 'Kept as a note', dropSum: 'Remove',
       sumOn: 'summary', sumOld: 'summary out of date', sumWait: '{kind} asked for',
       results1: '1 match', resultsN: '{n} matches', noResults: 'Nothing found.',
+      graph: 'Graph', inGraph: 'Show in the graph', all: 'Everything', open: 'Open note', noLinks: 'No links yet. Write [[ in a note to link another one.', mostLinked: 'The {n} most linked of {all} notes. Choose a subject to see fewer.', moreLinks: 'All {n} are in the list below.', linkedWith: 'Linked with', noteMissing: 'not written yet',
       importOpen: 'Import from Obsidian', importTitle: 'Import Markdown notes', importText: 'Choose your Obsidian vault or single Markdown files. Each folder becomes a subject. The files stay as they are; pictures and other attachments are left out.',
       importAgain: 'Import the same folder again to bring in what changed. A note is replaced only when its file is newer.', importNow: 'This is a copy, not a sync: changes made here do not go back to Obsidian.',
       pickFolder: 'Choose a folder', pickFiles: 'Choose files', imported: '{a} added, {u} updated, {s} unchanged', importNone: 'No Markdown files in there.', importBig: 'Too much for one tile: it holds about 900 KB of text. Import single folders instead.',
@@ -191,6 +211,7 @@
       changed: '{n} seitdem geändert', askAgain: 'Um eine neue bitten', asking: 'Neue gewünscht', keep: 'Als Notiz behalten', kept: 'Als Notiz behalten', dropSum: 'Entfernen',
       sumOn: 'Zusammenfassung', sumOld: 'Zusammenfassung veraltet', sumWait: '{kind} gewünscht',
       results1: '1 Treffer', resultsN: '{n} Treffer', noResults: 'Nichts gefunden.',
+      graph: 'Graph', inGraph: 'Im Graphen zeigen', all: 'Alles', open: 'Notiz öffnen', noLinks: 'Noch keine Links. Schreib [[ in eine Notiz, um eine andere zu verlinken.', mostLinked: 'Die {n} am meisten verlinkten von {all} Notizen. Wähl ein Fach, um weniger zu sehen.', moreLinks: 'Alle {n} stehen unten in der Liste.', linkedWith: 'Verlinkt mit', noteMissing: 'noch nicht geschrieben',
       importOpen: 'Aus Obsidian importieren', importTitle: 'Markdown-Notizen importieren', importText: 'Wähl deinen Obsidian-Vault oder einzelne Markdown-Dateien. Aus jedem Ordner wird ein Fach. Die Dateien bleiben, wie sie sind; Bilder und andere Anhänge kommen nicht mit.',
       importAgain: 'Importier denselben Ordner noch einmal, um Änderungen zu holen. Eine Notiz wird nur ersetzt, wenn ihre Datei neuer ist.', importNow: 'Das ist eine Kopie, kein Abgleich: Änderungen hier gehen nicht zu Obsidian zurück.',
       pickFolder: 'Ordner wählen', pickFiles: 'Dateien wählen', imported: '{a} neu, {u} aktualisiert, {s} unverändert', importNone: 'Darin sind keine Markdown-Dateien.', importBig: 'Zu viel für eine Kachel: Sie fasst etwa 900 KB Text. Importier stattdessen einzelne Ordner.',
@@ -630,6 +651,7 @@
       back.length > 0 && el('div', {}, el('p', { className: 't-label' }, T.backlinks), rowsOf(back, true)),
       el('div', { className: 'bar' },
         button(n.pinned ? T.unpin : T.pin, () => change((s) => ({ ...s, notes: s.notes.map((o) => { if (o.id !== n.id) return o; const { pinned, ...rest } = o; return pinned ? rest : { ...rest, pinned: true }; }) })), 'link edit'),
+        view.notes.length > 1 && button(T.inGraph, () => go({ panel: 'graph', note: n.id }), 'link'),
         button(T.copy, () => copyText(n.text), 'link'),
         button(T.remove, () => {
           mine.delete(n.id);
@@ -665,6 +687,147 @@
       go({ folder: next.id });
     });
     return form;
+  }
+
+  // ---- the graph: one note with what it is linked with around it, or everything at once
+  const GRAPH_MOST = 200;
+  /** Who links whom, each pair once: { of: id -> Set of ids, missing: id -> titles nobody wrote yet }. */
+  function linksOf(s) {
+    const byName = new Map();
+    for (const n of s.notes) if (!byName.has(low(n.title))) byName.set(low(n.title), n.id);
+    const of = new Map(s.notes.map((n) => [n.id, new Set()]));
+    const missing = new Map();
+    for (const n of s.notes) {
+      for (const m of n.text.matchAll(LINK)) {
+        const to = byName.get(low(m[1]));
+        if (!to) missing.set(n.id, (missing.get(n.id) || new Map()).set(low(m[1]), m[1].trim()));
+        else if (to !== n.id) { of.get(n.id).add(to); of.get(to).add(n.id); }
+      }
+    }
+    return { of, missing };
+  }
+  /**
+   * Places for many notes: notes push each other off, links pull together, and each subject keeps to its own
+   * side. It starts from the same places every time, so the picture is the same for the same notes.
+   */
+  let laid = { key: '', spots: [] };
+  function layout(notes, pairs, W, H) {
+    const key = JSON.stringify([notes.map((n) => [n.id, n.folder]), pairs, W, H]);
+    if (laid.key === key) return laid.spots;
+    const subjects = [...new Set(notes.map((n) => n.folder))];
+    const home = (n) => {
+      const a = (subjects.indexOf(n.folder) / subjects.length) * 2 * Math.PI - Math.PI / 2;
+      return subjects.length > 1 ? { x: W / 2 + Math.cos(a) * W * 0.27, y: H / 2 + Math.sin(a) * H * 0.27 } : { x: W / 2, y: H / 2 };
+    };
+    const p = notes.map((n, i) => { const h = home(n), a = i * 2.39996, d = 7 * Math.sqrt(i + 1); return { h, x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r: 0, s: 0 }; });
+    const gap = Math.sqrt((W * H) / Math.max(1, notes.length)) * 0.75;
+    const rounds = notes.length > 100 ? 120 : 260;
+    for (let t = 0; t < rounds; t++) {
+      const most = gap * 0.5 * (1 - t / rounds) + 0.5;
+      for (const o of p) { o.r = (o.h.x - o.x) * 0.05; o.s = (o.h.y - o.y) * 0.05; }
+      for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) {
+        // Names stand under the dots and are wider than high: sideways a note needs more room.
+        const dx = (p[i].x - p[j].x) / 1.4, dy = p[i].y - p[j].y, d2 = dx * dx + dy * dy + 0.01;
+        if (d2 > gap * gap * 9) continue;
+        const f = (gap * gap) / d2 / 6;
+        p[i].r += dx * f; p[j].r -= dx * f; p[i].s += dy * f; p[j].s -= dy * f;
+      }
+      for (const [a, b] of pairs) { const dx = p[b].x - p[a].x, dy = p[b].y - p[a].y; p[a].r += dx * 0.06; p[b].r -= dx * 0.06; p[a].s += dy * 0.06; p[b].s -= dy * 0.06; }
+      // Few notes: a dot also keeps off the lines of others, or it would look linked with them.
+      if (notes.length <= 60) for (const [a, b] of pairs) for (let i = 0; i < p.length; i++) {
+        if (i === a || i === b) continue;
+        const lx = p[b].x - p[a].x, ly = p[b].y - p[a].y, len2 = lx * lx + ly * ly || 1;
+        const u = Math.max(0, Math.min(1, ((p[i].x - p[a].x) * lx + (p[i].y - p[a].y) * ly) / len2));
+        const dx = p[i].x - p[a].x - u * lx, dy = p[i].y - p[a].y - u * ly, d = Math.hypot(dx, dy) || 1, near = gap * 0.5;
+        if (d < near) { const f = ((near - d) / d) * 0.5; p[i].r += dx * f; p[i].s += dy * f; p[a].r -= dx * f / 2; p[b].r -= dx * f / 2; p[a].s -= dy * f / 2; p[b].s -= dy * f / 2; }
+      }
+      for (const o of p) { const d = Math.hypot(o.r, o.s) || 1, step = Math.min(d, most) / d; o.x += o.r * step; o.y += o.s * step; }
+    }
+    const span = (k, size, before, after) => { const v = p.map((o) => o[k]), a = Math.min(...v), b = Math.max(...v); return (x) => (b - a < 1 ? size / 2 : before + ((x - a) / (b - a)) * (size - before - after)); };
+    const fx = span('x', W, 62, 62), fy = span('y', H, 26, 44);
+    laid = { key, spots: p.map((o) => ({ x: fx(o.x), y: fy(o.y) })) };
+    return laid.spots;
+  }
+  /** The picture: `dots` { x, y, r, icon, name, className, title, press }, `lines` { a, b, far }. The first dots get their names first. */
+  function picture(W, H, dots, lines) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('aria-hidden', 'true');
+    for (const { a, b, far } of lines) {
+      const line = document.createElementNS(NS, 'line');
+      for (const [k, v] of [['x1', a.x], ['y1', a.y], ['x2', b.x], ['y2', b.y]]) line.setAttribute(k, v.toFixed(1));
+      if (far) line.setAttribute('class', 'far');
+      svg.append(line);
+    }
+    // A name shows under its dot or above it, where it covers no other name and no other dot (among very many, the most linked may cover dots); the rest show theirs on hover and focus.
+    const taken = [];
+    const box = el('div', { className: 'graph' }, svg, ...dots.map((d, i) => {
+      const half = Math.min(d.className === 'mid' ? 90 : 58, d.name.length * 3.4 + 5);
+      const x = Math.max(half + 3, Math.min(W - half - 3, d.x));
+      const under = { l: x - half, r: x + half, t: d.y + d.r + 2, b: d.y + d.r + 19 };
+      const fits = (m) => m.t > 0 && m.b < H && !taken.some((o) => o.l < m.r && o.r > m.l && o.t < m.b && o.b > m.t)
+        && ((dots.length > 60 && i < 8) || !dots.some((o) => o !== d && o.x + o.r > m.l && o.x - o.r < m.r && o.y + o.r > m.t && o.y - o.r < m.b));
+      const mine = [under, { ...under, t: d.y - d.r - 19, b: d.y - d.r - 2 }].find(fits);
+      const free = Boolean(mine);
+      if (free) taken.push(mine);
+      const circle = el('span', { className: 'o' }, d.icon);
+      circle.style.fontSize = `${Math.round(d.r * 1.05)}px`;
+      const name = el('span', { className: 'n' }, d.name);
+      name.style.cssText = `top:${free && mine !== under ? -19 : d.r * 2 + 2}px;left:${(x - d.x + d.r).toFixed(1)}px`;
+      const b = el('button', { type: 'button', className: `dot-b ${d.className || ''}${free ? '' : ' quiet'}`, 'aria-label': d.title || d.name, onclick: d.press }, circle, name);
+      b.style.left = `${d.x.toFixed(1)}px`; b.style.top = `${d.y.toFixed(1)}px`; b.style.width = b.style.height = `${d.r * 2}px`;
+      if (free) b.style.zIndex = 1;
+      return b;
+    }));
+    box.style.height = `${H + 2}px`;
+    return box;
+  }
+  function graphPage() {
+    const { of, missing } = linksOf(view);
+    const W = Math.max(240, Math.min(1000, $('main').clientWidth - 6) - 2);
+    const H = Math.round(Math.max(280, Math.min(560, window.innerHeight * 0.62)));
+    const finger = window.matchMedia('(pointer: coarse)').matches;
+    const icon = (n) => folderOf(view, n.folder).icon;
+    const centre = view.notes.find((n) => n.id === at.note);
+    const chip = (text, on, press) => el('button', { type: 'button', className: 't-chip', 'aria-pressed': String(on), onclick: press }, text);
+    const chips = el('div', { className: 'bar' }, chip(T.all, !centre && !at.only, () => go({ panel: 'graph' })), ...view.folders.map((f) => chip(`${f.icon} ${f.name}`, !centre && at.only === f.id, () => go({ panel: 'graph', only: f.id }))));
+    const top = [backTo(T.back, {}), el('h1', {}, T.graph), chips];
+    if (centre) {
+      const degree = (id) => of.get(id).size;
+      const near = [...of.get(centre.id)].map((id) => view.notes.find((n) => n.id === id)).sort((a, b) => degree(b.id) - degree(a.id));
+      const open = [...(missing.get(centre.id) || new Map()).values()];
+      const most = W < 520 ? 8 : 12;
+      const ring = [...near.map((note) => ({ note })), ...open.map((title) => ({ title }))];
+      const shown = ring.slice(0, most);
+      const mid = { x: W / 2, y: H / 2 - 6, r: 28, icon: icon(centre), name: centre.title, className: 'mid', press: () => go({ folder: centre.folder, note: centre.id }), title: `${T.open}: ${centre.title}` };
+      const rx = W / 2 - 66, ry = H / 2 - 52;
+      const dots = shown.map((o, i) => {
+        // A single pair of neighbours stands left and right; more start above.
+        const a = (i / shown.length) * 2 * Math.PI + (shown.length <= 2 ? 0 : -Math.PI / 2);
+        const spot = { x: mid.x + Math.cos(a) * rx, y: mid.y + Math.sin(a) * ry, r: finger ? 22 : 19 };
+        return o.note ? { ...spot, id: o.note.id, icon: icon(o.note), name: o.note.title, press: () => go({ panel: 'graph', note: o.note.id }) }
+          : { ...spot, icon: '', name: o.title, className: 'none', title: `${o.title}, ${T.noteMissing}`, press: () => { if (!board.readOnly) startNote(centre.folder, o.title); } };
+      });
+      const lines = [];
+      dots.forEach((a, i) => dots.slice(i + 1).forEach((b) => { if (a.id && b.id && of.get(a.id).has(b.id)) lines.push({ a, b, far: true }); }));
+      lines.push(...dots.map((d) => ({ a: mid, b: d })));
+      return el('div', { className: 'page wide' }, ...top, picture(W, H, [mid, ...dots], lines),
+        ring.length > most && el('p', { className: 's t-muted' }, fill(T.moreLinks, { n: ring.length })),
+        el('div', { className: 'bar' }, el('b', { className: 'grow' }, centre.title), button(T.open, () => go({ folder: centre.folder, note: centre.id }), 't-button t-primary')),
+        ring.length === 0 && el('p', { className: 's t-muted' }, T.noLinks),
+        near.length > 0 && el('div', {}, el('p', { className: 't-label' }, T.linkedWith), rowsOf(near, true)));
+    }
+    const all = view.notes.filter((n) => !at.only || n.folder === at.only);
+    const degree = (n) => of.get(n.id).size;
+    const notes = [...all].sort((a, b) => degree(b) - degree(a) || (a.id < b.id ? -1 : 1)).slice(0, GRAPH_MOST);
+    const index = new Map(notes.map((n, i) => [n.id, i]));
+    const pairs = notes.flatMap((n, i) => [...of.get(n.id)].map((id) => index.get(id)).filter((j) => j > i).map((j) => [i, j]));
+    const spots = layout(notes, pairs, W, H);
+    const small = notes.length > 60;
+    const dots = notes.map((n, i) => ({ ...spots[i], r: (small ? 8 : finger ? 17 : 14) + Math.min(small ? 7 : 9, degree(n) * 1.5), icon: icon(n), name: n.title, press: () => go({ panel: 'graph', note: n.id }) }));
+    return el('div', { className: 'page wide' }, ...top, notes.length ? picture(W, H, dots, pairs.map(([a, b]) => ({ a: dots[a], b: dots[b] }))) : el('p', { className: 't-muted' }, T.noNotes),
+      notes.length < all.length && el('p', { className: 's t-muted' }, fill(T.mostLinked, { n: notes.length, all: all.length })),
+      notes.length > 0 && pairs.length === 0 && el('p', { className: 's t-muted' }, T.noLinks));
   }
 
   // ---- Markdown files, such as an Obsidian vault
@@ -754,6 +917,8 @@
   function renderSide() {
     $('nav').replaceChildren(...view.folders.map((f) => el('li', {}, el('button', { type: 'button', 'aria-current': String(at.folder === f.id), onclick: () => go({ folder: f.id }) },
       el('span', { className: 'ico' }, f.icon), el('span', { className: 'cut grow' }, f.name), el('span', { className: 's t-muted' }, String(view.notes.filter((n) => n.folder === f.id).length))))));
+    $('open-graph').hidden = view.notes.length < 2;
+    $('open-graph').setAttribute('aria-current', String(at.panel === 'graph'));
     $('start-empty').hidden = !view.example;
     const used = Math.round((bytes(view) / MAX_BYTES) * 100);
     $('room').hidden = used < 70;
@@ -767,6 +932,7 @@
         .sort((a, b) => words.some((w) => low(b.title).includes(w)) - words.some((w) => low(a.title).includes(w)) || b.edited.localeCompare(a.edited));
       return el('div', { className: 'page' }, backTo(T.back, {}), el('p', { className: 't-label' }, hits.length === 0 ? T.noResults : hits.length === 1 ? T.results1 : fill(T.resultsN, { n: hits.length })), rowsOf(hits.slice(0, 100), true, words[0]));
     }
+    if (at.panel === 'graph') return graphPage();
     if (at.panel === 'import') return importPage();
     if (at.panel === 'subject') return subjectPage(folderOf(view, at.folder));
     const note = view.notes.find((n) => n.id === at.note);
@@ -795,7 +961,7 @@
     // A form or an editor keeps its fields and the caret while data arrives.
     const key = JSON.stringify([at, $('search').value]);
     if (editor) { if ($('main').firstElementChild !== editor.node) $('main').replaceChildren(editor.node); shownKey = null; return; }
-    if (at.panel && shownKey === key) return;
+    if (at.panel && at.panel !== 'graph' && shownKey === key) return;
     const scroll = $('main').scrollTop;
     const openQa = shownKey === key ? [...$('main').querySelectorAll('.qa')].map((d) => d.open) : [];
     $('main').replaceChildren(currentPage());
@@ -811,6 +977,8 @@
   $('search').addEventListener('input', () => { leaveEditor(); at = { folder: $('search').value.trim() ? null : at.folder, note: null, panel: null }; render(); });
   $('new-subject').textContent = T.newSubject;
   $('new-subject').addEventListener('click', () => go({ panel: 'subject' }));
+  $('open-graph').textContent = T.graph;
+  $('open-graph').addEventListener('click', () => go({ panel: 'graph' }));
   $('open-import').textContent = T.importOpen;
   $('open-import').addEventListener('click', () => go({ panel: 'import' }));
   $('start-empty').textContent = T.startEmpty;
