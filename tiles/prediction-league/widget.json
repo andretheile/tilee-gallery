@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "title": "Prediction league",
+  "description": "Guess scores, podiums and winners before they start: each person has one guess for each, the tile counts the points and keeps the season's table.",
+  "size": { "w": 4, "h": 4 },
+  "dataVersion": 1,
+  "people": true,
+  "refresh": { "command": "./refresh.mjs", "every": "15m" }
+}
