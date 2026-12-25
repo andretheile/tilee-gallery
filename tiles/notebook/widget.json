@@ -1,7 +1,0 @@
-{
-  "version": 1,
-  "title": "Notebook",
-  "description": "Notes in subject folders, in Markdown and linked like in Obsidian. The assistant writes summaries, study questions and to-dos into it from the notes; how is in the comment at the top of the page's script.",
-  "size": { "w": 4, "h": 3 },
-  "dataVersion": 1
-}
