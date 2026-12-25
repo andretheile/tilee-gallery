@@ -1,14 +1,14 @@
 {
-  "version": 1,
+  "version": 2,
   "size": { "w": 4, "h": 3 },
   "tags": ["notes", "notebook", "study", "school", "learning", "markdown", "obsidian", "summary", "assistant", "shared"],
   "licence": "Apache-2.0",
   "en": {
     "title": "Notebook with summaries",
-    "description": "Notes in a folder for each subject, in Markdown and linked with [[links]] like in Obsidian. Ask the assistant for a summary, study questions or to-dos of a subject: it writes them from your notes only, names the note behind each point, and the tile says when notes changed since. Bring in Markdown files or a small Obsidian vault as a copy. For the assistant: how to write them is in the comment at the top of the page's script."
+    "description": "Notes in a folder for each subject, in Markdown and linked with [[links]] like in Obsidian, with a graph of how they hang together. Ask the assistant for a summary, study questions or to-dos of a subject: it writes them from your notes only, names the note behind each point, and the tile says when notes changed since. Bring in Markdown files or a small Obsidian vault as a copy. For the assistant: how to write them is in the comment at the top of the page's script."
   },
   "de": {
     "title": "Notizbuch mit Zusammenfassungen",
-    "description": "Notizen in einem Ordner je Fach, in Markdown und mit [[Links]] verbunden wie in Obsidian. Bitte den Assistenten um Zusammenfassung, Lernfragen oder Aufgaben zu einem Fach: Er schreibt sie nur aus deinen Notizen und nennt zu jedem Punkt die Notiz; die Kachel zeigt, wenn sich seitdem etwas geändert hat. Markdown-Dateien oder ein kleiner Obsidian-Vault kommen als Kopie herein. Für den Assistenten: Wie das geht, steht im Kommentar am Anfang des Skripts der Seite."
+    "description": "Notizen in einem Ordner je Fach, in Markdown mit [[Links]] und einem Graphen wie in Obsidian. Bitte den Assistenten um Zusammenfassung, Lernfragen oder Aufgaben zu einem Fach: Er schreibt sie nur aus deinen Notizen und nennt zu jedem Punkt die Notiz; die Kachel zeigt, wenn sich seitdem etwas geändert hat. Markdown-Dateien oder ein kleiner Obsidian-Vault kommen als Kopie herein. Für den Assistenten: Wie das geht, steht im Kommentar am Anfang des Skripts der Seite."
   }
 }
