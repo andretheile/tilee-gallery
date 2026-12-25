@@ -1,0 +1,118 @@
+{
+ "example": true,
+ "folders": [
+  {
+   "id": "bio",
+   "name": "Biology",
+   "icon": "🧬"
+  },
+  {
+   "id": "hist",
+   "name": "History",
+   "icon": "🏛️"
+  },
+  {
+   "id": "garden",
+   "name": "Garden",
+   "icon": "🌱"
+  }
+ ],
+ "notes": [
+  {
+   "id": "b1",
+   "folder": "bio",
+   "title": "Photosynthesis",
+   "text": "Plants turn light into sugar. Happens in the **chloroplasts**.\n\n## Two stages\n1. **Light reactions**: in the thylakoid membranes. Water is split, oxygen is released, ATP and NADPH are made.\n2. **Calvin cycle**: in the stroma. CO₂ is built into sugar, using that ATP and NADPH.\n\n> 6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂\n\nThe sugar is then used in [[Cell respiration]]. #exam",
+   "edited": "@today-6d 10:15"
+  },
+  {
+   "id": "b2",
+   "folder": "bio",
+   "title": "Cell respiration",
+   "text": "The way cells get energy out of sugar. The reverse of [[Photosynthesis]], seen as an equation.\n\n| Step | Where | Makes |\n| --- | --- | --- |\n| Glycolysis | cytoplasm | 2 ATP |\n| Krebs cycle | mitochondria | 2 ATP |\n| Electron transport | inner membrane | most of the ATP |\n\n- Without oxygen only glycolysis runs, followed by **fermentation**\n- In muscles that gives lactate, in yeast alcohol and CO₂ #exam",
+   "edited": "@today-3d 16:40"
+  },
+  {
+   "id": "b3",
+   "folder": "bio",
+   "title": "Enzymes",
+   "text": "Proteins that speed up reactions without being used up.\n\n- The substrate fits the **active site**\n- Too hot: the enzyme loses its shape (*denatures*)\n- Each one has a pH it works best at\n\nRubisco is the enzyme that fixes CO₂ in [[Photosynthesis]].",
+   "edited": "@today-4d 09:05"
+  },
+  {
+   "id": "h1",
+   "folder": "hist",
+   "title": "Printing press",
+   "text": "Gutenberg, Mainz, around 1450: **movable metal type**, oil-based ink and a press.\n\n- Books became much cheaper\n- Ideas spread faster than they could be stopped, see [[Reformation]]",
+   "edited": "@today-9d 14:00"
+  },
+  {
+   "id": "h2",
+   "folder": "hist",
+   "title": "Reformation",
+   "text": "1517: Luther's 95 theses, against the sale of indulgences.\n\nPrinted leaflets carried them through the German lands within weeks, thanks to the [[Printing press]].",
+   "edited": "@today-8d 14:30"
+  },
+  {
+   "id": "h3",
+   "folder": "hist",
+   "title": "Peace of Westphalia",
+   "text": "1648, signed in Münster and Osnabrück. Ended the **Thirty Years' War**.\n\n- Calvinism recognised beside the Catholic and Lutheran faiths\n- Follows from the split in [[Reformation]]",
+   "edited": "@today-1d 11:20"
+  },
+  {
+   "id": "g1",
+   "folder": "garden",
+   "title": "Tomatoes",
+   "text": "Sow indoors in March, plant out after the last frost.\n\n- [x] Order seeds\n- [ ] Buy seed compost\n- [ ] Ask Lena for two spare pots\n\nLast year's place had blight, so another bed this time: [[Bed plan]]",
+   "edited": "@today-2d 18:10"
+  },
+  {
+   "id": "g2",
+   "folder": "garden",
+   "title": "Bed plan",
+   "text": "- Bed 1: beans, lettuce\n- Bed 2: tomatoes, basil\n- Bed 3: potatoes last year, so no tomatoes here\n\n- [ ] Measure bed 2",
+   "edited": "@today-2d 18:30"
+  }
+ ],
+ "summaries": [
+  {
+   "folder": "bio",
+   "kind": "summary",
+   "text": "Photosynthesis stores the energy of light in sugar, and cell respiration gets it out again. Enzymes make both fast enough to live on.\n\n- Photosynthesis has two stages: the light reactions make ATP and NADPH, the Calvin cycle uses them to build sugar. [[Photosynthesis]]\n- The oxygen comes from splitting water. [[Photosynthesis]]\n- Respiration runs from glycolysis in the cytoplasm to electron transport, which makes most of the ATP. [[Cell respiration]]\n- Without oxygen only glycolysis runs, followed by fermentation. [[Cell respiration]]\n- Heat destroys an enzyme's shape, and with it its work. [[Enzymes]]",
+   "at": "@today-2d 08:00",
+   "of": [
+    "b1",
+    "b2",
+    "b3"
+   ]
+  },
+  {
+   "folder": "bio",
+   "kind": "questions",
+   "text": "- Where does the Calvin cycle take place? :: In the stroma of the chloroplast. [[Photosynthesis]]\n- What do the light reactions make for it? :: ATP and NADPH. [[Photosynthesis]]\n- Which step of respiration makes most of the ATP? :: Electron transport, at the inner membrane of the mitochondria. [[Cell respiration]]\n- What do muscles make when oxygen runs short? :: Lactate, by fermentation. [[Cell respiration]]\n- Why does an enzyme stop working when it gets too hot? :: It denatures: its active site loses its shape. [[Enzymes]]",
+   "at": "@today-2d 08:00",
+   "of": [
+    "b1",
+    "b2",
+    "b3"
+   ]
+  },
+  {
+   "folder": "hist",
+   "kind": "summary",
+   "text": "A new technique made a religious dispute into a movement.\n\n- Movable type made books much cheaper from around 1450. [[Printing press]]\n- Luther's theses of 1517 spread within weeks because they were printed. [[Reformation]]",
+   "at": "@today-7d 19:00",
+   "of": [
+    "h1",
+    "h2"
+   ]
+  }
+ ],
+ "wanted": [
+  {
+   "folder": "garden",
+   "kind": "todos"
+  }
+ ]
+}
