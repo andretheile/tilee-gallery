@@ -1,0 +1,526 @@
+{
+ "key": "FEST",
+ "next": 25,
+ "useSprints": true,
+ "columns": [
+  {
+   "id": "todo",
+   "name": "To do",
+   "kind": "todo"
+  },
+  {
+   "id": "doing",
+   "name": "In progress",
+   "kind": "doing",
+   "limit": 4
+  },
+  {
+   "id": "review",
+   "name": "Review",
+   "kind": "doing"
+  },
+  {
+   "id": "done",
+   "name": "Done",
+   "kind": "done"
+  }
+ ],
+ "epics": [
+  {
+   "id": "permits",
+   "name": "Permits",
+   "icon": "📜"
+  },
+  {
+   "id": "stage",
+   "name": "Stage and music",
+   "icon": "🎸"
+  },
+  {
+   "id": "food",
+   "name": "Food and drinks",
+   "icon": "🥨"
+  },
+  {
+   "id": "press",
+   "name": "Posters and press",
+   "icon": "📣"
+  }
+ ],
+ "sprints": [
+  {
+   "id": "s1",
+   "name": "Sprint 1",
+   "start": "@today-23d",
+   "end": "@today-10d",
+   "state": "done",
+   "result": {
+    "done": 2,
+    "all": 3
+   }
+  },
+  {
+   "id": "s2",
+   "name": "Sprint 2",
+   "goal": "Everything that needs a permit is handed in",
+   "start": "@today-9d",
+   "end": "@today+4d",
+   "state": "active"
+  },
+  {
+   "id": "s3",
+   "name": "Sprint 3",
+   "goal": "Everyone knows their job on the day",
+   "start": "@today+5d",
+   "end": "@today+18d",
+   "state": "planned"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "t1",
+   "n": 1,
+   "title": "Book the main stage",
+   "status": "done",
+   "sprint": "s1",
+   "who": {
+    "name": "Tom Berger"
+   },
+   "points": 3,
+   "epic": "stage",
+   "done": "@today-16d",
+   "moved": "@today-16d",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t2",
+   "n": 2,
+   "title": "Agree on the date with the town",
+   "status": "done",
+   "sprint": "s1",
+   "who": {
+    "name": "Mara Lind"
+   },
+   "points": 2,
+   "epic": "permits",
+   "done": "@today-18d",
+   "moved": "@today-18d",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t3",
+   "n": 3,
+   "title": "Choose the poster design",
+   "status": "done",
+   "sprint": "s2",
+   "who": {
+    "name": "Lea Sommer"
+   },
+   "points": 2,
+   "epic": "press",
+   "done": "@today-6d",
+   "moved": "@today-6d",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t4",
+   "n": 4,
+   "title": "Sign the contract with the opening band",
+   "status": "done",
+   "sprint": "s2",
+   "who": {
+    "name": "Tom Berger"
+   },
+   "points": 3,
+   "prio": 3,
+   "epic": "stage",
+   "done": "@today-5d",
+   "moved": "@today-5d",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t5",
+   "n": 5,
+   "title": "Reserve 40 tables and 80 benches",
+   "status": "done",
+   "sprint": "s2",
+   "who": {
+    "name": "Jonas Falk"
+   },
+   "points": 1,
+   "epic": "food",
+   "done": "@today-4d",
+   "moved": "@today-4d",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t6",
+   "n": 6,
+   "title": "Collect prices for the sound system",
+   "status": "done",
+   "sprint": "s2",
+   "who": {
+    "name": "Tom Berger"
+   },
+   "points": 2,
+   "epic": "stage",
+   "done": "@today-2d",
+   "moved": "@today-2d",
+   "steps": [
+    {
+     "id": "s0",
+     "text": "Three offers",
+     "done": true
+    },
+    {
+     "id": "s1",
+     "text": "Compare delivery costs",
+     "done": true
+    }
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "t7",
+   "n": 7,
+   "title": "Set up the volunteers' mailing list",
+   "status": "done",
+   "sprint": "s2",
+   "who": {
+    "name": "Mara Lind"
+   },
+   "points": 1,
+   "done": "@today-1d",
+   "moved": "@today-1d",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t8",
+   "n": 8,
+   "title": "Proofread the programme",
+   "status": "review",
+   "sprint": "s2",
+   "who": {
+    "name": "Lea Sommer"
+   },
+   "points": 2,
+   "due": "@today+1d",
+   "epic": "press",
+   "moved": "@today-1d",
+   "comments": [
+    {
+     "id": "c1",
+     "text": "Page 3 still has last year's opening times.",
+     "at": "@today-1d 17:40",
+     "who": {
+      "name": "Mara Lind"
+     }
+    }
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "t9",
+   "n": 9,
+   "title": "Apply for the street closure",
+   "status": "review",
+   "sprint": "s2",
+   "who": {
+    "name": "Mara Lind"
+   },
+   "points": 3,
+   "prio": 4,
+   "due": "@today",
+   "epic": "permits",
+   "moved": "@today-2d",
+   "text": "The town needs the form four weeks ahead.\n\nDone when: we have the stamped permit and the fire service knows about it.",
+   "steps": [
+    {
+     "id": "s0",
+     "text": "Fill in the form",
+     "done": true
+    },
+    {
+     "id": "s1",
+     "text": "Draw the map with the emergency lane",
+     "done": true
+    },
+    {
+     "id": "s2",
+     "text": "Get the signature of the board",
+     "done": false
+    },
+    {
+     "id": "s3",
+     "text": "Hand it in at the town hall",
+     "done": false
+    }
+   ],
+   "labels": [
+    "town"
+   ],
+   "comments": [
+    {
+     "id": "c1",
+     "text": "The emergency lane has to be 3.5 m wide, not 3 m. I changed the map.",
+     "at": "@today-2d 18:05",
+     "who": {
+      "name": "Jonas Falk"
+     }
+    },
+    {
+     "id": "c2",
+     "text": "Thanks! I'll hand it in this afternoon.",
+     "at": "@today-1d 09:12",
+     "who": {
+      "name": "Mara Lind"
+     }
+    }
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "t10",
+   "n": 10,
+   "title": "Print and hang up the posters",
+   "status": "doing",
+   "sprint": "s2",
+   "who": {
+    "name": "Lea Sommer"
+   },
+   "points": 3,
+   "due": "@today+3d",
+   "epic": "press",
+   "moved": "@today-1d",
+   "steps": [
+    {
+     "id": "s0",
+     "text": "Order 200 posters",
+     "done": true
+    },
+    {
+     "id": "s1",
+     "text": "Ask the shops in Mill Street",
+     "done": false
+    },
+    {
+     "id": "s2",
+     "text": "Hang up the big ones at the station",
+     "done": false
+    }
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "t11",
+   "n": 11,
+   "title": "Find six people for the bar",
+   "status": "doing",
+   "sprint": "s2",
+   "who": {
+    "name": "Jonas Falk"
+   },
+   "points": 2,
+   "prio": 3,
+   "due": "@today-1d",
+   "epic": "food",
+   "moved": "@today-7d",
+   "comments": [
+    {
+     "id": "c1",
+     "text": "Four so far. Two more, please!",
+     "at": "@today-2d 20:15",
+     "who": {
+      "name": "Jonas Falk"
+     }
+    }
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "t12",
+   "n": 12,
+   "title": "The ticket page shows the wrong price for children",
+   "status": "doing",
+   "sprint": "s2",
+   "type": "bug",
+   "who": {
+    "name": "Tom Berger"
+   },
+   "prio": 4,
+   "points": 1,
+   "epic": "press",
+   "moved": "@today",
+   "added": "@today-1d"
+  },
+  {
+   "id": "t13",
+   "n": 13,
+   "title": "Plan the power supply for the stalls",
+   "status": "todo",
+   "sprint": "s2",
+   "who": {
+    "name": "Jonas Falk"
+   },
+   "points": 5,
+   "due": "@today+4d",
+   "epic": "food",
+   "steps": [
+    {
+     "id": "s0",
+     "text": "List what every stall needs",
+     "done": false
+    },
+    {
+     "id": "s1",
+     "text": "Ask the electrician",
+     "done": false
+    }
+   ],
+   "waits": [
+    "t9"
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "t14",
+   "n": 14,
+   "title": "Write to the neighbours",
+   "status": "todo",
+   "sprint": "s2",
+   "who": {
+    "name": "Mara Lind"
+   },
+   "points": 1,
+   "due": "@today+4d",
+   "epic": "permits",
+   "waits": [
+    "t9"
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "t15",
+   "n": 15,
+   "title": "Draw the site plan",
+   "status": "todo",
+   "sprint": "s2",
+   "points": 3,
+   "prio": 3,
+   "epic": "permits",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t16",
+   "n": 16,
+   "title": "Rehearse the opening",
+   "status": "todo",
+   "sprint": "s3",
+   "who": {
+    "name": "Tom Berger"
+   },
+   "points": 2,
+   "epic": "stage",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t17",
+   "n": 17,
+   "title": "Shift plan for the volunteers",
+   "status": "todo",
+   "sprint": "s3",
+   "who": {
+    "name": "Mara Lind"
+   },
+   "points": 3,
+   "added": "@today-20d"
+  },
+  {
+   "id": "t18",
+   "n": 18,
+   "title": "Buy cups that can be returned",
+   "status": "todo",
+   "sprint": "s3",
+   "who": {
+    "name": "Jonas Falk"
+   },
+   "points": 2,
+   "epic": "food",
+   "labels": [
+    "green"
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "t19",
+   "n": 19,
+   "title": "Invite the local paper",
+   "status": "todo",
+   "sprint": "s3",
+   "who": {
+    "name": "Lea Sommer"
+   },
+   "points": 1,
+   "epic": "press",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t20",
+   "n": 20,
+   "title": "A lantern walk for the children",
+   "status": "todo",
+   "type": "idea",
+   "points": 3,
+   "labels": [
+    "children"
+   ],
+   "added": "@today-20d"
+  },
+  {
+   "id": "t21",
+   "n": 21,
+   "title": "Photo wall by the entrance",
+   "status": "todo",
+   "type": "idea",
+   "prio": 1,
+   "points": 2,
+   "added": "@today-20d"
+  },
+  {
+   "id": "t22",
+   "n": 22,
+   "title": "Ask the school choir",
+   "status": "todo",
+   "who": {
+    "name": "Tom Berger"
+   },
+   "points": 1,
+   "epic": "stage",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t23",
+   "n": 23,
+   "title": "A second water tap by the food stalls",
+   "status": "todo",
+   "points": 2,
+   "epic": "food",
+   "added": "@today-20d"
+  },
+  {
+   "id": "t24",
+   "n": 24,
+   "title": "Thank-you party for everyone who helped",
+   "status": "todo",
+   "prio": 1,
+   "points": 2,
+   "added": "@today-20d"
+  }
+ ],
+ "wanted": [],
+ "report": {
+  "text": "The posters are designed, the opening band has signed (FEST-4) and the tables are reserved. Sound system prices are in.\n\nUnder way: the street closure (FEST-9) is ready to be handed in and is due today. FEST-13 and FEST-14 wait for it.\n\nLate: FEST-11, two people for the bar are still missing.\n\nNext: hand in FEST-9, then find somebody for the site plan (FEST-15), which nobody has taken yet.",
+  "at": "@today 07:30"
+ },
+ "example": true
+}

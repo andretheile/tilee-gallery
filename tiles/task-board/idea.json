@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 3 },
+  "tags": ["tasks", "kanban", "board", "sprint", "backlog", "project", "planning", "team", "assistant", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Task board with sprints",
+    "description": "Drag tasks from column to column, keep the rest in a backlog and, if you like, work in sprints. Every task has a number, a person, a due date, a priority, steps and comments, and can wait for another one. Epics group what belongs together, and a report shows how the sprint is going. Type “Order paint @Tom !high friday” and it is filled in. For the assistant: how to turn a text into tasks and sum up the state is in the comment at the top of the page's script."
+  },
+  "de": {
+    "title": "Aufgabenboard mit Sprints",
+    "description": "Zieh Aufgaben von Spalte zu Spalte, sammle den Rest im Backlog und arbeite, wenn du magst, in Sprints. Jede Aufgabe hat Nummer, Person, Termin, Priorität, Schritte und Kommentare und kann auf eine andere warten. Epics fassen zusammen, was zusammengehört, und ein Bericht zeigt, wie der Sprint läuft. Tipp „Farbe bestellen @Tom !hoch freitag“, und alles ist ausgefüllt. Für den Assistenten: Wie aus einem Text Aufgaben werden, steht im Kommentar am Anfang des Skripts."
+  }
+}

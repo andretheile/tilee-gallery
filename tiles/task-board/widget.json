@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Task board",
+  "description": "Tasks on a board with columns, a backlog, sprints and epics: who does what, until when, and how far it is. The assistant turns a text into tasks, splits a big one and sums up the state; how is in the comment at the top of the page's script.",
+  "size": { "w": 4, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}
