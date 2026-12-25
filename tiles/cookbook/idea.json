@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 3, "h": 3 },
+  "tags": ["recipes", "cooking", "family", "meal-plan", "shopping", "food", "dinner", "assistant", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Family cookbook",
+    "description": "Paste a recipe from anywhere: the tile sorts it into ingredients and steps, and the assistant tidies up what is still a mess. Everyone rates a dish and notes what to do differently next time. Plan the week, and the tile adds up one shopping list, sorted by shelf. Amounts follow the number of people, and cooking goes step by step in large type. For the assistant: how to tidy up and plan is in the comment at the top of the page's script."
+  },
+  "de": {
+    "title": "Familienkochbuch",
+    "description": "Füg ein Rezept ein, egal woher: Die Kachel sortiert es in Zutaten und Schritte, und der Assistent räumt auf, was noch durcheinander ist. Alle bewerten ein Gericht und notieren, was nächstes Mal anders sein soll. Plan die Woche, und die Kachel rechnet eine Einkaufsliste zusammen, sortiert nach Regal. Die Mengen folgen der Personenzahl, gekocht wird Schritt für Schritt in großer Schrift. Für den Assistenten: Wie das geht, steht im Kommentar am Anfang des Skripts."
+  }
+}

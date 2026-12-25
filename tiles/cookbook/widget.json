@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Cookbook",
+  "description": "The family's recipes, with everyone's note on how each turned out, the meals of the week and one shopping list for them. The assistant tidies up pasted recipes and can plan the week; how is in the comment at the top of the page's script.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}
