@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["family", "newspaper", "news", "photos", "sunday", "weekly", "assistant", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Family newspaper",
+    "description": "Everyone drops in small news, photos, funny sentences and dates during the week. The assistant turns them into a front page, on Sundays by itself once you have allowed it that. It writes only what you handed in, and your own words stay one tap away. Without an assistant the tile sets a simple issue. Share it to edit, so that everyone can write. For the assistant: how to make an issue is in the comment at the top of the page's script."
+  },
+  "de": {
+    "title": "Familienzeitung",
+    "description": "Alle werfen unter der Woche kleine Neuigkeiten, Fotos, lustige Sätze und Termine ein. Der Assistent macht daraus eine Titelseite, sonntags von selbst, sobald du es ihm erlaubt hast. Er schreibt nur, was ihr eingeworfen habt; eure eigenen Worte bleiben einen Tipp entfernt. Ohne Assistent setzt die Kachel eine einfache Ausgabe. Teile sie zum Bearbeiten, damit alle schreiben können. Für den Assistenten: Wie eine Ausgabe entsteht, steht im Kommentar am Anfang des Skripts der Seite."
+  }
+}

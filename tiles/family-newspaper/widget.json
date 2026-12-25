@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Family newspaper",
+  "description": "A family's newspaper: everyone drops in small news, the assistant turns them into an issue with a front page. How it makes one, and how it does so every Sunday, is in the comment at the top of the page's script.",
+  "size": { "w": 4, "h": 4 },
+  "dataVersion": 1,
+  "people": true
+}
