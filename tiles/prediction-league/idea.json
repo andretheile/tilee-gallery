@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["prediction", "football", "soccer", "bundesliga", "eurovision", "game", "family", "friends", "shared", "people", "group"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Prediction league",
+    "description": "Guess football scores, the Eurovision top three or anything else that will have a winner, with one table for the season. Follow a football league and its fixtures and results come from OpenLigaDB, or type your own. The board notes when each guess was made: one after the start counts for nothing. The tile shows the others' guesses once it starts, but they are hidden, not secret. Share it to view and let it know its people; you guess for those without the board."
+  },
+  "de": {
+    "title": "Tipprunde",
+    "description": "Tippt Fußballergebnisse, die ersten drei beim Eurovision Song Contest oder alles, was einen Sieger hat, mit einer Tabelle für die Saison. Folgt einer Fußballliga, dann kommen Spiele und Ergebnisse von OpenLigaDB, oder tragt eigene ein. Das Board hält fest, wann getippt wurde: Nach dem Beginn zählt kein Tipp. Die Tipps der anderen zeigt die Kachel erst ab dem Beginn, streng geheim sind sie nicht. Teil sie zum Ansehen und mach sie mit ihren Menschen bekannt; für alle ohne Board tippst du."
+  }
+}

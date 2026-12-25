@@ -1,0 +1,879 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: var(--t-top, 16px) var(--board-gap, 16px) var(--board-gap, 16px); }
+  :root:not([data-view='cover']) body { overflow-y: auto; }
+  body > * { flex-shrink: 0; }
+  /* Without a view (the gallery's preview) the opened parts say all that the cover says. */
+  :root:not([data-view]) .t-cover { display: none !important; }
+  p, h2, h3, ul { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  [hidden] { display: none !important; }
+  .small { font-size: var(--t-s); }
+  .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .strong { font-weight: 650; }
+  .grow { flex: 1; min-width: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .error { font-size: var(--t-s); color: var(--board-danger); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .lead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .lead .words { min-width: 0; color: var(--board-muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+  .cols { display: grid; gap: 20px; align-items: start; }
+  .cols > div { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  @media (min-width: 640px) { .cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+  .section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .group { font-size: var(--t-s); color: var(--board-muted); padding-top: 4px; }
+
+  .game { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--board-border); border-radius: var(--t-radius, 8px); }
+  .game.missing { border-color: color-mix(in srgb, var(--board-accent) 55%, var(--board-border)); }
+  .side { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+  .side .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .step { display: flex; align-items: center; flex: none; }
+  .step button { width: 32px; height: 32px; border: 1px solid var(--board-border); border-radius: var(--t-radius, 8px); background: none; color: inherit; font: inherit; font-size: var(--t-l); line-height: 1; cursor: pointer; touch-action: manipulation; }
+  .step button:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 1px; }
+  .step button:disabled { opacity: .4; cursor: default; }
+  .step output { width: 34px; text-align: center; font-size: var(--t-l); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .places { display: grid; gap: 6px; }
+  .places label { display: flex; align-items: center; gap: 8px; }
+  .places label > span { flex: none; width: 1.6em; color: var(--board-muted); }
+  .places select { flex: 1; min-width: 0; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--t-s); color: var(--board-muted); }
+  .foot .state { flex: 1 1 8em; min-width: 0; }
+  .ok { color: var(--board-accent); font-weight: 650; }
+
+  .table .t-row { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+  .rank { flex: none; width: 1.7em; color: var(--board-muted); }
+  .gain { flex: none; font-size: var(--t-s); color: var(--board-muted); }
+  .points { flex: none; min-width: 2.2em; text-align: right; font-weight: 650; }
+
+  details.done { border-bottom: 1px solid var(--board-border); }
+  details.done summary { display: flex; align-items: center; gap: 10px; min-height: 38px; cursor: pointer; list-style: none; }
+  details.done summary::-webkit-details-marker { display: none; }
+  details.done summary:focus-visible { outline: 2px solid var(--board-accent); }
+  .inside { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 12px; }
+  .guess { display: flex; gap: 10px; }
+  .guess .what { flex: 1.6; min-width: 0; color: var(--board-muted); overflow-wrap: anywhere; }
+  .guess .got { flex: none; min-width: 2.4em; text-align: right; }
+  .link { align-self: flex-start; border: 0; padding: 4px 0; background: none; cursor: pointer; font: inherit; font-size: var(--t-s); color: var(--board-muted); text-decoration: underline; text-underline-offset: 2px; }
+  .link.armed { color: var(--board-danger); }
+
+  .panel { padding-top: 12px; border-top: 1px solid var(--board-border); }
+  .panel > summary { cursor: pointer; padding: 4px 0; }
+  .panel .section { margin-top: 14px; }
+  .form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .form .wide { grid-column: 1 / -1; }
+  .field { display: grid; gap: 3px; align-content: start; }
+  .field > span { font-size: var(--t-s); color: var(--board-muted); }
+  .field > * { width: 100%; min-width: 0; }
+  textarea.t-field { min-height: 84px; resize: vertical; }
+  .tick { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  @media (max-height: 300px) { :root[data-view='cover'] #cover-next { display: none; } }
+  @media (max-height: 170px) { :root[data-view='cover'] #cover-list, :root[data-view='cover'] #more, :root[data-view='cover'] #example { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; padding-block: 0; }
+    #cover, #cover-list, #more, #example, #hint, .t-empty, .t-detail { display: none !important; }
+    .line { display: block; }
+  }
+  @media (pointer: coarse) {
+    .step button { width: 44px; height: 44px; }
+    .side { min-height: 48px; }
+    .places select, .form .t-field, .t-button { min-height: 44px; }
+    .t-field { font-size: 16px; }
+    .link, .tick, .panel > summary { min-height: 44px; }
+    .panel > summary { padding: 12px 0; }
+    details.done summary { min-height: 46px; }
+  }
+</style>
+</head>
+<body>
+<span class="t-chip" id="example" style="align-self: flex-start" hidden></span>
+<p class="line" id="line"></p>
+<div class="lead t-cover" id="cover" hidden></div>
+<div class="t-cover" id="cover-next" hidden></div>
+<ul class="t-cover table" id="cover-list" hidden></ul>
+<p class="t-cover t-muted small" id="more" hidden></p>
+<p class="t-muted small" id="hint" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<p class="error" id="error" role="alert" hidden></p>
+
+<div class="cols t-detail" id="cols" hidden>
+  <div>
+    <div class="section" id="open-box">
+      <h2 class="t-label" id="open-title"></h2>
+      <label class="field" id="as-box" hidden><span id="as-label"></span><select class="t-field" id="as" data-key="as"></select></label>
+      <div class="section" id="open"></div>
+      <button class="link" type="button" id="open-more" hidden></button>
+      <p class="t-muted small" id="secrecy"></p>
+    </div>
+  </div>
+  <div>
+    <div class="section" id="table-box">
+      <h2 class="t-label" id="table-title"></h2>
+      <ul class="table" id="table"></ul>
+      <p class="t-muted small" id="rules"></p>
+    </div>
+    <div class="section" id="running-box"><h2 class="t-label" id="running-title"></h2><div id="running"></div></div>
+    <div class="section" id="done-box"><h2 class="t-label" id="done-title"></h2><div id="done"></div><button class="link" type="button" id="done-more" hidden></button></div>
+  </div>
+</div>
+<p class="t-detail t-muted small" id="source" hidden></p>
+
+<details class="panel t-detail" id="editor" hidden>
+  <summary class="t-label" id="editor-title"></summary>
+  <div class="section">
+    <h3 class="t-label" id="follow-title"></h3>
+    <form class="form" id="follow">
+      <select class="t-field" id="f-league"></select>
+      <button class="t-button" type="submit" id="f-follow" data-key="follow"></button>
+    </form>
+    <p class="t-muted small" id="follow-text"></p>
+  </div>
+  <div class="section">
+    <h3 class="t-label" id="add-title"></h3>
+    <form class="form" id="add" autocomplete="off">
+      <label class="field wide"><span id="l-type"></span><select class="t-field" id="f-type"></select></label>
+      <label class="field score"><span id="l-home"></span><input class="t-field" id="f-home" maxlength="40"></label>
+      <label class="field score"><span id="l-away"></span><input class="t-field" id="f-away" maxlength="40"></label>
+      <label class="field wide pick"><span id="l-name"></span><input class="t-field" id="f-name" maxlength="60"></label>
+      <label class="field wide pick"><span id="l-options"></span><textarea class="t-field" id="f-options" maxlength="4000"></textarea></label>
+      <label class="field pick"><span id="l-places"></span><select class="t-field" id="f-places"></select></label>
+      <label class="field"><span id="l-start"></span><input class="t-field" id="f-start" type="datetime-local" required></label>
+      <label class="tick wide"><input type="checkbox" id="f-double"><span id="l-double"></span></label>
+      <button class="t-button t-primary wide" type="submit" id="f-add"></button>
+    </form>
+  </div>
+  <div class="section">
+    <h3 class="t-label" id="names-title"></h3>
+    <p class="t-muted small" id="names-text"></p>
+    <div class="chips" id="names"></div>
+    <form class="form" id="add-name" autocomplete="off">
+      <input class="t-field" id="f-person" maxlength="30">
+      <button class="t-button" type="submit" id="f-person-add"></button>
+    </form>
+  </div>
+  <div class="section"><button class="link" type="button" id="fresh" data-key="fresh"></button></div>
+</details>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "events":  [ event, ... ],                        what people entered themselves
+  //   "results": { "<event id>": answer },              its result, typed by whoever may edit
+  //   "names":   [ { "id": string, "name": string } ],  who plays without the board
+  //   "guesses": { "<event id>": { "<name id>": answer & { "at"?: time } } },   only theirs, see below
+  //   "follow"?: { "league": one of LEAGUES, "since": time },   the football league to follow, from when on
+  //   "feed"?:   { "league", "since", "season", "full": time, "events": [ event & { "round"?, "label"?, "result"?: [h, a] } ] },
+  //   "example"?: true                                  made-up example data; "Start empty" clears it
+  // }
+  // event:  { "id", "type": "score", "home", "away", "start": time, "times"?: 2 }
+  //      or { "id", "type": "pick", "title", "options": [ string, ... ], "places": 1 to 5, "start": time, "times"?: 2 }
+  // answer: { "s": [home, away] } for a score, { "p": [first, second, ...] } for a pick, as written in "options"
+  // time:   ISO 8601 with a zone, "2027-05-15T19:00:00Z"; the example also has "@today+2d 15:30", the viewer's.
+  //
+  // For an agent: you may add events and results when asked. Read the data right before you write it, and
+  // change nothing else in it. "start" is when guessing ends, so for "Who wins the season?" it is a date
+  // of your user's choice, not the season's end. Only refresh.mjs writes "feed". Never write a guess
+  // for anybody, and never tell what somebody guessed for something that has not started.
+  //
+  // The guesses of the people the tile knows are not in the data: anyone who may change it could write
+  // any name there. Each is that person's own mark under the event's id, { "s": ... } or { "p": ... },
+  // and the hub's time of the mark says whether it was made before the start. A later one never counts.
+  // Marks reach everyone's page, so the guesses of others are only not shown before the start.
+  //
+  // Points: a score exactly right 3, the right difference 2 (not for a draw), the right winner or a draw 1.
+  // A pick: 3 for each right place, 1 for each that is among the places but at another one. "times" multiplies.
+  // Level on points, whoever has more exact ones is ahead.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', example: 'Example', emptyTitle: 'Nothing to guess yet', emptyText: 'Open the tile, then follow a football league or add your own match.', emptyOpen: 'Follow a football league below, or add a match or a contest of your own.', emptyRead: 'The first matches will appear here.', waitTitle: 'The fixtures are on their way', waitText: 'They come within 15 minutes. Sooner: “Run the refresh script now” in the tile’s menu.', noneTitle: 'No fixtures yet', noneText: 'OpenLigaDB has no coming matches of {league}. The tile looks again twice a day.',
+      openTitle: 'To guess', openMore: 'Show {n} more', asLabel: 'Guessing for', me: '{name} (you)', runningTitle: 'Waiting for the result', doneTitle: 'Results', tableTitle: 'Table', nothingOpen: 'Nothing to guess right now.',
+      today: 'today', tomorrow: 'tomorrow', matchday: 'Matchday {n}', double: 'counts double',
+      rounds: { 'Achtelfinale': 'Round of 16', 'Viertelfinale': 'Quarter-finals', 'Halbfinale': 'Semi-finals', 'Finale': 'Final', 'Runde': 'Round {n}' },
+      save: 'Save guess', saved: 'Saved', unsaved: 'Not saved yet', noGuess: 'No guess yet', clear: 'Clear', others: '{n} of {all} have guessed', choose: 'Choose', place: 'Place {n}', winner: 'Winner', more: 'One more goal for {team}', less: 'One goal less for {team}', goals: 'Goals for {team}',
+      secrecy: 'You see the others’ guesses once it starts. They are hidden, not secret: who knows how could look them up.',
+      rules: 'Right score 3 points, right difference 2, right winner or a draw 1. In a ranking, 3 for a right place and 1 for being among them.',
+      points: '{n} point|{n} points', rankOf: 'of {all} · {points}', leads: '{name} leads with {points}', level: '{names} lead with {points}', noPoints: 'No points yet', gain: '+{n} in 7 days', and: 'and', moreNames: '+ {n} more',
+      next: 'Next to guess', nextOpen: 'Open the tile to guess', allSet: 'Everything guessed for now', yours: 'your guess: {g}',
+      late: 'too late', none: 'no guess', enter: 'Enter the result', saveResult: 'Save result', correct: 'Correct the result', cancel: 'Cancel', remove: 'Delete', removeSure: 'Tap again: this and its points go',
+      editor: 'Set up', followTitle: 'Follow a football league', noLeague: 'No league', follow: 'Follow', followSure: 'Tap again: the matches and points of {league} go',
+      followText: 'Its coming matches and results then arrive by themselves; the score after 90 minutes counts.', followNow: 'You follow {league}.',
+      source: 'Fixtures and results: OpenLigaDB (www.openligadb.de), licensed under ODbL 1.0, entered by volunteers.',
+      leagues: { bl1: 'Bundesliga', bl2: '2. Bundesliga', bl3: '3. Liga', ffb1: 'Frauen-Bundesliga', dfb: 'DFB-Pokal', pl: 'Premier League', ucl: 'Champions League' },
+      addTitle: 'Add your own', type: 'What is it?', score: 'A match with a score', pick: 'A ranking or a winner', home: 'First team', away: 'Second team', name: 'What is it called?', nameHolder: 'Eurovision final', options: 'Who takes part? One on each line', places: 'What to guess', places1: 'Only the winner', placesN: 'The first {n}', start: 'Guessing ends', doubled: 'Counts double', add: 'Add it',
+      needTeams: 'Enter two different teams.', needOptions: 'Enter a name and at least {n} who take part, one on each line.', needStart: 'Choose a time that is still to come.', full: 'That is enough: at most {n} of your own.',
+      namesTitle: 'Playing without the board', namesText: 'Children or grandparents, for example. You guess for them.', person: 'A name', addPerson: 'Add', removePerson: 'Remove {name}', removePersonSure: 'Tap again to remove {name}',
+      fresh: 'Start a new season', freshSure: 'Tap again: all matches, guesses and points go', startEmpty: 'Start empty (remove the example)',
+      share: 'To play with others, share this tile with them and let it know its people, or add names under “Set up”.',
+      elsewhere: 'Guessing is for the people this tile is shared with.', unnamed: 'This tile does not show your name, so you cannot guess here. You can change that in Settings, Your name in tiles.',
+      noPress: 'Not saved yet. Tap “{button}” again in a few seconds.', noPressPlain: 'Tap it again in a few seconds.', started: 'It has started, so this guess no longer counts.', couldNotSave: 'Could not save: {reason}', tooMany: 'This tile holds no more guesses. Its owner can start a new season.',
+      nowOne: 'Your guess is missing: {what}, {time}', nowMany: '{n} guesses missing, the first by {time}', nowResult: 'Enter the result: {what}',
+    },
+    de: {
+      locale: 'de-DE', example: 'Beispiel', emptyTitle: 'Noch nichts zu tippen', emptyText: 'Öffne die Kachel, dann folg einer Fußballliga oder trag ein eigenes Spiel ein.', emptyOpen: 'Folg unten einer Fußballliga, oder trag ein eigenes Spiel oder einen Wettbewerb ein.', emptyRead: 'Hier erscheinen die ersten Spiele.', waitTitle: 'Die Spiele sind unterwegs', waitText: 'Sie kommen innerhalb von 15 Minuten. Früher: „Aktualisierungsskript jetzt ausführen“ im Menü der Kachel.', noneTitle: 'Noch keine Spiele', noneText: 'OpenLigaDB kennt keine kommenden Spiele für: {league}. Die Kachel sieht zweimal am Tag wieder nach.',
+      openTitle: 'Zu tippen', openMore: '{n} weitere zeigen', asLabel: 'Tipp für', me: '{name} (du)', runningTitle: 'Ergebnis steht aus', doneTitle: 'Ergebnisse', tableTitle: 'Tabelle', nothingOpen: 'Gerade gibt es nichts zu tippen.',
+      today: 'heute', tomorrow: 'morgen', matchday: '{n}. Spieltag', double: 'zählt doppelt',
+      rounds: { 'Runde': '{n}. Runde' },
+      save: 'Tipp speichern', saved: 'Gespeichert', unsaved: 'Noch nicht gespeichert', noGuess: 'Noch kein Tipp', clear: 'Löschen', others: '{n} von {all} haben getippt', choose: 'Auswählen', place: 'Platz {n}', winner: 'Sieger', more: 'Ein Tor mehr für {team}', less: 'Ein Tor weniger für {team}', goals: 'Tore für {team}',
+      secrecy: 'Die Tipps der anderen siehst du ab dem Beginn. Sie sind verdeckt, nicht geheim: Wer weiß, wie, könnte sie nachsehen.',
+      rules: 'Genaues Ergebnis 3 Punkte, richtige Differenz 2, richtiger Sieger oder Unentschieden 1. Bei Platzierungen 3 für den richtigen Platz und 1, wenn jemand nur auf einem anderen landet.',
+      points: '{n} Punkt|{n} Punkte', rankOf: 'von {all} · {points}', leads: '{name} führt: {points}', level: '{names} führen: {points}', noPoints: 'Noch keine Punkte', gain: '+{n} in 7 Tagen', and: 'und', moreNames: '+ {n} weitere',
+      next: 'Als Nächstes tippen', nextOpen: 'Zum Tippen die Kachel öffnen', allSet: 'Fürs Erste alles getippt', yours: 'dein Tipp: {g}',
+      late: 'zu spät', none: 'kein Tipp', enter: 'Ergebnis eintragen', saveResult: 'Ergebnis speichern', correct: 'Ergebnis berichtigen', cancel: 'Abbrechen', remove: 'Löschen', removeSure: 'Noch einmal tippen: löscht auch die Punkte dafür',
+      editor: 'Einrichten', followTitle: 'Einer Fußballliga folgen', noLeague: 'Keine Liga', follow: 'Folgen', followSure: 'Noch einmal tippen: Spiele und Punkte weg ({league})',
+      followText: 'Kommende Spiele und Ergebnisse erscheinen dann von selbst; es zählt der Stand nach 90 Minuten.', followNow: 'Ihr folgt: {league}.',
+      source: 'Spiele und Ergebnisse: Daten von OpenLigaDB (www.openligadb.de), lizenziert unter ODbL 1.0, eingetragen von Freiwilligen.',
+      leagues: { bl1: 'Bundesliga', bl2: '2. Bundesliga', bl3: '3. Liga', ffb1: 'Frauen-Bundesliga', dfb: 'DFB-Pokal', pl: 'Premier League', ucl: 'Champions League' },
+      addTitle: 'Etwas Eigenes eintragen', type: 'Was ist es?', score: 'Ein Spiel mit Ergebnis', pick: 'Eine Platzierung oder ein Sieger', home: 'Erstes Team', away: 'Zweites Team', name: 'Wie heißt es?', nameHolder: 'ESC-Finale', options: 'Wer macht mit? Je Zeile eins', places: 'Was wird getippt?', places1: 'Nur der Sieger', placesN: 'Die ersten {n}', start: 'Tippen bis', doubled: 'Zählt doppelt', add: 'Eintragen',
+      needTeams: 'Trag zwei verschiedene Teams ein.', needOptions: 'Trag einen Namen und mindestens {n} Teilnehmer ein, je Zeile einen.', needStart: 'Wähl einen Zeitpunkt, der noch kommt.', full: 'Das reicht: höchstens {n} eigene.',
+      namesTitle: 'Ohne Board dabei', namesText: 'Zum Beispiel Kinder oder Großeltern. Für sie tippst du.', person: 'Ein Name', addPerson: 'Eintragen', removePerson: '{name} entfernen', removePersonSure: 'Noch einmal tippen, um {name} zu entfernen',
+      fresh: 'Neue Saison beginnen', freshSure: 'Noch einmal tippen: alle Spiele, Tipps und Punkte gehen weg', startEmpty: 'Leer anfangen (Beispiel entfernen)',
+      share: 'Um mit anderen zu tippen, teil die Kachel mit ihnen und mach sie mit ihren Menschen bekannt, oder trag unter „Einrichten“ Namen ein.',
+      elsewhere: 'Tippen können die Menschen, mit denen diese Kachel geteilt ist.', unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du hier nicht tippen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      noPress: 'Noch nicht gespeichert. Tipp in ein paar Sekunden noch einmal auf „{button}“.', noPressPlain: 'Tipp in ein paar Sekunden noch einmal darauf.', started: 'Es hat schon begonnen, dieser Tipp zählt nicht mehr.', couldNotSave: 'Nicht gespeichert: {reason}', tooMany: 'Mehr Tipps fasst diese Kachel nicht. Wem sie gehört, kann eine neue Saison beginnen.',
+      nowOne: 'Dein Tipp fehlt: {what}, {time}', nowMany: '{n} Tipps fehlen, der erste bis {time}', nowResult: 'Ergebnis eintragen: {what}',
+    },
+  };
+  const lang = (board.lang || navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
+  const T = WORDS[lang];
+  const LOCALE = board.locale || T.locale;
+  document.documentElement.lang = lang;
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const LEAGUES = Object.keys(T.leagues);
+  const MAX_OWN = 60;
+  const MAX_NAMES = 12;
+  const HOUR = 3600000;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const rules = new Intl.PluralRules(LOCALE);
+  const pointsText = (n) => { const [one, other] = T.points.split('|'); return fill(rules.select(n) === 'one' ? one : other, { n }); };
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const asList = (v) => (Array.isArray(v) ? v : []);
+  const own = (o, key) => (Object.hasOwn(o, key) ? o[key] : undefined);
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const short = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
+  const listOf = (names, most = 3) => {
+    if (names.length > most) return `${names.slice(0, most).join(', ')} +${names.length - most}`;
+    return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${T.and} ${names[names.length - 1]}`;
+  };
+
+  // ---- times
+  function readTime(v) {
+    if (typeof v !== 'string') return null;
+    const m = /^@today(?:([+-]\d{1,4})d)? (\d{2}):(\d{2})$/.exec(v);
+    if (m) { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + Number(m[1] || 0), Number(m[2]), Number(m[3])).getTime(); }
+    const t = /^\d{4}-\d{2}-\d{2}T/.test(v) ? Date.parse(v) : NaN;
+    return Number.isNaN(t) ? null : t;
+  }
+  const iso = (t) => new Date(t).toISOString();
+  const dayKey = (t) => new Date(t).toLocaleDateString('en-CA');
+  const clock = (t) => new Date(t).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' });
+  function dayText(t) {
+    const now = new Date();
+    if (dayKey(t) === dayKey(now)) return T.today;
+    if (dayKey(t) === dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12))) return T.tomorrow;
+    const year = new Date(t).getFullYear() === now.getFullYear() || Math.abs(t - now) < 180 * 24 * HOUR ? {} : { year: 'numeric' };
+    return new Date(t).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', ...year });
+  }
+  const timeText = (t) => `${dayText(t)} ${clock(t)}`;
+
+  // ---- the data
+  const goals = (n) => Number.isInteger(n) && n >= 0 && n <= 99;
+  const str = (v) => (typeof v === 'string' ? v.trim() : '');
+  /** An answer that fits its event, or null: a whole score, or as many different names as there are places. */
+  function answerOf(e, v) {
+    const a = asObject(v);
+    if (e.type === 'score') return Array.isArray(a.s) && a.s.length === 2 && a.s.every(goals) ? { s: [a.s[0], a.s[1]] } : null;
+    const p = asList(a.p);
+    return p.length === e.places && new Set(p).size === p.length && p.every((x) => e.options.includes(x)) ? { p: [...p] } : null;
+  }
+  function eventOf(v) {
+    const e = asObject(v);
+    const start = readTime(e.start);
+    if (typeof e.id !== 'string' || !/^[A-Za-z0-9][\w-]{0,99}$/.test(e.id) || start === null) return null;
+    const base = { id: e.id, start, ...(e.times === 2 ? { times: 2 } : {}) };
+    if (e.type === 'pick') {
+      const options = [...new Set(asList(e.options).map(str).filter(Boolean))].slice(0, 60);
+      const places = Number.isInteger(e.places) ? Math.min(5, Math.max(1, e.places)) : 1;
+      return str(e.title) && options.length > 1 && options.length >= places ? { ...base, type: 'pick', title: str(e.title), options, places } : null;
+    }
+    return str(e.home) && str(e.away) ? { ...base, type: 'score', home: str(e.home), away: str(e.away) } : null;
+  }
+  function normalize(data) {
+    const d = asObject(data);
+    const seen = new Set();
+    const events = asList(d.events).map(eventOf).filter((e) => e && !seen.has(e.id) && seen.add(e.id));
+    const f = asObject(d.follow);
+    const follow = LEAGUES.includes(f.league) && readTime(f.since) !== null ? { league: f.league, since: f.since } : null;
+    const feed = follow && d.feed && d.feed.league === follow.league && d.feed.since === follow.since && Array.isArray(d.feed.events) ? d.feed : null;
+    const fed = !feed ? [] : feed.events.map((x) => {
+      const e = eventOf({ ...asObject(x), type: 'score' });
+      if (!e || seen.has(e.id)) return null;
+      seen.add(e.id);
+      return { ...e, fed: true, label: str(x.label), result: answerOf(e, { s: x.result }) };
+    }).filter(Boolean);
+    const names = asList(d.names).map(asObject).filter((n) => str(n.id) && str(n.name)).map((n) => ({ id: n.id, name: n.name.trim() }));
+    const results = {};
+    const guesses = {};
+    for (const e of [...events, ...fed]) {
+      const r = answerOf(e, own(asObject(d.results), e.id));
+      if (r) results[e.id] = r;
+      const by = asObject(own(asObject(d.guesses), e.id));
+      for (const n of names) {
+        const g = answerOf(e, own(by, n.id));
+        const at = g && readTime(by[n.id].at);
+        if (g) (guesses[e.id] ??= {})[n.id] = { ...g, ...(at ? { at: iso(at) } : {}) };
+      }
+    }
+    return { events, fed, follow, feed, names, results, guesses, example: d.example === true };
+  }
+  /** What is stored of it: "feed" goes back exactly as it came. */
+  const toStore = (s) => ({
+    events: s.events.map((e) => ({ ...e, start: iso(e.start) })), results: s.results, names: s.names, guesses: s.guesses,
+    ...(s.follow ? { follow: s.follow } : {}), ...(s.feed ? { feed: s.feed } : {}), ...(s.example ? { example: true } : {}),
+  });
+
+  // ---- people, guesses, points
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const players = () => [
+    ...(knows() ? board.people : []).map((p) => ({ key: `b:${p.id}`, id: p.id, name: p.name, me: Boolean(me() && me().id === p.id) })),
+    ...view.names.map((n) => ({ key: `n:${n.id}`, id: n.id, name: n.name, entered: true })),
+  ];
+  const nameOf = (p) => (p.me ? fill(T.me, p) : p.name);
+  /** A player's guess: { a: answer, late }, or null. The hub's clock says when a mark was made. */
+  function guessOf(e, p) {
+    if (p.entered) {
+      const g = own(asObject(own(view.guesses, e.id)), p.id);
+      return g ? { a: g, late: Boolean(g.at) && Date.parse(g.at) >= e.start } : null;
+    }
+    const mark = asList(own(asObject(board.marks), e.id)).find((m) => m.by.id === p.id);
+    const a = mark && answerOf(e, mark.value);
+    return a ? { a, late: !(Date.parse(mark.at) < e.start) } : null;
+  }
+  /** { n: points, exact: how many were exactly right } */
+  function pointsFor(e, guess, result) {
+    const by = e.times || 1;
+    if (e.type === 'score') {
+      const [g, h] = guess.s;
+      const [r, q] = result.s;
+      if (g === r && h === q) return { n: 3 * by, exact: 1 };
+      if (Math.sign(g - h) !== Math.sign(r - q)) return { n: 0, exact: 0 };
+      return { n: (g !== h && g - h === r - q ? 2 : 1) * by, exact: 0 };
+    }
+    let n = 0;
+    let exact = 0;
+    guess.p.forEach((x, i) => { if (result.p[i] === x) { n += 3; exact++; } else if (result.p.includes(x)) n += 1; });
+    return { n: n * by, exact };
+  }
+  /** Everything a drawing needs, worked out once. */
+  function look() {
+    const now = Date.now();
+    const all = [...view.events, ...view.fed].map((e) => ({ ...e, result: e.result || own(view.results, e.id) || null, given: Boolean(e.result) }));
+    all.sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+    const people = players();
+    const done = all.filter((e) => e.start <= now && e.result).reverse();
+    const rows = people.map((p) => ({ ...p, points: 0, exact: 0, week: 0 }));
+    for (const e of done) {
+      for (const r of rows) {
+        const g = guessOf(e, r);
+        if (!g || g.late) continue;
+        const got = pointsFor(e, g.a, e.result);
+        r.points += got.n;
+        r.exact += got.exact;
+        if (e.start > now - 7 * 24 * HOUR) r.week += got.n;
+      }
+    }
+    const ahead = (a, b) => b.points - a.points || b.exact - a.exact;
+    rows.sort((a, b) => ahead(a, b) || a.name.localeCompare(b.name, LOCALE));
+    for (const r of rows) r.rank = 1 + rows.filter((o) => ahead(o, r) < 0).length;
+    return { now, all, people, rows, done, open: all.filter((e) => e.start > now), running: all.filter((e) => e.start <= now && !e.result) };
+  }
+  const titleOf = (e) => (e.type === 'pick' ? e.title : `${e.home} – ${e.away}`);
+  const answerText = (e, a) => (e.type === 'score' ? `${a.s[0]}:${a.s[1]}` : e.places === 1 ? a.p[0] : a.p.map((x, i) => `${i + 1}. ${x}`).join(', '));
+  function roundText(label) {
+    let m = /^(\d+)\. Spieltag$/.exec(label);
+    if (m) return fill(T.matchday, { n: m[1] });
+    m = /^(\d+)\. Runde$/.exec(label);
+    if (m) return fill(T.rounds.Runde, { n: m[1] });
+    return own(T.rounds, label) || label;
+  }
+
+  // ---- changes: shown at once, stored with board.update, taken back with a message on failure
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let raw = null;
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, p) => p.fn(s), stored); render(); };
+  function showError(message) { $('error').textContent = message; $('error').hidden = false; clearTimeout(errorTimer); errorTimer = setTimeout(() => { $('error').hidden = true; }, 8000); }
+  function failed(err, button) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast') return showError(button ? fill(T.noPress, { button }) : T.noPressPlain);
+    if (code === 'unnamed') return showError(T.unnamed);
+    if (code === 'too_many_keys' || code === 'too_many_marks') return showError(T.tooMany);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  function change(fn) {
+    if (board.readOnly) return Promise.resolve(false);
+    const mine = { fn, stored: false };
+    pending.push(mine);
+    show();
+    return board.update((data) => toStore(fn(normalize(data)))).then(
+      () => { mine.stored = true; return true; },
+      (err) => { pending = pending.filter((p) => p !== mine); show(); failed(err); return false; });
+  }
+
+  // Whom the one looking guesses for: themselves, or somebody without the board when they may edit.
+  let asKey = null;
+  const choices = () => players().filter((p) => p.me || (p.entered && !board.readOnly && !view.example));
+  const player = () => { const all = choices(); return all.find((p) => p.key === asKey) || all[0] || null; };
+
+  // What was picked and not saved yet: "<g or r> <event id> <player>" -> { s: [n|null, n|null] } or { p: [...] }
+  const drafts = new Map();
+  let saving = null;
+  function saveGuess(e, p, key) {
+    const answer = answerOf(e, drafts.get(key));
+    if (!answer || saving) return;
+    if (Date.now() >= e.start) { drafts.delete(key); render(); showError(T.started); return; }
+    if (p.entered) {
+      drafts.delete(key);
+      const guess = { ...answer, at: iso(Date.now()) };
+      change((s) => (s.names.some((n) => n.id === p.id) ? { ...s, guesses: { ...s.guesses, [e.id]: { ...s.guesses[e.id], [p.id]: guess } } } : s))
+        .then((ok) => { if (!ok && !drafts.has(key)) { drafts.set(key, answer); render(); } });
+      return;
+    }
+    saving = key;
+    const sent = JSON.stringify(drafts.get(key));
+    render();
+    board.setMark(e.id, answer).then(
+      () => { if (JSON.stringify(drafts.get(key)) === sent) drafts.delete(key); $('error').hidden = true; },
+      (err) => failed(err, T.save),
+    ).finally(() => { saving = null; render(); });
+  }
+  function clearGuess(e, p, key) {
+    drafts.delete(key);
+    if (p.entered) { change((s) => { const by = { ...s.guesses[e.id] }; delete by[p.id]; return { ...s, guesses: { ...s.guesses, [e.id]: by } }; }); return; }
+    if (saving) return;
+    saving = key;
+    render();
+    board.clearMark(e.id).catch((err) => failed(err)).finally(() => { saving = null; render(); });
+  }
+  let correcting = null;
+  function saveResult(e, key) {
+    const answer = answerOf(e, drafts.get(key));
+    if (!answer) return;
+    drafts.delete(key);
+    correcting = null;
+    change((s) => ({ ...s, results: { ...s.results, [e.id]: answer } })).then((ok) => { if (!ok) { drafts.set(key, answer); render(); } });
+  }
+
+  // A second press within four seconds does what cannot be undone.
+  let sure = null;
+  let sureTimer;
+  function twice(what, fn) {
+    clearTimeout(sureTimer);
+    if (sure === what) { sure = null; fn(); return; }
+    sure = what;
+    sureTimer = setTimeout(() => { sure = null; render(); }, 4000);
+    render();
+  }
+  /** The owner also clears the marks of what goes; for others they stay unseen. */
+  function clearMarksOf(ids) {
+    const keys = ids.filter((id) => asList(own(asObject(board.marks), id)).length);
+    if (knows() && (!me() || me().owner) && keys.length) board.clearMarks(keys).catch((e) => { if (!e || e.code !== 'not_owner') failed(e); });
+  }
+
+  // ---- drawing
+  function el(tag, className, ...inside) { const e = document.createElement(tag); if (className) e.className = className; e.append(...inside); return e; }
+  function button(className, text, key, press) {
+    const b = el('button', className, text);
+    b.type = 'button';
+    b.dataset.key = key;
+    b.addEventListener('click', press);
+    return b;
+  }
+  /** The fields for a score or places. `value` is the saved answer, a draft goes before it. */
+  function fields(e, key, value) {
+    const now = drafts.get(key) || value || (e.type === 'score' ? { s: [null, null] } : { p: Array(e.places).fill('') });
+    const put = (next) => { drafts.set(key, next); render(); };
+    if (e.type === 'score') {
+      return [e.home, e.away].map((team, i) => {
+        const step = (by) => () => { const s = now.s.map((n) => n ?? 0); s[i] = Math.min(99, Math.max(0, s[i] + by)); put({ s }); };
+        const n = now.s[i];
+        const less = button('', '−', `${key} ${i}-`, step(-1));
+        const more = button('', '+', `${key} ${i}+`, step(1));
+        less.setAttribute('aria-label', fill(T.less, { team }));
+        more.setAttribute('aria-label', fill(T.more, { team }));
+        less.disabled = n === 0;
+        const out = el('output', '', n === null ? '·' : String(n));
+        out.setAttribute('aria-label', fill(T.goals, { team }));
+        return el('div', 'side', el('span', 'name', team), el('div', 'step', less, out, more));
+      });
+    }
+    const box = el('div', 'places');
+    for (let i = 0; i < e.places; i++) {
+      const select = el('select', 't-field', new Option(T.choose, ''), ...e.options.filter((o) => o === now.p[i] || !now.p.includes(o)).map((o) => new Option(o, o)));
+      select.value = now.p[i] || '';
+      select.dataset.key = `${key} ${i}`;
+      select.setAttribute('aria-label', e.places === 1 ? T.winner : fill(T.place, { n: i + 1 }));
+      select.addEventListener('change', () => { const p = [...now.p]; p[i] = select.value; put({ p }); });
+      box.append(el('label', '', el('span', '', e.places === 1 ? '★' : `${i + 1}.`), select));
+    }
+    return [box];
+  }
+  function headOf(e, withDay) {
+    const bits = [withDay ? timeText(e.start) : clock(e.start)];
+    if (e.times === 2) bits.push(T.double);
+    return el('div', 'foot', el('span', 'state', bits.join(' · ')));
+  }
+  function gameCard(e, s, withDay) {
+    const p = player();
+    const box = el('section', 'game');
+    box.dataset.event = e.id;
+    if (e.type === 'pick') box.append(el('span', 'strong', e.title));
+    if (!p) {
+      if (e.type === 'score') box.append(el('span', 'strong', titleOf(e)));
+      box.append(headOf(e, withDay));
+      if (s.people.length) box.lastChild.append(el('span', '', countText(e, s)));
+      return box;
+    }
+    const key = `g ${e.id} ${p.key}`;
+    const saved = guessOf(e, p);
+    const draft = drafts.get(key);
+    const differs = draft && !(saved && JSON.stringify(answerOf(e, draft)) === JSON.stringify(answerOf(e, saved.a)));
+    if (!saved) box.classList.add('missing');
+    box.append(...fields(e, key, saved && saved.a));
+    const foot = headOf(e, withDay);
+    if (s.people.length > 1) foot.firstChild.append(` · ${countText(e, s)}`);
+    if (differs) {
+      const b = button('t-button t-primary', T.save, `${key} save`, () => saveGuess(e, p, key));
+      b.disabled = saving === key || !answerOf(e, draft);
+      foot.append(el('span', '', T.unsaved), b);
+    } else if (saved) {
+      foot.append(el('span', 'ok', `✓ ${T.saved}`));
+      if (!COVER) { const b = button('link', T.clear, `${key} clear`, () => clearGuess(e, p, key)); b.disabled = saving === key; foot.append(b); }
+    } else foot.append(el('span', '', T.noGuess));
+    box.append(foot);
+    if (!COVER && !e.fed && !board.readOnly) box.append(removeButton(e));
+    return box;
+  }
+  const countText = (e, s) => fill(T.others, { n: s.people.filter((p) => guessOf(e, p)).length, all: s.people.length });
+  function removeButton(e) {
+    const what = `x ${e.id}`;
+    return button(sure === what ? 'link armed' : 'link', sure === what ? T.removeSure : T.remove, what, () => twice(what, () => {
+      clearMarksOf([e.id]);
+      change((d) => { const results = { ...d.results }; const guesses = { ...d.guesses }; delete results[e.id]; delete guesses[e.id]; return { ...d, events: d.events.filter((x) => x.id !== e.id), results, guesses }; });
+    }));
+  }
+  /** Something that has started: with everyone's guesses, and for editors the place for its result. */
+  const opened = new Map();   // event id -> open or not, as the person chose
+  function startedRow(e, s) {
+    const box = el('details', 'done');
+    box.dataset.event = e.id;
+    box.open = opened.get(e.id) ?? (!e.result && !e.fed && !board.readOnly);
+    const mine = s.people.find((p) => p.me);
+    const g = mine && guessOf(e, mine);
+    const right = !e.result ? timeText(e.start) : e.type === 'score' ? answerText(e, e.result) : e.places === 1 ? e.result.p[0] : '';
+    const head = el('summary', '', el('span', 'grow cut', titleOf(e)), el('span', e.result ? 'strong num cut' : 'small t-muted', right));
+    head.dataset.key = `o ${e.id}`;
+    if (e.result && mine) head.append(el('span', 'gain num', g && !g.late ? `+${pointsFor(e, g.a, e.result).n}` : '–'));
+    // The click is handled here, not the toggle event, which also fires when a drawing sets `open`.
+    head.addEventListener('click', () => { opened.set(e.id, !box.open); });
+    box.append(head);
+    const inside = el('div', 'inside');
+    if (e.result || e.times) inside.append(el('p', 'small t-muted', [e.result ? timeText(e.start) : '', e.times ? T.double : ''].filter(Boolean).join(' · ')));
+    if (e.result && e.type === 'pick' && e.places > 1) inside.append(el('p', 'strong', answerText(e, e.result)));
+    const got = s.people.map((p) => { const x = guessOf(e, p); return { p, x, n: x && !x.late && e.result ? pointsFor(e, x.a, e.result).n : 0 }; });
+    got.sort((a, b) => b.n - a.n);
+    for (const { p, x, n } of got) {
+      inside.append(el('div', 'guess', el('span', p.me ? 'grow cut strong' : 'grow cut', nameOf(p)), el('span', 'what num', x ? answerText(e, x.a) : T.none), el('span', 'got num', x && x.late ? T.late : e.result && x ? `+${n}` : '')));
+    }
+    if (!board.readOnly && !COVER) {
+      const key = `r ${e.id}`;
+      if (!e.given && ((!e.result && !e.fed) || correcting === e.id)) {
+        const b = button('t-button t-primary', T.saveResult, `${key} save`, () => saveResult(e, key));
+        b.disabled = !answerOf(e, drafts.get(key));
+        const foot = el('div', 'chips', b);
+        if (correcting === e.id) foot.append(button('t-button', T.cancel, `${key} cancel`, () => { correcting = null; drafts.delete(key); render(); }));
+        inside.append(el('p', 't-label', T.enter), ...fields(e, key, e.result), foot);
+      } else if (!e.given) inside.append(button('link', e.result ? T.correct : T.enter, `${key} open`, () => { correcting = e.id; opened.set(e.id, true); render(); }));
+      if (!e.fed) inside.append(removeButton(e));
+    }
+    box.append(inside);
+    return box;
+  }
+  function tableRow(r) {
+    const li = el('li', 't-row', el('span', 'rank num', `${r.rank}.`), el('span', r.me ? 'grow cut strong' : 'grow cut', nameOf(r)));
+    if (r.week) li.append(el('span', 'gain num', COVER ? `+${r.week}` : fill(T.gain, { n: r.week })));
+    li.append(el('span', 'points num', String(r.points)));
+    return li;
+  }
+  const leadText = (s) => {
+    const first = s.rows.filter((r) => r.rank === 1);
+    if (!first.length || !first[0].points) return T.noPoints;
+    return first.length === 1 ? fill(T.leads, { name: first[0].name, points: pointsText(first[0].points) }) : fill(T.level, { names: listOf(first.map((r) => r.name), 2), points: pointsText(first[0].points) });
+  };
+
+  // Today's lines: what is still to guess within a day, and for editors a result that nobody has entered.
+  let said = null;
+  function sayNow(s) {
+    if (!loaded || view.example || typeof board.setNow !== 'function') return;
+    const lines = [];
+    const mine = s.people.find((p) => p.me);
+    const missing = mine ? s.open.filter((e) => !guessOf(e, mine)) : [];
+    // Two moments at most: the next one, and the first on a later day, in case nobody opens the board until then.
+    let from = 0;
+    for (let i = 0; i < 2; i++) {
+      const first = missing.find((e) => e.start > from);
+      if (!first) break;
+      const same = missing.filter((e) => dayKey(e.start) === dayKey(first.start));
+      const text = same.length === 1 ? fill(T.nowOne, { what: short(titleOf(first), 38), time: new Date(first.start).toLocaleString(LOCALE, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) })
+        : fill(T.nowMany, { n: same.length, time: new Date(first.start).toLocaleString(LOCALE, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) });
+      lines.push({ text: short(text, 80), from: new Date(Math.max(from, first.start - 24 * HOUR)), until: new Date(first.start) });
+      from = Math.max(...same.map((e) => e.start));
+    }
+    const result = !board.readOnly && s.running.find((e) => !e.fed && s.now - e.start < 72 * HOUR);
+    if (result) lines.push({ text: fill(T.nowResult, { what: short(titleOf(result), 50) }), from: new Date(result.start + (result.type === 'score' ? 2 : 4) * HOUR), until: new Date(result.start + 72 * HOUR) });
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((e) => console.error(e.message));
+  }
+
+  // As many rows as the cover has room for; a server older than Tilee's own fitRows shows four.
+  const fitRows = typeof board.fitRows === 'function' ? board.fitRows : (list, items, row, rest) => { list.replaceChildren(...items.slice(0, 4).map(row)); rest(Math.max(0, items.length - 4)); };
+
+  // Somebody's mark may arrive between a press and its release: drawing then would take the button
+  // away from under the finger, so it waits for the release.
+  let pressing = false;
+  let waiting = false;
+  const released = () => setTimeout(() => { pressing = false; if (waiting) render(); }, 0);
+  document.addEventListener('pointerdown', () => { pressing = true; });
+  document.addEventListener('pointerup', released);
+  document.addEventListener('pointercancel', released);
+
+  const FIRST_OPEN = 9;
+  const FIRST_DONE = 8;
+  let openShown = FIRST_OPEN;
+  let doneShown = FIRST_DONE;
+  let drawn = '';
+  /** What the passing of time changes on the page: the day, and how much has started. */
+  const moment = () => `${dayKey(Date.now())} ${[...view.events, ...view.fed].filter((e) => e.start <= Date.now()).length}`;
+
+  function render() {
+    if (pressing) { waiting = true; return; }
+    waiting = false;
+    drawn = moment();
+    const s = look();
+    const some = s.all.length > 0;
+    const active = document.activeElement;
+    const focused = active && active.dataset ? active.dataset.key : null;
+    const mine = s.rows.find((r) => r.me);
+    document.body.classList.toggle('is-empty', loaded && !some && raw !== null && !view.follow);
+    $('example').hidden = !view.example;
+    const wait = view.follow && !view.feed;
+    const league = view.follow ? T.leagues[view.follow.league] : '';
+    $('empty').hidden = !loaded || some;
+    $('empty-title').textContent = wait ? T.waitTitle : view.follow ? T.noneTitle : T.emptyTitle;
+    $('empty-text').textContent = wait ? T.waitText : view.follow ? fill(T.noneText, { league }) : board.readOnly ? T.emptyRead : COVER ? T.emptyText : T.emptyOpen;
+    const hint = !loaded ? '' : knows() ? (me() ? '' : T.unnamed) : COVER || view.example ? '' : board.readOnly ? (some ? T.elsewhere : '') : view.names.length ? '' : T.share;
+    $('hint').textContent = hint;
+    $('hint').hidden = !hint;
+    $('line').textContent = !loaded ? '' : !some ? $('empty-title').textContent : mine && mine.points ? `${mine.rank}. ${fill(T.rankOf, { all: s.rows.length, points: pointsText(mine.points) })}` : leadText(s);
+
+    if (COVER) cover(s, mine, some);
+    else sheet(s, some, league);
+    // Only while this page has the keyboard: the board stops a tile that takes it by itself.
+    if (focused && document.hasFocus() && document.activeElement === document.body) {
+      const all = [...document.querySelectorAll('[data-key]')];
+      const again = all.find((b) => b.dataset.key === focused && !b.disabled);
+      // Saved, the button is gone: the keyboard stays with the match.
+      const game = focused.startsWith('g ') && all.find((b) => b.dataset.key.startsWith(focused.split(' ').slice(0, 3).join(' ')) && !b.disabled);
+      (again || game || document.body).focus();
+    }
+    sayNow(s);
+  }
+
+  function cover(s, mine, some) {
+    $('cover').hidden = !some;
+    const ranked = mine && mine.points > 0;
+    if (ranked) $('cover').replaceChildren(el('span', 't-figure num', `${mine.rank}.`), el('span', 'words', fill(T.rankOf, { all: s.rows.length, points: pointsText(mine.points) })));
+    else $('cover').replaceChildren(el('span', 'words strong', leadText(s)));
+    // The next one without a guess, to guess right here when it is a score; the one being changed stays.
+    const p = mine ? player() : null;
+    const drafting = p && s.open.find((e) => drafts.has(`g ${e.id} ${p.key}`));
+    const next = drafting || (p && s.open.find((e) => !guessOf(e, p)));
+    const shown = next || s.open[0];
+    $('cover-next').hidden = !shown;
+    if (shown) {
+      if (next && next.type === 'score') $('cover-next').replaceChildren(gameCard(next, s, true));
+      else {
+        const g = !next && p && guessOf(shown, p);
+        $('cover-next').replaceChildren(el('div', 'game', el('span', 'strong cut', titleOf(shown)), el('span', 'small t-muted cut', [timeText(shown.start), next ? T.nextOpen : g ? fill(T.yours, { g: answerText(shown, g.a) }) : ''].filter(Boolean).join(' · '))));
+      }
+    }
+    const rows = s.rows;
+    $('cover-list').hidden = !some || !rows.length;
+    $('more').hidden = true;
+    if (some && rows.length) fitRows($('cover-list'), rows, tableRow, (n) => { $('more').hidden = n === 0; $('more').textContent = fill(T.moreNames, { n }); });
+  }
+
+  function sheet(s, some, league) {
+    $('cols').hidden = !some;
+    const p = player();
+    const all = choices();
+    $('as-box').hidden = !(all.length > 1 || (p && p.entered)) || !s.open.length;
+    $('as').replaceChildren(...all.map((x) => new Option(nameOf(x), x.key)));
+    if (p) $('as').value = p.key;
+
+    const groups = [];
+    const heading = (e) => [e.label ? roundText(e.label) : '', dayText(e.start)].filter(Boolean).join(' · ');
+    for (const e of s.open.slice(0, openShown)) {
+      if (groups.at(-1)?.text !== heading(e)) { groups.push({ text: heading(e) }); groups.at(-1).nodes = [el('h3', 'group', heading(e))]; }
+      groups.at(-1).nodes.push(gameCard(e, s, false));
+    }
+    $('open').replaceChildren(...(groups.length ? groups.flatMap((g) => g.nodes) : [el('p', 't-muted', T.nothingOpen)]));
+    const left = s.open.length - openShown;
+    $('open-more').hidden = left <= 0;
+    $('open-more').textContent = fill(T.openMore, { n: Math.min(left, FIRST_OPEN) });
+    $('secrecy').hidden = !s.open.length || s.people.length < 2;
+
+    $('table-box').hidden = !s.rows.length;
+    $('table').replaceChildren(...s.rows.map(tableRow));
+    $('running-box').hidden = !s.running.length;
+    $('running').replaceChildren(...s.running.map((e) => startedRow(e, s)));
+    $('done-box').hidden = !s.done.length;
+    $('done').replaceChildren(...s.done.slice(0, doneShown).map((e) => startedRow(e, s)));
+    const older = s.done.length - doneShown;
+    $('done-more').hidden = older <= 0;
+    $('done-more').textContent = fill(T.openMore, { n: Math.min(older, FIRST_DONE) });
+    $('source').hidden = !view.follow;
+
+    $('editor').hidden = board.readOnly === true || !loaded;
+    $('f-follow').textContent = sure === 'follow' ? fill(T.followSure, { league }) : T.follow;
+    $('follow-text').textContent = [league ? fill(T.followNow, { league }) : '', T.followText].filter(Boolean).join(' ');
+    if (!leagueTouched) $('f-league').value = view.follow ? view.follow.league : '';
+    $('f-follow').disabled = $('f-league').value === (view.follow ? view.follow.league : '');
+    $('names').hidden = !view.names.length;
+    $('names').replaceChildren(...view.names.map((n) => {
+      const what = `n ${n.id}`;
+      const armed = sure === what;
+      const b = button(armed ? 'link armed' : 't-button', armed ? fill(T.removePersonSure, n) : `${n.name} ×`, what, () => twice(what, () => change((d) => ({
+        ...d, names: d.names.filter((x) => x.id !== n.id),
+        guesses: Object.fromEntries(Object.entries(d.guesses).map(([id, by]) => { const rest = { ...by }; delete rest[n.id]; return [id, rest]; })),
+      }))));
+      if (!armed) b.setAttribute('aria-label', fill(T.removePerson, n));
+      return b;
+    }));
+    $('f-person-add').disabled = view.names.length >= MAX_NAMES;
+    $('fresh').hidden = raw === null;
+    $('fresh').textContent = view.example ? T.startEmpty : sure === 'fresh' ? T.freshSure : T.fresh;
+    $('fresh').classList.toggle('armed', sure === 'fresh');
+  }
+
+  // ---- the forms
+  const texts = {
+    example: T.example, 'open-title': T.openTitle, 'as-label': T.asLabel, secrecy: T.secrecy, 'table-title': T.tableTitle, rules: T.rules, 'running-title': T.runningTitle, 'done-title': T.doneTitle, source: T.source,
+    'editor-title': T.editor, 'follow-title': T.followTitle, 'add-title': T.addTitle, 'l-type': T.type, 'l-home': T.home, 'l-away': T.away, 'l-name': T.name, 'l-options': T.options, 'l-places': T.places, 'l-start': T.start, 'l-double': T.doubled, 'f-add': T.add,
+    'names-title': T.namesTitle, 'names-text': T.namesText, 'f-person-add': T.addPerson,
+  };
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
+  const options = (id, list) => $(id).replaceChildren(...list.map(([value, text]) => new Option(text, value)));
+  options('f-league', [['', T.noLeague], ...Object.entries(T.leagues)]);
+  $('f-league').setAttribute('aria-label', T.followTitle);
+  options('f-type', [['score', T.score], ['pick', T.pick]]);
+  options('f-places', [1, 2, 3, 5].map((n) => [String(n), n === 1 ? T.places1 : fill(T.placesN, { n })]));
+  $('f-places').value = '3';
+  $('f-name').placeholder = T.nameHolder;
+  $('f-person').placeholder = T.person;
+  $('f-person').setAttribute('aria-label', T.person);
+  const typeChosen = () => { const pick = $('f-type').value === 'pick'; for (const f of document.querySelectorAll('#add .pick')) f.hidden = !pick; for (const f of document.querySelectorAll('#add .score')) f.hidden = pick; };
+  $('f-type').addEventListener('change', typeChosen);
+  typeChosen();
+  $('as').addEventListener('change', () => { asKey = $('as').value; render(); });
+  $('open-more').addEventListener('click', () => { openShown += FIRST_OPEN; render(); });
+  $('done-more').addEventListener('click', () => { doneShown += FIRST_DONE; render(); });
+
+  let leagueTouched = false;
+  $('f-league').addEventListener('change', () => { leagueTouched = true; render(); });
+  $('follow').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const league = $('f-league').value;
+    const since = iso(Date.now());
+    const go = () => {
+      leagueTouched = false;
+      clearMarksOf(view.fed.map((e) => e.id));
+      change((d) => {
+        const gone = new Set(d.fed.map((e) => e.id));
+        const without = (o) => Object.fromEntries(Object.entries(o).filter(([id]) => !gone.has(id)));
+        return { ...d, follow: league ? { league, since } : null, feed: null, fed: [], results: without(d.results), guesses: without(d.guesses) };
+      });
+    };
+    if (view.fed.length) twice('follow', go); else go();
+  });
+  $('add').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const start = new Date($('f-start').value).getTime();
+    const base = { id: newId(), start, ...($('f-double').checked ? { times: 2 } : {}) };
+    let made;
+    if ($('f-type').value === 'score') {
+      const home = $('f-home').value.trim();
+      const away = $('f-away').value.trim();
+      if (!home || !away || home.toLocaleLowerCase() === away.toLocaleLowerCase()) return showError(T.needTeams);
+      made = { ...base, type: 'score', home, away };
+    } else {
+      const title = $('f-name').value.trim();
+      const places = Number($('f-places').value);
+      const list = [...new Set($('f-options').value.split('\n').map((x) => x.trim().slice(0, 60)).filter(Boolean))].slice(0, 60);
+      const least = Math.max(2, places);
+      if (!title || list.length < least) return showError(fill(T.needOptions, { n: least }));
+      made = { ...base, type: 'pick', title, options: list, places };
+    }
+    if (!(start > Date.now())) return showError(T.needStart);
+    if (view.events.length >= MAX_OWN) return showError(fill(T.full, { n: MAX_OWN }));
+    $('error').hidden = true;
+    change((d) => (d.events.some((e) => e.id === made.id) || d.events.length >= MAX_OWN ? d : { ...d, events: [...d.events, made] }));
+    // The time and the kind stay: the next match is often on the same day.
+    for (const id of ['f-home', 'f-away', 'f-name', 'f-options']) $(id).value = '';
+    $('f-double').checked = false;
+  });
+  $('add-name').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const made = { id: newId(), name: $('f-person').value.trim() };
+    if (!made.name) return;
+    change((d) => (d.names.some((n) => n.id === made.id) || d.names.length >= MAX_NAMES ? d : { ...d, names: [...d.names, made] }));
+    $('f-person').value = '';
+  });
+  $('fresh').addEventListener('click', () => {
+    const go = (names) => {
+      clearMarksOf(Object.keys(asObject(board.marks)));
+      drafts.clear();
+      change((d) => ({ ...normalize(null), names: names ? d.names : [] }));
+    };
+    if (view.example) go(false); else twice('fresh', () => go(true));
+  });
+
+  board.onData((data) => {
+    raw = data;
+    stored = normalize(data);
+    if (!loaded && !COVER && !stored.events.length && !stored.fed.length && !stored.follow) $('editor').open = true;
+    loaded = true;
+    pending = pending.filter((p) => !p.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+  if (COVER) window.addEventListener('resize', render);
+  setInterval(() => { if (loaded && moment() !== drawn) { stored = normalize(raw); show(); } }, 15000);   // something started, or a new day
+</script>
+</body>
+</html>

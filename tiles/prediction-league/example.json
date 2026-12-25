@@ -1,0 +1,41 @@
+{
+  "example": true,
+  "events": [
+    { "id": "e1", "type": "score", "home": "Harbour Town", "away": "Hillside United", "start": "@today-9d 15:30" },
+    { "id": "e2", "type": "score", "home": "Old Mill FC", "away": "Riverbank Rovers", "start": "@today-9d 18:00" },
+    { "id": "e3", "type": "score", "home": "Hillside United", "away": "Old Mill FC", "start": "@today-2d 15:30" },
+    { "id": "e4", "type": "score", "home": "Riverbank Rovers", "away": "Harbour Town", "start": "@today-2d 18:00" },
+    { "id": "e5", "type": "pick", "title": "Village baking contest", "options": ["Apple pie", "Carrot cake", "Cheesecake", "Lemon tart", "Plum crumble"], "places": 3, "start": "@today-1d 14:00" },
+    { "id": "e6", "type": "score", "home": "Harbour Town", "away": "Old Mill FC", "start": "@today+2d 15:30" },
+    { "id": "e7", "type": "score", "home": "Hillside United", "away": "Riverbank Rovers", "start": "@today+2d 18:00" },
+    { "id": "e8", "type": "pick", "title": "Song contest final", "options": ["Finland", "France", "Greece", "Iceland", "Italy", "Norway", "Portugal", "Sweden"], "places": 3, "start": "@today+5d 21:00", "times": 2 },
+    { "id": "e9", "type": "pick", "title": "Who wins the league?", "options": ["Harbour Town", "Hillside United", "Old Mill FC", "Riverbank Rovers"], "places": 1, "start": "@today+9d 15:30", "times": 2 }
+  ],
+  "results": {
+    "e1": { "s": [2, 1] },
+    "e2": { "s": [0, 0] },
+    "e3": { "s": [1, 3] },
+    "e4": { "s": [2, 2] },
+    "e5": { "p": ["Lemon tart", "Apple pie", "Carrot cake"] }
+  },
+  "names": [
+    { "id": "n1", "name": "Mia" },
+    { "id": "n2", "name": "Ben" },
+    { "id": "n3", "name": "Aunt Rosa" },
+    { "id": "n4", "name": "Grandpa" }
+  ],
+  "guesses": {
+    "e1": { "n1": { "s": [2, 1] }, "n2": { "s": [3, 1] }, "n3": { "s": [1, 0] }, "n4": { "s": [0, 2] } },
+    "e2": { "n1": { "s": [1, 1] }, "n2": { "s": [2, 0] }, "n3": { "s": [0, 0] }, "n4": { "s": [1, 1] } },
+    "e3": { "n1": { "s": [0, 1] }, "n2": { "s": [1, 3] }, "n3": { "s": [2, 1] }, "n4": { "s": [0, 2] } },
+    "e4": { "n1": { "s": [1, 2] }, "n2": { "s": [1, 1] }, "n4": { "s": [2, 2] } },
+    "e5": {
+      "n1": { "p": ["Lemon tart", "Carrot cake", "Apple pie"] },
+      "n2": { "p": ["Cheesecake", "Apple pie", "Lemon tart"] },
+      "n3": { "p": ["Lemon tart", "Apple pie", "Plum crumble"] },
+      "n4": { "p": ["Apple pie", "Plum crumble", "Cheesecake"] }
+    },
+    "e6": { "n1": { "s": [2, 0] }, "n3": { "s": [1, 1] } },
+    "e8": { "n3": { "p": ["Italy", "Sweden", "Finland"] } }
+  }
+}
