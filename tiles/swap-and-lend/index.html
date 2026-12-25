@@ -1,0 +1,750 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root:not([data-view='cover']) body { overflow-y: auto; }
+  :root:not([data-view]) .t-cover { display: none !important; }
+  body > * { flex-shrink: 0; }
+  p, h2, h3, ul { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  [hidden] { display: none !important; }
+  :root:not([data-view='cover']) .t-empty { flex: none; height: auto; min-height: 0; padding: 20px 0; }
+  .small { font-size: var(--t-s); }
+  .error { font-size: var(--t-s); color: var(--board-danger); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cut { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* The drawings' own colours, one for each sort of thing, mixed with the look's text so that they read on any surface. */
+  .pic { --ink: color-mix(in srgb, var(--hue, #8a7f72) 72%, var(--board-fg)); display: grid; place-items: center; color: var(--ink); }
+  .pic svg { width: 100%; height: 100%; fill: color-mix(in srgb, var(--hue, #8a7f72) 26%, var(--board-surface)); stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .pic svg .n { fill: none; }
+  .tools { --hue: #d9822b; } .garden { --hue: #4f9d4a; } .kitchen { --hue: #cf4f45; } .kids { --hue: #d6a419; } .books { --hue: #7a5cc0; }
+  .outdoor { --hue: #1f9a8a; } .wheels { --hue: #2f7fc4; } .party { --hue: #cc4f97; } .home { --hue: #a06a3c; } .other { --hue: #8a7f72; }
+  /* What is out leaves its outline on the shelf. */
+  .out .pic svg { fill: none; stroke-dasharray: 2 2.2; opacity: .6; }
+
+  /* The cover: two shelves of three. */
+  .lead { font-weight: 650; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  :root[data-view='cover'] #example { position: absolute; top: var(--board-gap, 16px); right: var(--board-gap, 16px); }
+  .lead.calls { color: var(--board-accent); }
+  .shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 0; }
+  .shelf li { display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: var(--t-s); line-height: 1.25; text-align: center; }
+  .shelf .pic { width: 100%; border-bottom: 3px solid color-mix(in srgb, #a06a3c 45%, var(--board-surface)); margin-bottom: 4px; }
+  .shelf .pic svg { width: 36px; height: 36px; }
+  .shelf .cut { width: 100%; padding: 0 4px; }
+  .shelf .state { color: var(--board-muted); }
+
+  /* Opened. */
+  .detail { display: flex; flex-direction: column; gap: 14px; }
+  .bar, .acts, .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chips { gap: 6px; }
+  .pill { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--board-border); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: var(--t-s); cursor: pointer; }
+  .pill .pic { width: 20px; height: 20px; }
+  .pill input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .pill[aria-pressed='true'], .pill:has(input:checked) { border-color: var(--board-accent); color: var(--board-accent); box-shadow: inset 0 0 0 1px var(--board-accent); }
+  .pill:focus-visible, .pill:has(input:focus-visible), .card:focus-visible, .call:focus-visible { outline: 2px solid var(--board-accent); outline-offset: 2px; }
+  .calls-list:empty, #form:empty { display: none; }
+  .calls-list { display: flex; flex-direction: column; gap: 6px; }
+  .call { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 12px; text-align: left; color: inherit; font: inherit; cursor: pointer; border: 1px solid color-mix(in srgb, var(--board-accent) 35%, transparent); border-radius: var(--t-radius, 8px); background: color-mix(in srgb, var(--board-accent) 9%, transparent); }
+  .call .pic { flex: none; width: 28px; height: 28px; }
+  .call span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-auto-flow: dense; gap: 10px; }
+  .card { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 0 10px; overflow: hidden; text-align: left; color: inherit; font: inherit; cursor: pointer; border: 1px solid var(--board-border); border-radius: var(--t-radius, 8px); background: none; }
+  .card > .pic { height: 78px; margin-bottom: 6px; border-bottom: 3px solid color-mix(in srgb, #a06a3c 45%, var(--board-surface)); background: color-mix(in srgb, var(--hue) 8%, transparent); }
+  .card > .pic svg { width: 54px; height: 54px; align-self: end; }
+  .card.out > .pic { background: none; }
+  .card > span:not(.pic) { padding: 0 10px; }
+  .card .name { font-weight: 650; overflow-wrap: anywhere; line-height: 1.25; }
+  .card .state { margin-top: auto; padding-top: 4px !important; font-size: var(--t-s); }
+  .card .free { font-weight: 600; color: var(--board-accent); }
+  .card[aria-expanded='true'] { border-color: var(--board-accent); box-shadow: inset 0 0 0 1px var(--board-accent); }
+
+  .panel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--board-accent); border-radius: var(--t-radius, 8px); }
+  .panel .head { display: flex; align-items: flex-start; gap: 12px; }
+  .panel .head > .pic { flex: none; width: 48px; height: 48px; }
+  .panel .head > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .panel h2 { font-size: var(--t-l); font-weight: 650; line-height: 1.25; }
+  .close { flex: none; min-width: 40px; min-height: 40px; margin: -8px -8px 0 0; border: 0; background: none; color: var(--board-muted); font: inherit; font-size: var(--t-l); cursor: pointer; }
+  .ask { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--board-border); overflow-wrap: anywhere; }
+  .late { color: var(--board-danger); }
+  form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+  .field { display: grid; gap: 3px; align-content: start; min-width: 0; }
+  .field > span { font-size: var(--t-s); color: var(--board-muted); }
+  .field > .t-field { width: 100%; min-width: 0; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .section { display: flex; flex-direction: column; gap: 8px; }
+  .want { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--board-border); }
+  .want > div { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+  .want b { font-weight: 650; }
+  .t-button.armed { color: var(--board-danger); border-color: var(--board-danger); }
+
+  @media (max-height: 235px) { :root[data-view='cover'] .shelf li:nth-child(n+4) { display: none; } }
+  @media (max-height: 170px) { :root[data-view='cover'] #more, :root[data-view='cover'] #example { display: none; } }
+  @media (max-height: 135px) { :root[data-view='cover'] .shelf { display: none; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; padding-block: 0; }
+    body > :not(.line) { display: none !important; }
+    .line { display: block; }
+  }
+  @media (pointer: coarse) {
+    .pill, .detail .t-button, .close { min-height: 44px; }
+    .close { min-width: 44px; }
+    .detail .t-field { font-size: 16px; min-height: 44px; }
+  }
+</style>
+</head>
+<body>
+<p class="line" id="line"></p>
+<span class="t-chip" id="example" style="align-self: flex-start" hidden></span>
+<p class="lead t-cover" id="lead" hidden></p>
+<ul class="shelf t-cover" id="shelf"></ul>
+<p class="t-cover t-muted small cut" id="more" hidden></p>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<p class="t-muted small" id="hint" hidden></p>
+<p class="error" id="error" role="alert" hidden></p>
+
+<div class="detail t-detail">
+  <div class="calls-list" id="calls"></div>
+  <div class="bar" id="bar"></div>
+  <div id="form"></div>
+  <div class="chips" id="filters" role="group"></div>
+  <input class="t-field" id="search" type="search" maxlength="40" hidden>
+  <div class="grid" id="grid"></div>
+  <p class="t-muted small" id="none" hidden></p>
+  <div class="section" id="wants-box" hidden><h3 class="t-label" id="wants-title"></h3><div id="wants"></div></div>
+  <p class="t-muted small" id="seen" hidden></p>
+  <div class="acts" id="keep"></div>
+</div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "things": [ { "id": string, "owner": string,         whose it is; "" for the keepers' own
+  //                 "kind": "lend" | "give" | "swap",
+  //                 "type": "tools" | "garden" | "kitchen" | "kids" | "books" | "outdoor" | "wheels" | "party" | "home" | "other",
+  //                 "name": string, "note": string, "added": day,
+  //                 "to"?: string, "with"?: string,        who has it now: a person's id here, and their name
+  //                 "since"?: day, "until"?: day | "",     since when, and until when it is lent
+  //                 "hand"?: string,                       which handing over this is
+  //                 "closed"?: [ string ], "no"?: [ string ] } ],   questions answered with yes, and with no
+  //   "wants":  [ { "id": string, "owner": string, "name": string, "note": string, "have": [ string ] } ],
+  //   "example"?: true                                     made-up example data; it goes with the first real thing
+  // }
+  // A day is "YYYY-MM-DD", or "@today-3d" (the example is), counted from the viewer's today.
+  //
+  // This data holds only things of people without the board, or everything while the tile does not know its
+  // people. Anyone who may change the data could write any name into it, so where the tile knows its people
+  // each person's things are their own marks, which only they can set:
+  //   "t|<person>|<id>"  that person's mark is the thing, with the fields above but id and owner;
+  //                      another person's mark there is their question, { "n": the thing's name as they saw
+  //                      it, "m": a few words, "u": until when }, or { "b": hand }, "I gave it back"
+  //   "d|<id>"           the same questions, about a thing in the data
+  //   "w|<person>|<id>"  that person's mark is what they look for, { "n", "m" }; another's, { "y": 1 }, "I have one"
+  // A mark counts as the thing only when it is by the person its key names. So nobody offers in another's name,
+  // sharing "to view" is enough for everyone, and only the owner of a thing says who has it.
+  // A question is answered by its time in "closed" or "no" (its "at" in milliseconds, base 36, and the last two letters of the person's id): asking again
+  // makes a new time, and so a new question.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', example: 'Example', today: 'today', tomorrow: 'tomorrow', yesterday: 'yesterday', you: 'you', someone: 'someone',
+      tools: 'Tools', garden: 'Garden', kitchen: 'Kitchen', kids: 'Children', books: 'Books, games', outdoor: 'Outdoors', wheels: 'Wheels', party: 'Party', home: 'Home', other: 'Other',
+      lend: 'To lend', give: 'To give away', swap: 'To swap', freeLend: 'Free to borrow', freeGive: 'Free to take', freeSwap: 'To swap', shortLend: 'To borrow', shortGive: 'To take', shortSwap: 'To swap',
+      emptyTitle: 'The shelf is empty', emptyText: 'Put the first thing on it: a drill, a tent, a box of books.', emptyCover: 'Open the tile and put the first thing on it.', emptyRead: 'Things to borrow, take or swap show here.',
+      leadFree: '{n} thing is free|{n} things are free', leadNone: 'Everything is out at the moment', more: '+ {n} more', outCount: '{n} with someone', wantCount: '{n} looked for', askCount: '{n} asks|{n} ask',
+      withWho: 'With {name}', withYou: 'With you', wentTo: 'Went to {name}', wentYou: 'Yours now', backBy: 'back {day}', byDay: 'by {day}', since: 'since {day}', wasDue: 'was due {day}',
+      of: 'From {name}', yours: 'Yours', offer: 'Offer something', look: 'Look for something', all: 'All', mine: 'Mine', search: 'Search', noneFound: 'Nothing here fits that.',
+      callAsk: '{name} asks for your {thing}', callAsks: '{n} people ask for your {thing}', callBack: '{name} says your {thing} is back', callDue: 'Bring back {day}: {thing} ({name})', callLate: 'Still with you: {thing} ({name})', callHave: '{name} has what you look for: {thing}', callGot: '{name} said yes: {thing}',
+      asks: '{name} asks', asksUntil: '{name} asks, until {day}', askedOld: 'asked when it was called “{name}”', alsoAsk: 'Asking for it: {names}', until: 'Until when (optional)', yesLend: 'Lend it to {name}', yesGive: 'It goes to {name}', no: 'Not this time',
+      saysBack: '{name} says it is back.', isBack: 'It is back', still: 'It is still here', hand: 'Hand it to someone', handTo: 'Who gets it', noBoard: 'Someone without the board', theirName: 'Their name', handGo: 'Hand it over', edit: 'Change', remove: 'Take it off the shelf', removeSure: 'Press again to take it off', close: 'Close',
+      askLend: 'Ask to borrow it', askNext: 'Ask to be next', askGive: 'I would like it', askSwap: 'Offer a swap', message: 'A few words (optional)', messageSwap: 'What you give for it', youAsked: 'You asked. {name} decides.', youAskedKeep: 'You asked. The keepers decide.', takeBack: 'Take my question back', saidNo: 'Not this time. You can ask again later.',
+      gaveBack: 'I gave it back', youSaidBack: 'You said it is back. {name} still has to confirm it.', youSaidBackKeep: 'You said it is back. The keepers still have to confirm it.', notYet: 'No, I still have it',
+      what: 'What is it', whatHolder: 'Cordless drill', note: 'Good to know (optional)', noteSwap: 'What would you like for it (optional)', whose: 'Whose is it (optional)', whoseData: 'For someone without the board: their name (optional)', sort: 'What sort of thing', kind: 'Lend, give away or swap', put: 'Put it on the shelf', save: 'Save', cancel: 'Cancel',
+      wanted: 'Looked for', wantHolder: 'A sledge for the weekend', lookWhat: 'What do you look for', lookGo: 'Ask everyone', iHave: 'I have one', iHaveNot: 'I do not have one after all', have: '{names} can help', found: 'Found it', wantRemove: 'Remove',
+      seen: 'Everyone this tile is shared with sees who offers, asks for and has what.', startEmpty: 'Start empty (remove the example)', leftovers: 'Clear away old questions',
+      alone: 'Only you keep this shelf so far. Share the tile and let it know its people, and everyone can put their own things on it.', elsewhere: 'Asking is for the people this tile is shared with.',
+      unnamed: 'This tile does not show your name, so you cannot offer or ask here. You can change that in Settings, Your name in tiles.',
+      noPress: 'Tap it again in a few seconds.', couldNotSave: 'Could not save: {reason}', full: 'The shelf is full. Take something off first.', needName: 'Write the name of the person who gets it.',
+    },
+    de: {
+      locale: 'de-DE', example: 'Beispiel', today: 'heute', tomorrow: 'morgen', yesterday: 'gestern', you: 'du', someone: 'jemand',
+      tools: 'Werkzeug', garden: 'Garten', kitchen: 'Küche', kids: 'Kinder', books: 'Bücher, Spiele', outdoor: 'Draußen', wheels: 'Räder', party: 'Feiern', home: 'Wohnen', other: 'Anderes',
+      lend: 'Zu verleihen', give: 'Zu verschenken', swap: 'Zu tauschen', freeLend: 'Zu leihen', freeGive: 'Zu verschenken', freeSwap: 'Zu tauschen', shortLend: 'Zu leihen', shortGive: 'Geschenkt', shortSwap: 'Zu tauschen',
+      emptyTitle: 'Das Regal ist leer', emptyText: 'Stell das Erste hinein: eine Bohrmaschine, ein Zelt, eine Kiste Bücher.', emptyCover: 'Öffne die Kachel und stell das Erste hinein.', emptyRead: 'Hier stehen Sachen zum Leihen, Mitnehmen oder Tauschen.',
+      leadFree: '{n} Sache ist da|{n} Sachen sind da', leadNone: 'Gerade ist alles unterwegs', more: '+ {n} weitere', outCount: '{n} unterwegs', wantCount: '{n} gesucht', askCount: '{n} Anfrage|{n} Anfragen',
+      withWho: 'Bei {name}', withYou: 'Bei dir', wentTo: 'Ging an {name}', wentYou: 'Gehört jetzt dir', backBy: 'zurück {day}', byDay: 'bis {day}', since: 'seit {day}', wasDue: 'fällig war {day}',
+      of: 'Von {name}', yours: 'Deins', offer: 'Etwas anbieten', look: 'Etwas suchen', all: 'Alle', mine: 'Meine', search: 'Suchen', noneFound: 'Dazu gibt es hier nichts.',
+      callAsk: '{name} fragt nach: {thing}', callAsks: '{n} Leute fragen nach: {thing}', callBack: '{name} sagt, es ist zurück: {thing}', callDue: '{day} zurückbringen: {thing} ({name})', callLate: 'Noch bei dir: {thing} ({name})', callHave: '{name} hat, was du suchst: {thing}', callGot: '{name} hat Ja gesagt: {thing}',
+      asks: '{name} fragt an', asksUntil: '{name} fragt an, bis {day}', askedOld: 'angefragt, als es noch „{name}“ hieß', alsoAsk: 'Angefragt von: {names}', until: 'Bis wann (freiwillig)', yesLend: 'An {name} verleihen', yesGive: 'Geht an {name}', no: 'Diesmal nicht',
+      saysBack: '{name} sagt, es ist zurück.', isBack: 'Es ist zurück', still: 'Es ist noch da', hand: 'Jemandem geben', handTo: 'Wer bekommt es', noBoard: 'Jemand ohne Board', theirName: 'Name', handGo: 'Übergeben', edit: 'Ändern', remove: 'Aus dem Regal nehmen', removeSure: 'Noch einmal drücken zum Herausnehmen', close: 'Schließen',
+      askLend: 'Ausleihen anfragen', askNext: 'Als Nächstes anfragen', askGive: 'Ich hätte es gern', askSwap: 'Tausch anbieten', message: 'Ein paar Worte (freiwillig)', messageSwap: 'Was du dafür gibst', youAsked: 'Du hast angefragt. {name} entscheidet.', youAskedKeep: 'Du hast angefragt. Die Verantwortlichen entscheiden.', takeBack: 'Anfrage zurücknehmen', saidNo: 'Diesmal nicht. Du kannst später wieder fragen.',
+      gaveBack: 'Ich habe es zurückgegeben', youSaidBack: 'Du sagst, es ist zurück. {name} muss das noch bestätigen.', youSaidBackKeep: 'Du sagst, es ist zurück. Die Verantwortlichen müssen das noch bestätigen.', notYet: 'Nein, ich habe es noch',
+      what: 'Was ist es', whatHolder: 'Akkubohrer', note: 'Gut zu wissen (freiwillig)', noteSwap: 'Was hättest du gern dafür (freiwillig)', whose: 'Wem gehört es (freiwillig)', whoseData: 'Für jemanden ohne Board: der Name (freiwillig)', sort: 'Was für eine Sache', kind: 'Verleihen, verschenken oder tauschen', put: 'Ins Regal stellen', save: 'Speichern', cancel: 'Abbrechen',
+      wanted: 'Gesucht', wantHolder: 'Ein Schlitten fürs Wochenende', lookWhat: 'Was suchst du', lookGo: 'Alle fragen', iHave: 'Habe ich', iHaveNot: 'Habe ich doch nicht', have: '{names} kann helfen|{names} können helfen', found: 'Gefunden', wantRemove: 'Entfernen',
+      seen: 'Alle, mit denen diese Kachel geteilt ist, sehen, wer was anbietet, anfragt und hat.', startEmpty: 'Leer anfangen (Beispiel entfernen)', leftovers: 'Alte Anfragen aufräumen',
+      alone: 'Bisher führst nur du dieses Regal. Teil die Kachel und mach sie mit ihren Menschen bekannt, dann stellen alle ihre eigenen Sachen hinein.', elsewhere: 'Anfragen können die Menschen, mit denen diese Kachel geteilt ist.',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du hier nichts anbieten oder anfragen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.',
+      noPress: 'Tipp in ein paar Sekunden noch einmal.', couldNotSave: 'Nicht gespeichert: {reason}', full: 'Das Regal ist voll. Nimm zuerst etwas heraus.', needName: 'Schreib den Namen der Person dazu, die es bekommt.',
+    },
+  };
+  const lang = /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const PICS = {
+    tools: '<path class="n" d="M8.500 8V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2"/><path d="M3 10a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3.500H3z"/><path d="M3 13.500h18v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 12h4v3.500h-4z"/>',
+    garden: '<path d="M7 14h10l-1.4 6.5H8.4z"/><path class="n" d="M12 14V7.5"/><path d="M12 9.5C8.500 9.500 6.500 7.500 6.300 4.300 9.800 4.200 12 6 12 9.500z"/><path d="M12 11.500c0-3 1.800-4.800 5.500-4.900 0 3.200-2 4.900-5.500 4.900z"/>',
+    kitchen: '<path d="M5 10h14v7a3.500 3.500 0 0 1-3.500 3.500h-7A3.500 3.500 0 0 1 5 17z"/><path d="M4 7.500h16V10H4z"/><path class="n" d="M10.500 7.500V5.500h3v2M5 13H2.500M19 13h2.500"/>',
+    kids: '<path d="M3.500 12h8v8.500h-8zM12.500 12h8v8.500h-8zM8 3.500h8V12H8z"/><circle class="n" cx="12" cy="7.750" r="1.800"/><path class="n" d="M5.700 18.300l1.800-3.800 1.800 3.800zM15 14.500h3v3.500h-3z"/>',
+    books: '<path d="M4 4.500h4.500v16H4zM8.500 7H13v13.500H8.500z"/><path d="M13.500 6.500l4.200-1.100 3.300 14-4.200 1.100z"/><path class="n" d="M4 8h4.500M8.500 10.500H13M14.300 10l4.200-1.100"/>',
+    outdoor: '<path d="M12 5 2.500 20.500h19z"/><path d="M12 11.500 7.800 20.500h8.400z"/><path class="n" d="M12 5l1.500-2M12 5l-1.500-2"/>',
+    wheels: '<circle cx="6" cy="16" r="4.200"/><circle cx="18" cy="16" r="4.200"/><path class="n" d="M6 16l3.500-7.500h6L18 16M9.500 8.500 12.500 16H6M12.500 16l3-7.500M8 8.500h3M15.500 8.500 14.800 6H17"/>',
+    party: '<path d="M2.500 5.500c5 3.500 14 3.500 19 0"/><path d="M4 6.500l3 1.300-2.200 4.500zM9.500 8.200h4.800L12 13zM17 7.800l3-1.300-.8 5.800z"/><path class="n" d="M6 17.500v.1M12 18.500v.1M18 17.500v.1M9 20.500v.1M15 20.500v.1"/>',
+    home: '<path d="M7 11V6.500A2.500 2.500 0 0 1 9.500 4h5A2.500 2.500 0 0 1 17 6.500V11"/><path d="M4 10.500a2 2 0 0 1 3.500 1.300V14h9v-2.200A2 2 0 0 1 20 10.500V18H4z"/><path class="n" d="M6 18v2.500M18 18v2.500"/>',
+    other: '<path d="M3.500 8.500 12 5l8.500 3.500v9L12 21l-8.500-3.500z"/><path class="n" d="M3.500 8.500 12 12l8.500-3.500M12 12v9M7.700 6.800l8.500 3.500"/>',
+  };
+  const TYPES = Object.keys(PICS);
+  const KINDS = ['lend', 'give', 'swap'];
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const GONE_DAYS = 14;   // how long the others still see what found a new home
+  const KEYS_MAX = 500;
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const count = (text, n, values) => { const [one, many] = text.split('|'); return fill(n === 1 || !many ? one : many, { n, ...values }); };
+  const cut = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
+  const upper = (text) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const asList = (v) => (Array.isArray(v) ? v : []);
+  const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
+  const texts = (v) => asList(v).filter((x) => typeof x === 'string');
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const at = (iso) => new Date(`${iso}T00:00:00`);
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,4})([dw]))?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return '';
+    if (DATE.test(value)) return Number.isNaN(at(value).getTime()) ? '' : value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), m[1] ? Number(m[1]) * (m[2] === 'w' ? 7 : 1) : 0) : '';
+  }
+  function dayText(iso) {
+    if (iso === today()) return T.today;
+    if (iso === addDays(today(), 1)) return T.tomorrow;
+    if (iso === addDays(today(), -1)) return T.yesterday;
+    const near = iso > today() && iso < addDays(today(), 7);
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(T.locale, near ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
+  }
+
+  // ---- the data
+  function readThing(v) {
+    const x = asObject(v);
+    const name = str(x.name, 40).trim();
+    if (!name) return null;
+    return {
+      kind: KINDS.includes(x.kind) ? x.kind : 'lend', type: TYPES.includes(x.type) ? x.type : 'other', name, note: str(x.note, 90), added: realDate(x.added),
+      to: str(x.to, 80), with: str(x.with, 40), since: realDate(x.since), until: realDate(x.until), hand: str(x.hand, 20), closed: texts(x.closed), no: texts(x.no),
+    };
+  }
+  /** Only the fields that say something: a mark holds at most 1 KB. */
+  function writeThing(x) {
+    const out = { kind: x.kind, type: x.type, name: x.name, note: x.note, added: x.added };
+    if (x.to || x.with) Object.assign(out, x.to ? { to: x.to } : {}, { with: x.with, since: x.since, until: x.until, hand: x.hand });
+    if (x.closed.length) out.closed = x.closed;
+    if (x.no.length) out.no = x.no;
+    return out;
+  }
+  function normalize(data) {
+    const x = asObject(data);
+    const s = {
+      things: asList(x.things).map((v) => { const t = readThing(v); return t && str(asObject(v).id) ? { id: str(v.id, 60), owner: str(v.owner, 40), ...t } : null; }).filter(Boolean),
+      wants: asList(x.wants).map(asObject).filter((w) => str(w.id) && str(w.name).trim()).map((w) => ({ id: str(w.id, 60), owner: str(w.owner, 40), name: str(w.name, 60), note: str(w.note, 90), have: texts(w.have) })),
+    };
+    if (x.example === true) s.example = true;
+    return s;
+  }
+  const forStore = (s) => ({ ...s, things: s.things.map((t) => ({ id: t.id, owner: t.owner, ...writeThing(t) })) });
+
+  // ---- people and marks
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  const isMe = (id) => Boolean(id && me() && me().id === id);
+  const mayBeOwner = () => knows() && (me() ? me().owner === true : !board.readOnly);
+  const nameOf = (id, fallback) => (knows() && board.people.find((p) => p.id === id) || {}).name || fallback || T.someone;
+  const marks = () => (knows() ? asObject(board.marks) : {});
+  const stampOf = (mark) => (Date.parse(mark.at) || 0).toString(36) + mark.by.id.slice(-2);
+
+  /** What stands on the shelf now, from the data and the marks. */
+  function read() {
+    const things = [];
+    const wants = [];
+    const stale = [];   // keys nothing stands behind any more
+    const finish = (t, list) => {
+      const others = list.filter((m) => m.by.id !== t.ownerId).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+      t.asks = []; t.answered = null; t.back = false;
+      for (const m of others) {
+        const v = asObject(m.value);
+        const stamp = stampOf(m);
+        if (typeof v.b === 'string') { if (m.by.id === t.to && v.b === t.hand) t.back = true; continue; }
+        if (t.closed.includes(stamp)) continue;
+        if (t.no.includes(stamp)) { if (isMe(m.by.id)) t.answered = 'no'; continue; }
+        t.asks.push({ id: m.by.id, name: nameOf(m.by.id, m.by.name), stamp, thing: str(v.n, 40), text: str(v.m, 90), until: realDate(v.u), me: isMe(m.by.id) });
+      }
+      t.stamps = others.map(stampOf);
+      t.out = Boolean(t.to || t.with);
+      t.gone = t.out && t.kind !== 'lend';
+      t.holder = t.out ? (t.to ? nameOf(t.to, t.with) : t.with) : '';
+      t.holderMe = isMe(t.to);
+      t.late = t.out && !t.gone && Boolean(t.until) && t.until < today();
+      t.changed = (t.out && t.since) || t.added || '';
+      t.mayKeep = t.inData ? !board.readOnly : t.mine;
+      if (t.gone && !t.mayKeep && !t.holderMe && t.since < addDays(today(), -GONE_DAYS)) return;
+      things.push(t);
+    };
+    for (const [key, all] of Object.entries(marks())) {
+      const list = asList(all).filter((m) => m && m.by);
+      const [sort, person] = key.split('|');
+      if (sort !== 't' && sort !== 'w') continue;
+      const own = list.find((m) => m.by.id === person);
+      const v = own && asObject(own.value);
+      if (sort === 't') {
+        const t = own && readThing(v);
+        if (t) finish({ key, ownerId: person, owner: nameOf(person, own.by.name), mine: isMe(person), inData: false, ...t }, list);
+        else stale.push(key);
+      } else if (own && str(v.n).trim()) {
+        wants.push({ key, owner: nameOf(person, own.by.name), mine: isMe(person), inData: false, name: str(v.n, 60), note: str(v.m, 90), at: String(own.at),
+          have: list.filter((m) => m.by.id !== person).map((m) => ({ name: nameOf(m.by.id, m.by.name), me: isMe(m.by.id) })) });
+      } else stale.push(key);
+    }
+    // The example steps back for the first real thing.
+    const example = Boolean(view.example) && things.length === 0 && wants.length === 0;
+    if (!view.example || example) {
+      for (const t of view.things) finish({ ...t, key: `d|${t.id}`, ownerId: null, mine: !t.owner && !board.readOnly, inData: true }, asList(marks()[`d|${t.id}`]).filter((m) => m && m.by));
+      for (const w of view.wants) wants.push({ ...w, key: `x|${w.id}`, mine: false, inData: true, at: '', have: w.have.map((name) => ({ name, me: false })) });
+    }
+    for (const key of Object.keys(marks())) if (key.startsWith('d|') && !view.things.some((t) => `d|${t.id}` === key)) stale.push(key);
+    things.sort((a, b) => b.changed.localeCompare(a.changed) || a.name.localeCompare(b.name));
+    wants.sort((a, b) => b.at.localeCompare(a.at));
+    return { things, wants, stale, example };
+  }
+
+  // ---- changes
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  let errorTimer;
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  function showError(message) { $('error').textContent = message; $('error').hidden = false; if (!COVER) $('error').scrollIntoView({ block: 'nearest' }); clearTimeout(errorTimer); errorTimer = setTimeout(() => { $('error').hidden = true; }, 6000); }
+  function failed(err) {
+    const code = err && err.code;
+    if (code === 'no_press' || code === 'too_fast' || code === 'too_many_marks') return showError(T.noPress);
+    if (code === 'too_many_keys') return showError(T.full);
+    if (code === 'unnamed') return showError(T.unnamed);
+    showError(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+  }
+  /** Changes the data; `done` runs once it is stored, so that a refused form keeps what was typed. */
+  function change(fn, done) {
+    if (board.readOnly) return;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    queue = queue.then(() => board.update((data) => forStore(fn(normalize(data)))))
+      .then(() => { own.stored = true; if (done) done(); }, (err) => { pending = pending.filter((p) => p !== own); show(); failed(err); });
+  }
+  let marking = false;
+  function mark(start, done) {
+    if (marking) return;
+    marking = true;
+    start().then(() => { $('error').hidden = true; if (done) done(); render(); }, failed).finally(() => { marking = false; });
+  }
+  /** Stores a change of one thing where it lives: its owner's mark, or the data. */
+  function saveThing(t, patch, done) {
+    // Answers are kept only for questions that still stand, so that they never fill the mark.
+    const next = { ...t, ...patch };
+    next.closed = next.closed.filter((s) => t.stamps.includes(s));
+    next.no = next.no.filter((s) => t.stamps.includes(s));
+    if (t.inData) change((s) => ({ ...s, things: s.things.map((x) => (x.id === t.id ? { ...x, ...patch, closed: next.closed, no: next.no } : x)) }), done);
+    else mark(() => board.setMark(t.key, writeThing(next)), done);
+  }
+  const NOBODY = { to: '', with: '', since: '', until: '', hand: '' };
+  const handTo = (t, id, name, until, ask) => saveThing(t, { to: id || '', with: name.slice(0, 40), since: today(), until: t.kind === 'lend' ? until : '', hand: newId(), ...(ask ? { closed: [...t.closed, ask.stamp] } : {}) }, () => { drop(`hand ${t.key}`); handing = false; render(); });
+  function removeThing(t) {
+    const done = () => { chosen = null; render(); };
+    if (t.inData) change((s) => ({ ...s, things: s.things.filter((x) => x.id !== t.id) }), done);
+    else mark(() => (mayBeOwner() ? board.clearMarks(t.key) : board.clearMark(t.key)), done);
+  }
+
+  // A second press within four seconds does what cannot be undone.
+  let sure = null;
+  let sureTimer;
+  function twice(what, fn) {
+    clearTimeout(sureTimer);
+    if (sure === what) { sure = null; fn(); return; }
+    sure = what;
+    sureTimer = setTimeout(() => { sure = null; render(); }, 4000);
+    render();
+  }
+
+  // ---- drawing
+  const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k !== null && k !== undefined && k !== '')); return e; };
+  const pic = (type) => { const s = el('span', `pic ${type}`); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${PICS[type]}</svg>`; return s; };
+  function button(text, cls, focus, fn) {
+    const b = el('button', cls, text);
+    b.type = 'button';
+    b.dataset.focus = focus;
+    b.addEventListener('click', fn);
+    return b;
+  }
+  // What was typed but not sent, by field: a change from someone else draws the page again.
+  const drafts = new Map();
+  const drop = (prefix) => { for (const key of [...drafts.keys()]) if (key.startsWith(prefix)) drafts.delete(key); };
+  function field(label, key, { type = 'text', value = '', max, holder = '', required = false, choices } = {}) {
+    const input = el(choices ? 'select' : 'input', 't-field');
+    if (choices) input.append(...choices.map(([v, text]) => { const o = el('option', '', text); o.value = v; return o; }));
+    else { input.type = type; if (max) input.maxLength = max; if (holder) input.placeholder = holder; }
+    input.required = required;
+    input.value = drafts.get(key) ?? value;
+    input.dataset.focus = key;
+    input.addEventListener('input', () => drafts.set(key, input.value));
+    const wrap = el('label', 'field', el('span', '', label), input);
+    wrap.input = input;
+    return wrap;
+  }
+  function choices(label, key, options, value, changed) {
+    const set = el('fieldset', 'chips');
+    set.setAttribute('aria-label', label);
+    set.append(...options.map(([v, text, icon]) => {
+      const input = el('input');
+      input.type = 'radio'; input.name = key; input.value = v;
+      input.checked = (drafts.get(key) ?? value) === v;
+      input.dataset.focus = `${key} ${v}`;
+      input.addEventListener('change', () => { drafts.set(key, v); if (changed) changed(); });
+      return el('label', 'pill', input, icon || '', text);
+    }));
+    set.value = () => drafts.get(key) ?? value;
+    return set;
+  }
+  const form = (submit, ...kids) => { const f = el('form', '', ...kids); f.autocomplete = 'off'; f.addEventListener('submit', (e) => { e.preventDefault(); submit(); }); return f; };
+  const send = (text, focus, cls = 't-button t-primary') => { const b = el('button', cls, text); b.type = 'submit'; b.dataset.focus = focus; return b; };
+
+  let shelf = { things: [], wants: [], stale: [], example: false };
+  let chosen = null;    // the key of the thing whose panel is open
+  let editing = false;  // its panel shows the form
+  let handing = false;  // its panel shows whom it goes to
+  let making = null;    // 'offer' | 'look'
+  let filter = 'all';
+  function choose(key) { chosen = chosen === key ? null : key; editing = false; handing = false; render(); if (chosen) $('grid').querySelector('.panel')?.scrollIntoView({ block: 'nearest' }); }
+
+  const freeText = (t) => ({ lend: T.freeLend, give: T.freeGive, swap: T.freeSwap })[t.kind];
+  const holderText = (t) => (t.gone ? (t.holderMe ? T.wentYou : fill(T.wentTo, { name: t.holder })) : t.holderMe ? T.withYou : fill(T.withWho, { name: t.holder }));
+  // Only the two it is between are told that it is late.
+  const dueText = (t) => (t.gone || !t.until ? '' : t.late ? (t.holderMe || t.mayKeep ? fill(T.wasDue, { day: dayText(t.until) }) : '') : fill(T.backBy, { day: dayText(t.until) }));
+
+  function itemForm(t) {
+    const base = t ? `edit ${t.key} ` : 'offer ';
+    const again = () => { sigs.form = sigs.grid = null; render(); };
+    const kind = choices(T.kind, `${base}kind`, KINDS.map((k) => [k, T[k]]), t ? t.kind : 'lend', again);
+    const type = choices(T.sort, `${base}type`, TYPES.map((k) => [k, T[k], pic(k)]), t ? t.type : 'tools');
+    const name = field(T.what, `${base}name`, { value: t ? t.name : '', max: 40, holder: T.whatHolder, required: true });
+    const note = field(kind.value() === 'swap' ? T.noteSwap : T.note, `${base}note`, { value: t ? t.note : '', max: 90 });
+    const fields = el('div', 'fields', name, note);
+    const owner = !(t ? t.inData : !board.readOnly) ? null : field(me() ? T.whoseData : T.whose, `${base}owner`, { value: t ? t.owner : '', max: 40 });
+    if (owner) fields.append(owner);
+    const until = t && t.out && !t.gone && kind.value() === 'lend' ? field(T.until, `${base}until`, { type: 'date', value: t.until }) : null;
+    if (until) fields.append(until);
+    const submit = () => {
+      const x = { kind: kind.value(), type: type.value(), name: name.input.value.trim(), note: note.input.value.trim() };
+      if (!x.name) return;
+      const who = owner ? owner.input.value.trim() : '';
+      const done = () => { drop(base); if (t) editing = false; else making = null; render(); };
+      if (t) return saveThing(t, { ...x, ...(t.inData ? { owner: who } : {}), ...(until ? { until: realDate(until.input.value) } : {}) }, done);
+      const fresh = { ...readThing(x), added: today() };
+      if (me() && !who) return Object.keys(marks()).length >= KEYS_MAX ? showError(T.full) : mark(() => board.setMark(`t|${me().id}|${newId()}`, writeThing(fresh)), done);
+      const id = newId();
+      change((s) => (s.things.some((y) => y.id === id) ? s : { things: [...(s.example ? [] : s.things), { id, owner: who, ...fresh }], wants: s.example ? [] : s.wants }), done);
+    };
+    return form(submit, kind, fields, type, el('div', 'acts', send(t ? T.save : T.put, `${base}go`), button(T.cancel, 't-button', `${base}cancel`, () => { drop(base); if (t) editing = false; else making = null; render(); })));
+  }
+
+  function lookForm() {
+    const name = field(T.lookWhat, 'look name', { max: 60, holder: T.wantHolder, required: true });
+    const note = field(T.message, 'look note', { max: 90 });
+    const close = () => { drop('look'); making = null; render(); };
+    return form(() => {
+      const n = name.input.value.trim();
+      if (n && me()) mark(() => board.setMark(`w|${me().id}|${newId()}`, { n, m: note.input.value.trim() }), close);
+    }, el('div', 'fields', name, note), el('div', 'acts', send(T.lookGo, 'look go'), button(T.cancel, 't-button', 'look cancel', close)));
+  }
+
+  /** What the thing's owner can do. */
+  function keeperParts(t) {
+    const out = [];
+    if (t.back) out.push(el('p', '', fill(T.saysBack, { name: t.holder })));
+    if (!t.gone) for (const a of t.asks) {
+      const row = el('div', 'ask', el('b', '', a.until && t.kind === 'lend' ? fill(T.asksUntil, { name: a.name, day: dayText(a.until) }) : fill(T.asks, { name: a.name })), a.text ? el('span', '', a.text) : '',
+        a.thing && a.thing !== t.name ? el('span', 't-muted small', fill(T.askedOld, { name: a.thing })) : '');
+      const no = button(T.no, 't-button', `no ${a.id}`, () => saveThing(t, { no: [...t.no, a.stamp] }));
+      if (t.out) row.append(el('div', 'acts', no));
+      else {
+        const until = t.kind === 'lend' ? field(T.until, `hand ${t.key} ${a.id}`, { type: 'date', value: a.until || addDays(today(), 14) }) : null;
+        row.append(form(() => handTo(t, a.id, a.name, until ? realDate(until.input.value) : '', a), until || '',
+          el('div', 'acts', send(fill(t.kind === 'lend' ? T.yesLend : T.yesGive, { name: a.name }), `yes ${a.id}`), no)));
+      }
+      out.push(row);
+    }
+    if (handing && !t.out) {
+      const base = `hand ${t.key} free `;
+      const others = knows() ? board.people.filter((p) => p.id !== t.ownerId) : [];
+      const who = others.length ? field(T.handTo, `${base}who`, { choices: [...others.map((p) => [p.id, isMe(p.id) ? upper(T.you) : p.name]), ['', T.noBoard]], value: others[0].id }) : null;
+      if (who) who.input.addEventListener('change', () => { sigs.grid = null; render(); });
+      const name = !who || who.input.value === '' ? field(others.length ? T.theirName : T.handTo, `${base}name`, { max: 40 }) : null;
+      const until = t.kind === 'lend' ? field(T.until, `${base}until`, { type: 'date', value: addDays(today(), 14) }) : null;
+      out.push(el('div', 'ask', form(() => {
+        const id = who ? who.input.value : '';
+        const text = id ? nameOf(id) : name.input.value.trim();
+        if (!text) return showError(T.needName);
+        handTo(t, id, text, until ? realDate(until.input.value) : '', t.asks.find((a) => a.id === id));
+      }, el('div', 'fields', who || '', name || '', until || ''), el('div', 'acts', send(T.handGo, `${base}go`), button(T.cancel, 't-button', `${base}cancel`, () => { handing = false; drop(base); render(); })))));
+    }
+    const acts = el('div', 'acts');
+    if (t.out) acts.append(button(t.gone ? T.still : T.isBack, t.back ? 't-button t-primary' : 't-button', 'is back', () => saveThing(t, NOBODY)));
+    else if (!handing) acts.append(button(T.hand, 't-button', 'hand', () => { handing = true; render(); }));
+    acts.append(button(T.edit, 't-button', 'edit', () => { editing = true; handing = false; render(); }), removeButton(t));
+    out.push(acts);
+    return out;
+  }
+  const removeButton = (t) => button(sure === `off ${t.key}` ? T.removeSure : T.remove, sure === `off ${t.key}` ? 't-button armed' : 't-button', 'remove', () => twice(`off ${t.key}`, () => removeThing(t)));
+
+  /** What everyone else can do. */
+  function visitorParts(t) {
+    const out = [];
+    const mine = t.asks.find((a) => a.me);
+    const names = t.asks.filter((a) => !a.me).map((a) => a.name);
+    if (names.length && !t.gone) out.push(el('p', 't-muted small', fill(T.alsoAsk, { names: names.join(', ') })));
+    if (me() && !shelf.example && !t.gone) {
+      const owner = t.owner;
+      if (t.holderMe) {
+        if (t.back) out.push(el('p', '', owner ? fill(T.youSaidBack, { name: owner }) : T.youSaidBackKeep), el('div', 'acts', button(T.notYet, 't-button', 'not yet', () => mark(() => board.clearMark(t.key)))));
+        else out.push(el('div', 'acts', button(T.gaveBack, 't-button t-primary', 'gave back', () => mark(() => board.setMark(t.key, { b: t.hand })))));
+      } else if (mine) out.push(el('p', '', owner ? fill(T.youAsked, { name: owner }) : T.youAskedKeep), el('div', 'acts', button(T.takeBack, 't-button', 'take back', () => mark(() => board.clearMark(t.key)))));
+      else {
+        const base = `ask ${t.key} `;
+        const text = field(t.kind === 'swap' ? T.messageSwap : T.message, `${base}text`, { max: 90 });
+        const until = t.kind === 'lend' ? field(T.until, `${base}until`, { type: 'date' }) : null;
+        if (t.answered === 'no') out.push(el('p', '', T.saidNo));
+        out.push(form(() => mark(() => board.setMark(t.key, { n: t.name, m: text.input.value.trim(), u: until ? realDate(until.input.value) : '' }), () => drop(base)),
+          el('div', 'fields', text, until || ''), el('div', 'acts', send(t.kind === 'give' ? T.askGive : t.kind === 'swap' ? T.askSwap : t.out ? T.askNext : T.askLend, `${base}go`))));
+      }
+    }
+    if (!t.inData && mayBeOwner()) out.push(el('div', 'acts', removeButton(t)));
+    return out;
+  }
+
+  function panel(t) {
+    const p = el('div', `panel${t.out ? ' out' : ''}`);
+    p.id = 'panel';
+    const x = button('×', 'close', 'close', () => choose(t.key));
+    x.setAttribute('aria-label', T.close);
+    const owner = t.mine ? T.yours : t.owner ? fill(T.of, { name: t.owner }) : '';
+    const text = el('div', '', el('h2', '', t.name), el('p', 't-muted small', [T[t.kind], T[t.type], owner].filter(Boolean).join(' · ')));
+    p.append(el('div', 'head', pic(t.type), text, x));
+    if (editing && t.mayKeep) { p.append(itemForm(t)); return p; }
+    if (t.note) p.append(el('p', '', t.note));
+    if (t.out) p.append(el('p', t.late && (t.holderMe || t.mayKeep) ? 'late' : '', [holderText(t), t.since && fill(T.since, { day: dayText(t.since) }), dueText(t)].filter(Boolean).join(', ')));
+    p.append(...(t.mayKeep ? keeperParts(t) : visitorParts(t)));
+    // A keeper can want a thing they look after for someone else.
+    if (t.mayKeep && t.inData && t.owner && me() && (t.holderMe || t.asks.some((a) => a.me))) p.append(...visitorParts(t));
+    return p;
+  }
+
+  function card(t) {
+    const b = button('', `card${t.out ? ' out' : ''}`, `card ${t.key}`, () => choose(t.key));
+    b.setAttribute('aria-expanded', String(chosen === t.key));
+    const due = dueText(t);
+    const asked = !t.gone && t.asks.length ? ` · ${count(T.askCount, t.asks.length)}` : '';
+    const state = el('span', `state${t.out ? '' : ' free'}`, t.out ? holderText(t) : freeText(t), t.mine ? asked : '');
+    b.append(pic(t.type), el('span', 'name', t.name), el('span', 't-muted small', t.mine ? T.yours : t.owner ? fill(T.of, { name: t.owner }) : ''), state);
+    if (due) b.append(el('span', `small ${t.late ? 'late' : 't-muted'}`, upper(due)));
+    return b;
+  }
+
+  /** What waits for the person looking, most pressing first: { text, type, key, from?, until }. */
+  function callsFor() {
+    const out = [];
+    if (shelf.example) return out;
+    const soon = addDays(today(), 14);
+    for (const t of shelf.things) {
+      const thing = cut(t.name, 28);
+      const add = (rank, text, when = {}) => out.push({ rank, text, type: t.type, key: t.key, until: soon, ...when });
+      if (t.mayKeep && t.back) add(0, fill(T.callBack, { name: cut(t.holder, 20), thing }));
+      if (t.mayKeep && !t.gone && !t.out && t.asks.length && me()) add(1, t.asks.length > 1 ? fill(T.callAsks, { n: t.asks.length, thing }) : fill(T.callAsk, { name: cut(t.asks[0].name, 20), thing }));
+      if (!t.holderMe || t.back) continue;
+      const name = cut(t.owner || T.someone, 20);
+      if (t.late) add(2, fill(T.callLate, { thing, name }));
+      else if (!t.gone && t.until && t.until <= addDays(today(), 1)) add(2, upper(fill(T.callDue, { day: dayText(t.until), thing, name })), { until: addDays(today(), 1) });
+      else if (t.since >= addDays(today(), -1)) add(4, fill(T.callGot, { name, thing }), { until: addDays(t.since, 2) });
+      // Said ahead, so that Today has it also on a day nobody opens the tile.
+      if (!t.gone && t.until && t.until > today()) {
+        const later = (day, word, end) => { if (day > today() && day <= addDays(today(), 28)) add(3, upper(fill(T.callDue, { day: word, thing, name })), { from: day, until: end }); };
+        later(addDays(t.until, -1), T.tomorrow, t.until);
+        later(t.until, T.today, addDays(t.until, 1));
+      }
+    }
+    for (const w of shelf.wants) if (w.mine && w.have.length) out.push({ rank: 3, text: fill(T.callHave, { name: cut(w.have[0].name, 20), thing: cut(w.name, 28) }), type: 'other', key: null, until: soon });
+    return out.sort((a, b) => a.rank - b.rank);
+  }
+
+  let said = null;
+  function sayNow(calls) {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const lines = calls.slice(0, 3).map((c) => ({ text: cut(c.text, 80), ...(c.from ? { from: at(c.from) } : {}), until: at(c.until) }));
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((err) => console.error(err.message));
+  }
+
+  function wantRow(w) {
+    const names = w.have.map((h) => (h.me ? T.you : h.name));
+    const info = el('div', '', el('b', '', w.name), el('div', 't-muted small', [w.mine ? upper(T.you) : w.owner, w.note].filter(Boolean).join(' · ')), names.length ? el('div', 'small', upper(count(T.have, names.length, { names: names.join(', ') }))) : '');
+    const row = el('div', 'want', info);
+    if (w.mine) row.append(button(T.found, 't-button', `found ${w.key}`, () => mark(() => (mayBeOwner() ? board.clearMarks(w.key) : board.clearMark(w.key)))));
+    else if (w.inData) { if (!board.readOnly && !shelf.example) row.append(button(T.wantRemove, 't-button', `found ${w.key}`, () => change((s) => ({ ...s, wants: s.wants.filter((x) => `x|${x.id}` !== w.key) })))); }
+    else {
+      const mine = w.have.some((h) => h.me);
+      if (me()) row.append(button(mine ? T.iHaveNot : T.iHave, 't-button', `have ${w.key}`, () => mark(() => (mine ? board.clearMark(w.key) : board.setMark(w.key, { y: 1 })))));
+      if (mayBeOwner()) row.append(button(sure === w.key ? T.removeSure : T.wantRemove, sure === w.key ? 't-button armed' : 't-button', `off ${w.key}`, () => twice(w.key, () => mark(() => board.clearMarks(w.key)))));
+    }
+    return row;
+  }
+
+  // Each part is drawn again only when what it shows has changed, so that a field somebody types in stays.
+  const sigs = {};
+  function part(name, box, sig, make) {
+    const text = JSON.stringify(sig);
+    if (sigs[name] === text) return;
+    sigs[name] = text;
+    $(box).replaceChildren(...make());
+  }
+  // Someone else's change may arrive between a press and its release: drawing then would take the button
+  // away from under the finger, so it waits for the release.
+  let pressing = false;
+  let waiting = false;
+  function released() { setTimeout(() => { pressing = false; if (waiting) render(); }, 0); }
+  document.addEventListener('pointerdown', () => { pressing = true; });
+  document.addEventListener('pointerup', released);
+  document.addEventListener('pointercancel', released);
+
+  function render() {
+    if (pressing) { waiting = true; return; }
+    waiting = false;
+    if (!loaded) return;
+    const active = document.activeElement;
+    const focus = active && active.dataset.focus;
+    const caret = focus && active.type === 'text' ? [active.selectionStart, active.selectionEnd] : null;
+
+    shelf = read();
+    const here = shelf.things.filter((t) => !t.gone);
+    const free = here.filter((t) => !t.out);
+    const calls = callsFor();
+    const now = calls.filter((c) => !c.from);
+    const canOffer = Boolean(me()) || (!knows() && !board.readOnly) || !board.readOnly;
+    const nothing = shelf.things.length === 0 && shelf.wants.length === 0;
+
+    $('example').hidden = !shelf.example;
+    $('empty').hidden = !nothing;
+    $('empty-text').textContent = !canOffer ? T.emptyRead : COVER ? T.emptyCover : T.emptyText;
+    const hint = knows() ? (me() ? '' : T.unnamed) : COVER || shelf.example ? '' : board.readOnly ? T.elsewhere : T.alone;
+    $('hint').hidden = !hint;
+    $('hint').textContent = hint;
+
+    const status = free.length ? count(T.leadFree, free.length) : here.length ? T.leadNone : '';
+    const lead = now.length ? now[0].text : status;
+    $('lead').hidden = !lead;
+    $('lead').className = `lead t-cover${now.length ? ' calls' : ''}`;
+    $('lead').textContent = lead;
+    $('line').textContent = nothing ? T.emptyTitle : [lead || count(T.wantCount, shelf.wants.length), here[0] && !now.length ? here.slice(0, 3).map((t) => (t.out ? `${t.name} (${holderText(t)})` : t.name)).join(', ') : ''].filter(Boolean).join(' · ');
+    if (COVER) {
+      // What waits for the person first, then what changed last.
+      const called = (t) => (now.some((c) => c.key === t.key) ? 0 : 1);
+      const room = window.innerHeight <= 235 ? 3 : 6;
+      const top = [...here].sort((a, b) => called(a) - called(b)).slice(0, room);
+      $('shelf').hidden = top.length === 0;
+      $('shelf').replaceChildren(...top.map((t) => el('li', t.out ? 'out' : '', pic(t.type), el('span', 'cut', t.name), el('span', 'cut state', t.out ? holderText(t) : T[`short${upper(t.kind)}`]))));
+      const out = here.length - free.length;
+      const more = [here.length > top.length ? fill(T.more, { n: here.length - top.length }) : '', out ? fill(T.outCount, { n: out }) : '', shelf.wants.length ? fill(T.wantCount, { n: shelf.wants.length }) : ''].filter(Boolean).join(' · ');
+      $('more').hidden = !more;
+      $('more').textContent = more;
+    } else {
+      const who = [board.readOnly, knows() ? board.people : null, me(), today(), shelf.example, sure];
+      if (chosen && !shelf.things.some((t) => t.key === chosen)) chosen = null;
+      if (!canOffer) making = null;
+      if (!me() && making === 'look') making = null;
+      part('calls', 'calls', now, () => now.map((c) => button('', 'call', `call ${c.key} ${c.rank}`, () => {
+        if (!c.key) { $('wants-box').scrollIntoView({ block: 'nearest' }); return; }
+        filter = 'all'; $('search').value = '';
+        if (chosen !== c.key) choose(c.key); else $('panel')?.scrollIntoView({ block: 'nearest' });
+      })).map((b, i) => { b.append(pic(now[i].type), el('span', '', now[i].text)); return b; }));
+      part('bar', 'bar', [canOffer, me(), making], () => {
+        const toggle = (what, text, cls) => { const b = button(text, cls, `make ${what}`, () => { making = making === what ? null : what; render(); }); b.setAttribute('aria-expanded', String(making === what)); return b; };
+        return [canOffer ? toggle('offer', T.offer, 't-button t-primary') : '', me() ? toggle('look', T.look, 't-button') : ''].filter(Boolean);
+      });
+      $('bar').hidden = !$('bar').childElementCount;
+      part('form', 'form', [making, who.slice(0, 3)], () => (making === 'offer' ? [itemForm(null)] : making === 'look' ? [lookForm()] : []));
+      $('form').hidden = !making;
+
+      const anyMine = shelf.things.some((t) => t.mine || t.holderMe);
+      const kinds = KINDS.filter((k) => shelf.things.some((t) => t.kind === k));
+      const filters = ['all', ...(kinds.length > 1 ? kinds : []), ...(me() && anyMine ? ['mine'] : [])];
+      if (!filters.includes(filter)) filter = 'all';
+      $('filters').hidden = filters.length < 2;
+      part('filters', 'filters', [filters, filter], () => filters.map((f) => { const b = button(T[f], 'pill', `filter ${f}`, () => { filter = f; render(); }); b.setAttribute('aria-pressed', String(filter === f)); return b; }));
+      $('search').hidden = shelf.things.length < 9 && !$('search').value;
+      const words = $('search').value.trim().toLocaleLowerCase();
+      const fits = (t) => (filter === 'all' || t.kind === filter || (filter === 'mine' && (t.mine || t.holderMe)))
+        && (!words || [t.name, t.note, t.owner, t.holder, T[t.type]].join(' ').toLocaleLowerCase().includes(words));
+      const order = (t) => (t.gone ? 2 : t.out ? 1 : 0);
+      const list = shelf.things.filter((t) => fits(t) || t.key === chosen).sort((a, b) => order(a) - order(b));
+      part('grid', 'grid', [list, chosen, editing, handing, who], () => list.flatMap((t) => (t.key === chosen ? [card(t), panel(t)] : [card(t)])));
+      $('none').hidden = list.length > 0 || shelf.things.length === 0;
+
+      $('wants-box').hidden = shelf.wants.length === 0;
+      part('wants', 'wants', [shelf.wants, who], () => shelf.wants.map(wantRow));
+      $('seen').hidden = !knows();
+      part('keep', 'keep', [shelf.example, board.readOnly, shelf.stale, mayBeOwner()], () => [
+        view.example && !board.readOnly ? button(T.startEmpty, 't-button', 'empty', () => change(() => ({ things: [], wants: [] }))) : '',
+        shelf.stale.length && mayBeOwner() ? button(T.leftovers, 't-button', 'stale', () => mark(() => board.clearMarks(shelf.stale.slice(0, 500)))) : '',
+      ].filter(Boolean));
+    }
+    // Only while this page has the keyboard: the board stops a tile that takes it by itself.
+    if (focus && document.hasFocus() && document.activeElement === document.body) {
+      const next = [...document.querySelectorAll('[data-focus]')].find((e) => e.dataset.focus === focus);
+      if (next) { next.focus({ preventScroll: true }); if (caret && next.type === 'text') next.setSelectionRange(...caret); }
+    }
+    sayNow(calls);
+  }
+
+  for (const [id, text] of Object.entries({ example: T.example, 'empty-title': T.emptyTitle, 'wants-title': T.wanted, seen: T.seen, none: T.noneFound })) $(id).textContent = text;
+  $('search').placeholder = T.search;
+  $('search').setAttribute('aria-label', T.search);
+  $('search').addEventListener('input', render);
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+  if (COVER) window.addEventListener('resize', render);
+</script>
+</body>
+</html>

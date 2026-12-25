@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "title": "Swap and lend",
+  "description": "A shelf of things people lend, give away or swap: what is free, who has the rest right now, and what somebody is looking for.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1,
+  "people": true
+}
