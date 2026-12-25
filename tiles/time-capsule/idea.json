@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 3, "h": 3 },
+  "tags": ["time-capsule", "letters", "memories", "family", "friends", "birthday", "new-year", "future", "surprise", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Time capsule",
+    "description": "Write a letter for a later day: a birthday, next New Year, yourself in ten years. The tile keeps it closed, counts the days and opens it on the day, and Today tells you. Share it to edit and everyone can put a letter in. It is a surprise, not a secret: the letters are stored as plain text, so someone who goes looking can read them early. Nothing private, please."
+  },
+  "de": {
+    "title": "Zeitkapsel",
+    "description": "Schreib einen Brief für einen späteren Tag: einen Geburtstag, das nächste Neujahr, dich selbst in zehn Jahren. Die Kachel hält ihn verschlossen, zählt die Tage und öffnet ihn am Tag selbst, und Heute sagt Bescheid. Teil sie zum Bearbeiten, dann können alle einen Brief hineinlegen. Es ist eine Überraschung, kein Geheimnis: Die Briefe sind als einfacher Text gespeichert, und wer danach sucht, kann sie früher lesen. Also bitte nichts Vertrauliches."
+  }
+}

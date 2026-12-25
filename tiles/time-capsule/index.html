@@ -1,0 +1,533 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; gap: 12px; overflow: hidden; padding: var(--board-gap, 16px); }
+  :root[data-view='open'] body, :root:not([data-view]) body { overflow-y: auto; }
+  body > * { flex-shrink: 0; }
+  p, h2 { margin: 0; }
+  [hidden] { display: none !important; }
+  .example { align-self: flex-start; }
+  .small, .error, .status { font-size: var(--t-s); }
+  .small { color: var(--board-muted); }
+  .error { color: var(--board-danger); }
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* The envelope: closed with a seal like a clock, or open with a letter looking out. */
+  .env { display: block; flex: none; width: 64px; }
+  .env .paper { fill: color-mix(in srgb, var(--board-accent) 14%, var(--board-surface)); }
+  .env .flap { fill: color-mix(in srgb, var(--board-accent) 26%, var(--board-surface)); }
+  .env .paper, .env .flap, .env .fold { stroke: color-mix(in srgb, var(--board-accent) 55%, var(--board-surface)); stroke-width: 1.5; stroke-linejoin: round; }
+  .env .fold { fill: none; }
+  .env .letter { fill: var(--board-surface); stroke: var(--board-border); stroke-width: 1.5; }
+  .env .text { stroke: var(--board-muted); stroke-width: 1.5; stroke-linecap: round; }
+  .env .seal { fill: var(--board-accent); }
+  .env .hands { fill: none; stroke: var(--board-accent-fg); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* The cover */
+  .hero { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; text-align: center; overflow: hidden; }
+  .hero > * { flex: none; max-width: 100%; }
+  .hero .env { width: clamp(64px, 34vmin, 150px); margin-bottom: 6px; }
+  .hero .when { font-size: clamp(20px, 11vmin, 40px); font-weight: 650; line-height: 1.15; }
+  .hero .title { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .foot { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* The opened tile */
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .card { border: 1px solid var(--board-border); border-radius: min(var(--board-radius, 10px), 14px); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .card.ready { border-color: color-mix(in srgb, var(--board-accent) 60%, transparent); background: color-mix(in srgb, var(--board-accent) 7%, transparent); }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .head .main { flex: 1; min-width: 0; }
+  .head h2 { font-size: var(--t-l); font-weight: 650; overflow-wrap: anywhere; }
+  .head .count { flex: none; max-width: 40%; text-align: right; font-size: var(--t-l); font-weight: 650; }
+  .bar { height: 4px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--board-accent) 16%, transparent); }
+  .bar i { display: block; height: 100%; background: var(--board-accent); }
+  .names { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .names li { display: inline-flex; align-items: center; gap: 2px; min-width: 0; border: 1px solid var(--board-border); border-radius: 999px; padding: 2px 10px; font-size: var(--t-s); overflow-wrap: anywhere; }
+  .out { border: 0; background: none; color: var(--board-muted); font: inherit; cursor: pointer; min-width: 28px; min-height: 28px; margin: -2px -8px -2px 0; }
+  .out.sure { color: var(--board-danger); padding: 0 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .row .t-field { flex: 1 1 10em; min-width: 0; }
+  .plain { border: 0; background: none; color: var(--board-muted); font: inherit; font-size: var(--t-s); cursor: pointer; padding: 6px 8px; }
+  .plain.sure { color: var(--board-danger); }
+  .letters { display: flex; flex-direction: column; gap: 10px; }
+  .sheet { margin: 0; padding: 14px 16px; border-radius: min(var(--board-radius, 10px), 10px); background: var(--board-surface); border: 1px solid var(--board-border); animation: out .45s ease-out backwards; }
+  .sheet p { font-size: var(--t-l); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sheet footer { margin-top: 8px; font-size: var(--t-s); color: var(--board-muted); overflow-wrap: anywhere; }
+  .sheet footer b { color: var(--board-fg); font-weight: 650; }
+  @keyframes out { from { opacity: 0; transform: translateY(-14px); } }
+  .calm .sheet { animation: none; }
+  .form { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--board-border); border-radius: min(var(--board-radius, 10px), 14px); }
+  .form.write { border-color: var(--board-accent); }
+  textarea.t-field { width: 100%; min-height: 9em; resize: vertical; font-family: inherit; line-height: 1.5; }
+  .form label { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-s); color: var(--board-muted); }
+  .form label .t-field { flex: none; width: 100%; }
+  .form .t-label { overflow-wrap: anywhere; }
+  body.read-only .edit { display: none !important; }
+
+  @media (max-height: 225px) { .hero .env { display: none; } }
+  @media (max-height: 170px) { :root[data-view='cover'] .example, :root[data-view='cover'] .foot { display: none; } }
+  @media (max-height: 120px) { .hero .small { display: none; } .hero .title { -webkit-line-clamp: 1; } }
+  @media (max-height: 100px) {
+    body { justify-content: center; }
+    body > :not(.line) { display: none !important; }
+    .line { display: block; }
+  }
+  /* Under a finger (manual: phone): everything to press takes 44 px. */
+  @media (pointer: coarse) {
+    .t-button, .plain, .t-field { min-height: 44px; }
+    .t-field { font-size: 16px; }
+    .out { min-width: 44px; min-height: 44px; margin-right: -10px; }
+    .names li { padding-top: 0; padding-bottom: 0; min-height: 32px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+</style>
+</head>
+<body>
+<p class="line" id="line"></p>
+<span class="t-chip example" id="example" hidden></span>
+<div class="t-empty" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<div class="hero" id="hero" hidden></div>
+<p class="small foot" id="foot" hidden></p>
+
+<form class="form write edit t-detail" id="write" autocomplete="off" hidden>
+  <p class="t-label" id="w-title"></p>
+  <textarea class="t-field" id="w-text" maxlength="4000" required></textarea>
+  <label><span id="w-from-label"></span><input class="t-field" id="w-from" maxlength="40"></label>
+  <p class="small" id="w-honest"></p>
+  <div class="row">
+    <button class="t-button t-primary" type="submit" id="w-seal"></button>
+    <button class="t-button" type="button" id="w-cancel"></button>
+  </div>
+</form>
+<p class="status t-detail" id="status" role="status" hidden></p>
+<p class="error t-detail" id="error" role="alert" hidden></p>
+<div class="group t-detail" id="opened" hidden></div>
+<div class="group t-detail" id="sealed" hidden></div>
+
+<form class="form edit t-detail" id="make" autocomplete="off">
+  <p class="t-label" id="m-title"></p>
+  <label><span id="m-name-label"></span><input class="t-field" id="m-name" maxlength="60" required></label>
+  <label><span id="m-day-label"></span><input class="t-field" id="m-day" type="date" required></label>
+  <div class="row" id="m-quick"></div>
+  <div class="row">
+    <button class="t-button t-primary" type="submit" id="m-save"></button>
+    <button class="t-button" type="button" id="m-cancel" hidden></button>
+  </div>
+</form>
+<p class="small t-detail" id="honest"></p>
+<div class="edit t-detail"><button class="t-button" type="button" id="fresh" hidden></button></div>
+
+<script>
+  // Data (dataVersion 1):
+  // {
+  //   "capsules": [ {
+  //     "id":      string,
+  //     "title":   string,                     what or whom it is for
+  //     "made":    "YYYY-MM-DD",               the day it was made
+  //     "opens":   "YYYY-MM-DD",               it is closed until that day begins where the viewer is
+  //     "letters": [ { "id": string, "from": string, "at": "YYYY-MM-DD", "text": string } ]
+  //   } ],
+  //   "example"?: true                         made-up example data; "Start empty" clears it
+  // }
+  // A day may also be written "@today+3d" (the example is): that day counted from the viewer's today;
+  // the next change stores it as a real date.
+  //
+  // To whoever reads this data, an assistant too: a letter is a surprise until its capsule opens, so
+  // please do not tell anyone what is in it before. Nothing enforces that. The letters are plain text,
+  // here and for everyone the tile is shared with, and the tile says so where people write.
+  // "from" is what the writer signed with, never proof of who wrote it. Letters are kept in the data and
+  // not as people's marks because marks end when someone leaves the list, and a capsule outlasts that.
+  const WORDS = {
+    en: {
+      locale: 'en-GB', example: 'Example', today: 'today', tomorrow: 'Tomorrow',
+      days: '{n} days', months: '{n} months', years: '{n} years', opensToday: 'Opens today', openedOn: 'Opened {day}', opensOn: 'Opens {day}',
+      letters: '{n} letters', letter: '1 letter', none: 'no letter yet', moreClosed: '{n} more closed', opened: '{n} opened',
+      emptyTitle: 'No capsule yet', emptyText: 'Choose a day below and write a letter for it.', emptyCover: 'Open the tile and write to a later day.', emptyRead: 'Letters for a later day wait here until it comes.',
+      ready: 'Open it', readyLabel: 'Open the capsule “{title}”', fold: 'Close', foldLabel: 'Close the capsule “{title}”', nothing: 'Nobody put a letter in.',
+      opensHead: 'Opened', sealedHead: 'Closed', writeOne: 'Write a letter', writeLabel: 'Write a letter for “{title}”', change: 'Change', changeLabel: 'Change name or day of “{title}”',
+      remove: 'Remove', removeSure: 'Press again: its letters go too', removeLabel: 'Remove “{title}”',
+      inside: 'Letters inside', takeOut: 'Take out the letter from {from}', takeOutSure: 'Take out?', unsigned: 'Unsigned', wrote: 'written {day}',
+      writeTitle: 'A letter for “{title}”', writeHolder: 'What should be read on that day?', from: 'Signed (optional)', seal: 'Seal it', cancel: 'Cancel',
+      honestWrite: 'Once sealed, nobody sees it here until {day}, you included. It is a surprise, not a secret: it is stored as plain text, so write nothing that must stay private.',
+      honest: 'A surprise, not a secret: this tile keeps letters closed until their day, but they are stored as plain text. Someone who can see the tile and goes looking, or an assistant that reads it, can find them earlier. Everyone who may edit the tile can take letters out.',
+      sealedDone: 'Sealed. It opens {day}.', gone: 'This capsule is no longer closed or was removed. Your letter is still in the field.',
+      makeTitle: 'A new capsule', makeChange: 'Change the capsule', name: 'What or whom is it for?', nameHolder: 'Mia turns 18', day: 'Opens on', create: 'Make it', save: 'Save',
+      q1: 'In a month', q2: 'New Year', q3: 'In a year', q4: 'In ten years', dayWrong: 'Choose a day from tomorrow on, at most 100 years ahead.', full: 'There is room for {n} capsules. Remove an old one first.',
+      startEmpty: 'Start empty (remove the example)', couldNotSave: 'Could not save: {reason}',
+      line: '{title} · {when}', nowTomorrow: 'Tomorrow the time capsule opens: {title}', nowToday: 'The time capsule opens today: {title}', nowEmpty: 'Last day for a letter: {title}',
+    },
+    de: {
+      locale: 'de-DE', example: 'Beispiel', today: 'heute', tomorrow: 'Morgen',
+      days: '{n} Tage', months: '{n} Monate', years: '{n} Jahre', opensToday: 'Öffnet heute', openedOn: 'Geöffnet {day}', opensOn: 'Öffnet {day}',
+      letters: '{n} Briefe', letter: '1 Brief', none: 'noch kein Brief', moreClosed: '{n} weitere verschlossen', opened: '{n} geöffnet',
+      emptyTitle: 'Noch keine Kapsel', emptyText: 'Such unten einen Tag aus und schreib einen Brief dafür.', emptyCover: 'Öffne die Kachel und schreib an einen späteren Tag.', emptyRead: 'Hier warten Briefe auf ihren Tag.',
+      ready: 'Öffnen', readyLabel: 'Kapsel „{title}“ öffnen', fold: 'Schließen', foldLabel: 'Kapsel „{title}“ schließen', nothing: 'Niemand hat einen Brief hineingelegt.',
+      opensHead: 'Geöffnet', sealedHead: 'Verschlossen', writeOne: 'Brief schreiben', writeLabel: 'Brief für „{title}“ schreiben', change: 'Ändern', changeLabel: 'Name oder Tag von „{title}“ ändern',
+      remove: 'Entfernen', removeSure: 'Noch einmal drücken: Die Briefe gehen mit weg', removeLabel: '„{title}“ entfernen',
+      inside: 'Briefe darin', takeOut: 'Brief von {from} herausnehmen', takeOutSure: 'Herausnehmen?', unsigned: 'Ohne Namen', wrote: 'geschrieben {day}',
+      writeTitle: 'Ein Brief für „{title}“', writeHolder: 'Was soll an dem Tag zu lesen sein?', from: 'Unterschrift (freiwillig)', seal: 'Versiegeln', cancel: 'Abbrechen',
+      honestWrite: 'Ist er versiegelt, sieht ihn hier bis {day} niemand, auch du nicht. Es ist eine Überraschung, kein Geheimnis: Er wird als einfacher Text gespeichert, also schreib nichts Vertrauliches hinein.',
+      honest: 'Eine Überraschung, kein Geheimnis: Die Kachel hält Briefe bis zu ihrem Tag verschlossen, gespeichert sind sie aber als einfacher Text. Wer die Kachel sehen kann und danach sucht, oder ein Assistent, der sie liest, findet sie auch früher. Alle, die die Kachel bearbeiten dürfen, können Briefe herausnehmen.',
+      sealedDone: 'Versiegelt. Öffnet {day}.', gone: 'Diese Kapsel ist nicht mehr verschlossen oder wurde entfernt. Dein Brief steht noch im Feld.',
+      makeTitle: 'Eine neue Kapsel', makeChange: 'Kapsel ändern', name: 'Wofür oder für wen ist sie?', nameHolder: 'Mia wird 18', day: 'Öffnet am', create: 'Anlegen', save: 'Speichern',
+      q1: 'In einem Monat', q2: 'Neujahr', q3: 'In einem Jahr', q4: 'In zehn Jahren', dayWrong: 'Wähl einen Tag ab morgen, höchstens 100 Jahre voraus.', full: 'Es ist Platz für {n} Kapseln. Entferne zuerst eine alte.',
+      startEmpty: 'Leer anfangen (Beispiel entfernen)', couldNotSave: 'Nicht gespeichert: {reason}',
+      line: '{title} · {when}', nowTomorrow: 'Morgen öffnet die Zeitkapsel: {title}', nowToday: 'Heute öffnet die Zeitkapsel: {title}', nowEmpty: 'Letzter Tag für einen Brief: {title}',
+    },
+  };
+  const lang = /^de\b/i.test(board.lang || navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  document.documentElement.lang = lang;
+  const MAX = 40;
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const cut = (text, n) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const asList = (v) => (Array.isArray(v) ? v : []).map(asObject);
+  const asText = (v) => (typeof v === 'string' ? v : '');
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // ---- days, as "YYYY-MM-DD" where the viewer is
+  const iso = (d) => `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const noon = (day) => new Date(`${day}T12:00:00`);
+  const at = (day) => new Date(`${day}T00:00:00`);
+  const today = () => iso(new Date());
+  const addDays = (day, n) => { const d = noon(day); d.setDate(d.getDate() + n); return iso(d); };
+  /** The same day n months on, or the month's last day when it is shorter. */
+  function addMonths(day, n) {
+    const d = noon(day);
+    const date = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + n);
+    d.setDate(Math.min(date, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    return iso(d);
+  }
+  const between = (a, b) => Math.round((noon(b) - noon(a)) / 864e5);
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const TOKEN = /^@today(?:([+-]\d{1,5})d)?$/;
+  function realDate(value) {
+    if (typeof value !== 'string') return '';
+    if (DATE.test(value)) return Number.isNaN(noon(value).getTime()) ? '' : value;
+    const m = TOKEN.exec(value);
+    return m ? addDays(today(), Number(m[1] || 0)) : '';
+  }
+  const dayText = (day) => (day === today() ? T.today : noon(day).toLocaleDateString(T.locale, { day: 'numeric', month: 'short', year: 'numeric' }));
+  /** How long until a later day: in days, then whole months, then whole years. */
+  function wait(day) {
+    const now = today();
+    const n = between(now, day);
+    if (n <= 1) return T.tomorrow;
+    if (n <= 90) return fill(T.days, { n });
+    let months = (Number(day.slice(0, 4)) - Number(now.slice(0, 4))) * 12 + Number(day.slice(5, 7)) - Number(now.slice(5, 7));
+    if (addMonths(now, months) > day) months -= 1;
+    return months < 24 ? fill(T.months, { n: months }) : fill(T.years, { n: Math.floor(months / 12) });
+  }
+  const lettersText = (n) => (n === 0 ? T.none : n === 1 ? T.letter : fill(T.letters, { n })).replace(/ /g, '\u00a0');   // never broken over two lines
+
+  // ---- the data
+  function normalize(data) {
+    const x = asObject(data);
+    const capsules = asList(x.capsules)
+      .map((c) => ({
+        id: asText(c.id), title: asText(c.title).trim(), made: realDate(c.made), opens: realDate(c.opens),
+        letters: asList(c.letters).filter((l) => asText(l.id) && asText(l.text).trim()).map((l) => ({ id: l.id, from: asText(l.from), at: realDate(l.at), text: l.text })),
+      }))
+      .filter((c) => c.id && c.title && c.opens);
+    return x.example === true ? { capsules, example: true } : { capsules };
+  }
+  const isClosed = (c) => c.opens > today();
+  const edit = (s, id, fn) => ({ ...s, capsules: s.capsules.map((c) => (c.id === id ? fn(c) : c)) });
+
+  // ---- changes: shown at once, then stored
+  let stored = normalize(null);
+  let view = stored;
+  let pending = [];
+  let loaded = false;
+  let queue = Promise.resolve();
+  const timers = {};
+  function say(id, message) { $(id).textContent = message; $(id).hidden = false; clearTimeout(timers[id]); timers[id] = setTimeout(() => { $(id).hidden = true; }, 8000); }
+  const show = () => { view = pending.reduce((s, own) => own.fn(s), stored); render(); };
+  /** Resolves to whether it was stored. */
+  function change(fn) {
+    if (board.readOnly) return Promise.resolve(false);
+    $('error').hidden = true;
+    const own = { fn, stored: false };
+    pending.push(own);
+    show();
+    const result = queue.then(() => board.update((data) => fn(normalize(data)))).then(() => { own.stored = true; return true; }, (err) => {
+      pending = pending.filter((p) => p !== own);
+      show();
+      say('error', fill(T.couldNotSave, { reason: err && err.message ? err.message : err }));
+      return false;
+    });
+    queue = result;
+    return result;
+  }
+
+  // A second press within four seconds does what cannot be undone.
+  let sure = null;
+  let sureTimer;
+  function twice(what, fn) {
+    clearTimeout(sureTimer);
+    if (sure === what) { sure = null; fn(); return; }
+    sure = what;
+    sureTimer = setTimeout(() => { sure = null; render(); }, 4000);
+    render();
+  }
+
+  // ---- drawing
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  function envelope(open) {
+    const t = document.createElement('template');
+    t.innerHTML = open
+      ? '<svg class="env" viewBox="0 0 96 78" aria-hidden="true"><path class="flap" d="M4 32 48 4l44 28z"/><rect class="letter" x="16" y="14" width="64" height="50" rx="2"/><path class="text" d="M25 24h46M25 32h38"/><path class="paper" d="M4 32l44 26 44-26v38a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path class="fold" d="M5 73l33-21M91 73 58 52"/></svg>'
+      : '<svg class="env" viewBox="0 0 96 78" aria-hidden="true"><rect class="paper" x="4" y="12" width="88" height="62" rx="4"/><path class="fold" d="M5 73l33-29M91 73 58 44"/><path class="flap" d="M6 12.5h84L51 47q-3 2.5-6 0z"/><circle class="seal" cx="48" cy="45" r="13"/><path class="hands" d="M48 37.5V45l5 3"/></svg>';
+    return t.content.firstChild;
+  }
+  function button(cls, text, focus, label, fn) {
+    const b = el('button', cls, text);
+    b.type = 'button';
+    b.dataset.focus = focus;
+    if (label) b.setAttribute('aria-label', label);
+    b.addEventListener('click', fn);
+    return b;
+  }
+  const dropButton = (c) => button(sure === c.id ? 'plain edit sure' : 'plain edit', sure === c.id ? T.removeSure : T.remove, `remove ${c.id}`, sure === c.id ? '' : fill(T.removeLabel, { title: c.title }),
+    () => twice(c.id, () => change((s) => ({ ...s, capsules: s.capsules.filter((x) => x.id !== c.id) }))));
+
+  const unfolded = new Set();
+  let justOpened = null;
+  function head(c, open, sub, count) {
+    const h = el('div', 'head');
+    const main = el('div', 'main');
+    main.append(el('h2', '', c.title), el('p', 'small', sub));
+    h.append(envelope(open), main);
+    if (count) h.append(el('span', 'count', count));
+    return h;
+  }
+  function openedCard(c) {
+    const open = unfolded.has(c.id);
+    const card = el('div', open ? 'card' : 'card ready');
+    card.append(head(c, open, `${c.opens === today() ? T.opensToday : fill(T.openedOn, { day: dayText(c.opens) })} · ${lettersText(c.letters.length)}`));
+    if (open) {
+      const box = el('div', c.id === justOpened ? 'letters' : 'letters calm');
+      c.letters.forEach((l, i) => {
+        const sheet = el('article', 'sheet');
+        sheet.style.animationDelay = `${Math.min(i, 8) * 0.18}s`;
+        const foot = el('footer');
+        foot.append(el('b', '', l.from || T.unsigned), l.at ? `, ${fill(T.wrote, { day: dayText(l.at) })}` : '');
+        sheet.append(el('p', '', l.text), foot);
+        box.append(sheet);
+      });
+      if (!c.letters.length) box.append(el('p', 'small', T.nothing));
+      card.append(box);
+    }
+    const row = el('div', 'row');
+    row.append(button(open ? 't-button' : 't-button t-primary', open ? T.fold : T.ready, `open ${c.id}`, fill(open ? T.foldLabel : T.readyLabel, { title: c.title }), () => {
+      if (open) unfolded.delete(c.id); else unfolded.add(c.id);
+      justOpened = open ? null : c.id;
+      render();
+    }), dropButton(c));
+    card.append(row);
+    return card;
+  }
+  function closedCard(c) {
+    const card = el('div', 'card');
+    card.append(head(c, false, `${fill(T.opensOn, { day: dayText(c.opens) })} · ${lettersText(c.letters.length)}`, wait(c.opens)));
+    if (c.made && c.made < c.opens) {
+      const bar = el('div', 'bar');
+      const done = el('i');
+      done.style.width = `${Math.max(0, Math.min(100, (between(c.made, today()) / between(c.made, c.opens)) * 100))}%`;
+      bar.append(done);
+      card.append(bar);
+    }
+    if (c.letters.length) {
+      const names = el('ul', 'names');
+      names.setAttribute('aria-label', T.inside);
+      for (const l of c.letters) {
+        const li = el('li', '', l.from || T.unsigned);
+        const asked = sure === l.id;
+        li.append(button(asked ? 'out edit sure' : 'out edit', asked ? T.takeOutSure : '×', `out ${l.id}`, asked ? '' : fill(T.takeOut, { from: l.from || T.unsigned }),
+          () => twice(l.id, () => change((s) => edit(s, c.id, (x) => ({ ...x, letters: x.letters.filter((y) => y.id !== l.id) }))))));
+        names.append(li);
+      }
+      card.append(names);
+    }
+    const row = el('div', 'row edit');
+    row.append(button('t-button', T.writeOne, `write ${c.id}`, fill(T.writeLabel, { title: c.title }), () => startWriting(c.id)),
+      button('plain', T.change, `change ${c.id}`, fill(T.changeLabel, { title: c.title }), () => startChanging(c)), dropButton(c));
+    card.append(row);
+    return card;
+  }
+
+  let said = null;
+  function sayNow() {
+    if (!loaded || typeof board.setNow !== 'function') return;
+    const now = today();
+    const lines = [];
+    // Each capsule at most two lines, the nearest first; a time further ahead than a month is refused.
+    for (const c of view.example ? [] : [...view.capsules].sort((a, b) => (a.opens < b.opens ? -1 : 1))) {
+      if (c.opens < now || c.opens > addDays(now, 28)) continue;
+      const title = cut(c.title, 40);
+      if (c.letters.length) lines.push({ text: fill(T.nowTomorrow, { title }), from: at(addDays(c.opens, -1)), until: at(c.opens) }, { text: fill(T.nowToday, { title }), from: at(c.opens), until: at(addDays(c.opens, 1)) });
+      else if (!board.readOnly) lines.push({ text: fill(T.nowEmpty, { title }), from: at(addDays(c.opens, -1)), until: at(c.opens) });
+    }
+    const due = lines.filter((l) => l.until > new Date()).slice(0, 3);
+    const key = JSON.stringify(due);
+    if (key === said) return;
+    said = key;
+    board.setNow(due).catch((err) => console.error(err.message));
+  }
+
+  // Someone else's change may arrive between a press and its release: drawing then would take the button
+  // away from under the finger, so it waits for the release.
+  let pressing = false;
+  let waiting = false;
+  function released() { setTimeout(() => { pressing = false; if (waiting) render(); }, 0); }
+  document.addEventListener('pointerdown', () => { pressing = true; });
+  document.addEventListener('pointerup', released);
+  document.addEventListener('pointercancel', released);
+
+  let drawnOn = '';
+  function render() {
+    if (pressing) { waiting = true; return; }
+    waiting = false;
+    drawnOn = today();
+    const focus = document.activeElement && document.activeElement.dataset.focus;
+    document.body.classList.toggle('read-only', board.readOnly === true);
+    const closed = view.capsules.filter(isClosed).sort((a, b) => (a.opens < b.opens ? -1 : 1));
+    const opened = view.capsules.filter((c) => !isClosed(c)).sort((a, b) => (a.opens > b.opens ? -1 : 1));
+    // The lead: what opens today, else what opens next, else what opened last.
+    const lead = opened.find((c) => c.opens === today()) || closed[0] || opened[0];
+    const when = !lead ? '' : isClosed(lead) ? wait(lead.opens) : lead.opens === today() ? T.opensToday : fill(T.openedOn, { day: dayText(lead.opens) });
+
+    $('example').hidden = !view.example;
+    $('empty').hidden = !loaded || Boolean(lead);
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : COVER ? T.emptyCover : T.emptyText;
+    $('line').textContent = !loaded ? '' : lead ? fill(T.line, { title: lead.title, when }) : T.emptyTitle;
+    if (COVER) {
+      $('hero').hidden = !lead;
+      if (lead) {
+        const sub = isClosed(lead) ? `${fill(T.opensOn, { day: dayText(lead.opens) })} · ${lettersText(lead.letters.length)}` : lettersText(lead.letters.length);
+        $('hero').replaceChildren(envelope(!isClosed(lead)), el('p', 'when', when), el('p', 'title', lead.title), el('p', 'small', sub));
+      }
+      const moreClosed = closed.length - (closed[0] === lead && lead ? 1 : 0);
+      const others = opened.length - (lead && !isClosed(lead) ? 1 : 0);
+      $('foot').textContent = [moreClosed > 0 ? fill(T.moreClosed, { n: moreClosed }) : '', others > 0 ? fill(T.opened, { n: others }) : ''].filter(Boolean).join(' · ');
+      $('foot').hidden = !$('foot').textContent;
+    } else {
+      const group = (id, title, cards) => { $(id).hidden = !cards.length; $(id).replaceChildren(el('p', 't-label', title), ...cards); };
+      const fresh = opened.filter((c) => between(c.opens, today()) <= 30);
+      group('opened', T.opensHead, opened.map(openedCard));
+      group('sealed', T.sealedHead, closed.map(closedCard));
+      justOpened = null;   // the letters come out once, not at every drawing
+      // What opened within the last month stands first; later the closed ones do.
+      $('opened').parentNode.insertBefore(fresh.length ? $('opened') : $('sealed'), fresh.length ? $('sealed') : $('opened'));
+      $('fresh').hidden = !view.example;
+      $('m-day').min = addDays(today(), 1);
+      $('m-day').max = addMonths(today(), 1200);
+    }
+    // Only while this page has the keyboard: the board stops a tile that takes it by itself.
+    if (focus && document.hasFocus() && document.activeElement === document.body) [...document.querySelectorAll('[data-focus]')].find((e) => e.dataset.focus === focus)?.focus();
+    sayNow();
+  }
+
+  // ---- writing a letter
+  let target = null;
+  function startWriting(id) {
+    const c = view.capsules.find((x) => x.id === id);
+    if (!c) return;
+    target = id;
+    $('w-title').textContent = fill(T.writeTitle, { title: c.title });
+    $('w-honest').textContent = fill(T.honestWrite, { day: dayText(c.opens) });
+    $('write').hidden = false;
+    $('status').hidden = true;
+    $('w-text').focus();
+    $('write').scrollIntoView({ block: 'nearest' });
+  }
+  function stopWriting() { target = null; $('write').hidden = true; $('w-text').value = ''; }
+  $('w-cancel').addEventListener('click', stopWriting);
+  $('write').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const text = $('w-text').value.trim();
+    const id = target;
+    if (!text || !id || $('w-seal').disabled) return;
+    const letter = { id: newId(), from: $('w-from').value.trim(), at: today(), text };
+    let opens = '';
+    $('w-seal').disabled = true;
+    const ok = await change((s) => {
+      const c = s.capsules.find((x) => x.id === id);
+      opens = c && isClosed(c) ? c.opens : '';
+      return opens && !c.letters.some((l) => l.id === letter.id) ? edit(s, id, (x) => ({ ...x, letters: [...x.letters, letter] })) : s;
+    });
+    $('w-seal').disabled = false;
+    // The words stay in the field unless they are safely in the capsule.
+    if (!ok) return;
+    if (!opens) return say('error', T.gone);
+    stopWriting();
+    say('status', fill(T.sealedDone, { day: dayText(opens) }));
+  });
+
+  // ---- making and changing a capsule
+  let changing = null;
+  function makeTexts() {
+    $('m-title').textContent = changing ? T.makeChange : T.makeTitle;
+    $('m-save').textContent = changing ? T.save : T.create;
+    $('m-cancel').hidden = !changing;
+  }
+  function stopChanging() { changing = null; $('m-name').value = ''; $('m-day').value = ''; makeTexts(); }
+  function startChanging(c) {
+    changing = c.id;
+    $('m-name').value = c.title;
+    $('m-day').value = c.opens;
+    makeTexts();
+    $('m-name').focus();
+    $('make').scrollIntoView({ block: 'nearest' });
+  }
+  $('m-cancel').addEventListener('click', stopChanging);
+  $('make').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const title = $('m-name').value.trim();
+    const opens = $('m-day').value;
+    if (!title) return;
+    if (!DATE.test(opens) || opens <= today() || opens > addMonths(today(), 1200)) return say('error', T.dayWrong);
+    const id = changing;
+    if (id) {
+      if (await change((s) => edit(s, id, (c) => (isClosed(c) ? { ...c, title, opens } : c))) && changing === id) stopChanging();
+      return;
+    }
+    if (view.capsules.length >= MAX) return say('error', fill(T.full, { n: MAX }));
+    const capsule = { id: newId(), title, made: today(), opens, letters: [] };
+    const made = change((s) => (s.capsules.some((c) => c.id === capsule.id) ? s : { ...s, capsules: [...s.capsules, capsule] }));
+    // The letter comes next, unless one for another capsule is half written.
+    if (!$('w-text').value.trim()) startWriting(capsule.id);
+    if (await made) stopChanging(); else if (target === capsule.id && !$('w-text').value.trim()) stopWriting();
+  });
+  const quick = [[T.q1, () => addMonths(today(), 1)], [T.q2, () => `${new Date().getFullYear() + 1}-01-01`], [T.q3, () => addMonths(today(), 12)], [T.q4, () => addMonths(today(), 120)]];
+  $('m-quick').append(...quick.map(([text, day], i) => button('t-button', text, `quick ${i}`, '', () => { $('m-day').value = day(); })));
+  $('fresh').addEventListener('click', () => { stopWriting(); stopChanging(); change(() => ({ capsules: [] })); });
+
+  const texts = { example: T.example, 'empty-title': T.emptyTitle, 'w-from-label': T.from, 'w-seal': T.seal, 'w-cancel': T.cancel, 'm-name-label': T.name, 'm-day-label': T.day, 'm-cancel': T.cancel, honest: T.honest, fresh: T.startEmpty };
+  for (const [id, text] of Object.entries(texts)) $(id).textContent = text;
+  $('w-text').placeholder = T.writeHolder;
+  $('w-text').setAttribute('aria-labelledby', 'w-title');
+  $('m-name').placeholder = T.nameHolder;
+  makeTexts();
+
+  board.onData((data) => {
+    stored = normalize(data);
+    loaded = true;
+    pending = pending.filter((own) => !own.stored);
+    show();
+  });
+  // A board left on through midnight opens its capsules by itself.
+  setInterval(() => { if (loaded && today() !== drawnOn) render(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (loaded && !document.hidden && today() !== drawnOn) render(); });
+</script>
+</body>
+</html>

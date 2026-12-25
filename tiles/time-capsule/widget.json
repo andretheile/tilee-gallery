@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "title": "Time capsule",
+  "description": "Write letters for a later date: the tile keeps them closed, counts the days and opens them on the day. A surprise, not a secret.",
+  "size": { "w": 3, "h": 3 },
+  "dataVersion": 1
+}

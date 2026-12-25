@@ -1,0 +1,27 @@
+{
+  "example": true,
+  "capsules": [
+    {
+      "id": "c1", "title": "Mia turns 18", "made": "@today-210d", "opens": "@today+12d",
+      "letters": [
+        { "id": "l1", "from": "Grandpa", "at": "@today-210d", "text": "Dear Mia, you once told me that eighteen is ancient. Welcome to the club. The bicycle in my shed is yours now." },
+        { "id": "l2", "from": "Ben", "at": "@today-150d", "text": "Happy birthday, big sister! I am writing this in your room. You will never find out what I borrowed." },
+        { "id": "l3", "from": "Mum", "at": "@today-20d", "text": "I still have the drawing of the green horse. Today you get it back." }
+      ]
+    },
+    {
+      "id": "c2", "title": "To us, ten years from now", "made": "@today-30d", "opens": "@today+3660d",
+      "letters": [
+        { "id": "l4", "from": "Ben", "at": "@today-30d", "text": "Do we have a dog yet?" },
+        { "id": "l5", "from": "Mum", "at": "@today-29d", "text": "I hope we still eat pancakes on Sundays." }
+      ]
+    },
+    {
+      "id": "c3", "title": "One year in the new flat", "made": "@today-370d", "opens": "@today-5d",
+      "letters": [
+        { "id": "l6", "from": "Mum", "at": "@today-370d", "text": "We are sitting on boxes and eating pizza from the lid. The kitchen has no light. I hope it has one by now, and that we laugh about today." },
+        { "id": "l7", "from": "Mia", "at": "@today-369d", "text": "My bet: the boxes in the hall are still there." }
+      ]
+    }
+  ]
+}
