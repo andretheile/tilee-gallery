@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "title": "Road trip",
+  "description": "A road trip planned together: stops on a map, the drive of each day by road, who books which night, and everyone's suggestions.",
+  "size": { "w": 4, "h": 4 },
+  "dataVersion": 1,
+  "people": true,
+  "refresh": { "command": "./refresh.mjs", "every": "5m" }
+}
