@@ -1,0 +1,203 @@
+{
+ "name": "The Linden Lane Post",
+ "news": [
+  {
+   "id": "a1",
+   "kind": "news",
+   "text": "We put up the new swing in the orchard. It holds even me.",
+   "by": "Uncle Ben",
+   "at": "@sunday-10d 15:00"
+  },
+  {
+   "id": "a2",
+   "kind": "quote",
+   "text": "When I am big I will be a bus.",
+   "by": "Mia, 5",
+   "at": "@sunday-9d 18:20"
+  },
+  {
+   "id": "b1",
+   "kind": "news",
+   "text": "Biscuit ate a third of Mia's birthday cake while we were all outside saying goodbye to the neighbours! Whipped cream up to the ears. Nobody could be cross. We cut the rest very straight and it was enough for everyone.",
+   "by": "Grandma Rose",
+   "picture": "p1",
+   "at": "@sunday-4d 18:30"
+  },
+  {
+   "id": "b2",
+   "kind": "news",
+   "text": "biscuit slept until noon the next day. no walk needed",
+   "by": "Tom",
+   "at": "@sunday-3d 13:05"
+  },
+  {
+   "id": "b3",
+   "kind": "news",
+   "text": "First red tomatoes in the greenhouse, eleven of them. Whoever comes by this week can take some home.",
+   "by": "Grandpa Karl",
+   "at": "@sunday-2d 09:15"
+  },
+  {
+   "id": "b4",
+   "kind": "news",
+   "text": "I passed the sailing exam!! Second try. The knots were the hard part",
+   "by": "Aunt Lena",
+   "at": "@sunday-2d 20:40"
+  },
+  {
+   "id": "b5",
+   "kind": "quote",
+   "text": "The moon follows us because it does not know the way.",
+   "by": "Mia, 5",
+   "at": "@sunday-1d 19:00"
+  },
+  {
+   "id": "b6",
+   "kind": "date",
+   "text": "Family lunch at our place, bring a salad",
+   "by": "Grandma Rose",
+   "date": "@sunday+14d",
+   "at": "@sunday-1d 10:00"
+  },
+  {
+   "id": "b7",
+   "kind": "date",
+   "text": "My first concert with the school band, 6 pm in the gym",
+   "by": "Tom",
+   "date": "@sunday+9d",
+   "at": "@sunday-1d 12:00"
+  },
+  {
+   "id": "b8",
+   "kind": "news",
+   "text": "I fixed grandpas old radio. it was only a loose wire. It plays again but only one station",
+   "by": "Tom",
+   "at": "@sunday-1d 17:45"
+  },
+  {
+   "id": "c1",
+   "kind": "news",
+   "text": "The boat has a name now: Second Try.",
+   "by": "Aunt Lena",
+   "at": "@today 08:10"
+  },
+  {
+   "id": "c2",
+   "kind": "quote",
+   "text": "I am not lost, I am taking the long way.",
+   "by": "Grandpa Karl",
+   "at": "@today 09:00"
+  }
+ ],
+ "issues": [
+  {
+   "id": "i11",
+   "no": 11,
+   "date": "@sunday-7d",
+   "at": "@sunday-7d 08:01",
+   "made": "assistant",
+   "routine": true,
+   "stories": [
+    {
+     "id": "s1",
+     "kicker": "Orchard",
+     "headline": "New swing passes its hardest test",
+     "text": "There is a new swing in the orchard. Uncle Ben put it up and tried it out himself. His verdict: it holds even him.",
+     "from": [
+      "a1"
+     ]
+    }
+   ],
+   "quotes": [
+    {
+     "text": "When I am big I will be a bus.",
+     "by": "Mia, 5",
+     "from": [
+      "a2"
+     ]
+    }
+   ],
+   "ahead": []
+  },
+  {
+   "id": "i12",
+   "no": 12,
+   "date": "@sunday",
+   "at": "@sunday 08:01",
+   "made": "assistant",
+   "routine": true,
+   "stories": [
+    {
+     "id": "s1",
+     "kicker": "Birthday",
+     "headline": "Biscuit eats a third of the birthday cake",
+     "text": "It took only one goodbye. While the whole party stood outside with the neighbours, Biscuit stayed in with Mia's birthday cake, and ate a third of it.\n\nThe evidence was hard to deny: whipped cream up to the ears. Nobody could be cross. The rest was cut very straight, and it was enough for everyone.\n\nThe suspect slept until noon the next day. A walk, Tom reports, was not needed.",
+     "picture": "p1",
+     "from": [
+      "b1",
+      "b2"
+     ]
+    },
+    {
+     "id": "s2",
+     "kicker": "On the water",
+     "headline": "Lena passes her sailing exam",
+     "text": "Aunt Lena has passed the sailing exam, on the second try. The hard part, she says, was the knots.",
+     "from": [
+      "b4"
+     ]
+    },
+    {
+     "id": "s3",
+     "kicker": "Garden",
+     "headline": "Eleven red tomatoes, and some are for you",
+     "text": "The first tomatoes in Grandpa Karl's greenhouse are red. He has counted eleven. Whoever comes by this week can take some home.",
+     "from": [
+      "b3"
+     ]
+    },
+    {
+     "id": "s4",
+     "kicker": "Workshop",
+     "headline": "Old radio plays again, one station only",
+     "text": "Tom has repaired Grandpa's old radio. The fault was nothing but a loose wire. It plays again, though it has settled on a single station.",
+     "from": [
+      "b8"
+     ]
+    }
+   ],
+   "quotes": [
+    {
+     "text": "The moon follows us because it does not know the way.",
+     "by": "Mia, 5",
+     "from": [
+      "b5"
+     ]
+    }
+   ],
+   "ahead": [
+    {
+     "date": "@sunday+9d",
+     "text": "Tom's first concert with the school band, 6 pm in the gym",
+     "from": [
+      "b7"
+     ]
+    },
+    {
+     "date": "@sunday+14d",
+     "text": "Family lunch at Grandma Rose's, bring a salad",
+     "from": [
+      "b6"
+     ]
+    }
+   ]
+  }
+ ],
+ "example": true,
+ "pictures": [
+  {
+   "id": "p1",
+   "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5MDAgNTQwIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9InciIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmM2RjYjQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNlOWM0OGYiLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0idCIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzhkNWEzYiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzZmNDIyOSIvPjwvbGluZWFyR3JhZGllbnQ+PG1hc2sgaWQ9Im0iPjxyZWN0IHg9Ii0yMCIgeT0iLTQwIiB3aWR0aD0iMzAwIiBoZWlnaHQ9IjI2MCIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0tMjAgMzBxNjggMTYgNzIgNTgtMTQgMC0xOCAxNCAyNCAxNCA2IDM0IDEwIDIwLTQgNTBsLTU2IDB6IiBmaWxsPSIjMDAwIi8+PC9tYXNrPjwvZGVmcz48cmVjdCB3aWR0aD0iOTAwIiBoZWlnaHQ9IjU0MCIgZmlsbD0idXJsKCN3KSIvPjxnIGZpbGw9IiNlYWNiOWIiPjxyZWN0IHg9IjYwIiB3aWR0aD0iMjYiIGhlaWdodD0iMzgwIi8+PHJlY3QgeD0iMTkwIiB3aWR0aD0iMjYiIGhlaWdodD0iMzgwIi8+PHJlY3QgeD0iMzIwIiB3aWR0aD0iMjYiIGhlaWdodD0iMzgwIi8+PHJlY3QgeD0iNDUwIiB3aWR0aD0iMjYiIGhlaWdodD0iMzgwIi8+PHJlY3QgeD0iNTgwIiB3aWR0aD0iMjYiIGhlaWdodD0iMzgwIi8+PHJlY3QgeD0iNzEwIiB3aWR0aD0iMjYiIGhlaWdodD0iMzgwIi8+PHJlY3QgeD0iODQwIiB3aWR0aD0iMjYiIGhlaWdodD0iMzgwIi8+PC9nPjxyZWN0IHg9IjU2MCIgeT0iNTAiIHdpZHRoPSIyMzAiIGhlaWdodD0iMTgwIiByeD0iOCIgZmlsbD0iI2ZmZjhlYSIvPjxyZWN0IHg9IjU3MiIgeT0iNjIiIHdpZHRoPSIyMDYiIGhlaWdodD0iMTU2IiBmaWxsPSIjOWZkMGUwIi8+PGNpcmNsZSBjeD0iNzQwIiBjeT0iOTgiIHI9IjIwIiBmaWxsPSIjZmZlMDhhIi8+PHBhdGggZD0iTTU3MiAyMTh2LTQwcTYwLTQ2IDExMC04IDUwLTM0IDk2IDR2NDR6IiBmaWxsPSIjN2ZiMDY5Ii8+PHBhdGggZD0iTTY3NSA2MnYxNTZNNTcyIDE0MGgyMDYiIHN0cm9rZT0iI2ZmZjhlYSIgc3Ryb2tlLXdpZHRoPSI5Ii8+PGcgc3Ryb2tlPSIjYTk3MTRiIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiPjxwYXRoIGQ9Ik0wIDM0cTIzMCA5MCA0NjAgOFQ5MDAgNDAiLz48L2c+PGc+PHBhdGggZD0iTTcwIDYwbDQ4IDYtMzAgNDh6IiBmaWxsPSIjZDk1NzRhIi8+PHBhdGggZD0iTTE3MCA3NGw0OC0yLTIyIDUweiIgZmlsbD0iIzNmOGY4YyIvPjxwYXRoIGQ9Ik0yNzIgNzJsNDYtOC0xNCA1MnoiIGZpbGw9IiNlNmE1MzIiLz48cGF0aCBkPSJNMzcyIDYwbDQ2LTEyLTggNTR6IiBmaWxsPSIjN2E2OGE2Ii8+PHBhdGggZD0iTTQ3NiAzOGw0NC0xMC02IDUyeiIgZmlsbD0iI2Q5NTc0YSIvPjxwYXRoIGQ9Ik04MDYgMjRsNDYgNi0yOCA0OHoiIGZpbGw9IiMzZjhmOGMiLz48L2c+PHJlY3QgeT0iMzkyIiB3aWR0aD0iOTAwIiBoZWlnaHQ9IjE0OCIgZmlsbD0idXJsKCN0KSIvPjxyZWN0IHk9IjM5MiIgd2lkdGg9IjkwMCIgaGVpZ2h0PSIxMiIgZmlsbD0iI2E4NzM1MCIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDU2MCAyNjIpIj48ZWxsaXBzZSBjeD0iMTIwIiBjeT0iMTkwIiByeD0iMTc2IiByeT0iMjAiIGZpbGw9IiM1YTMzMWYiIG9wYWNpdHk9Ii40NSIvPjxlbGxpcHNlIGN4PSIxMjAiIGN5PSIxNzgiIHJ4PSIxNjUiIHJ5PSIxOCIgZmlsbD0iI2ZmZmRmNiIvPjxnIG1hc2s9InVybCgjbSkiPjxwYXRoIGQ9Ik0xMCA3NHY4NnExMTAgNDAgMjIwIDRWNzR6IiBmaWxsPSIjZjdlM2M5Ii8+PHBhdGggZD0iTTEwIDExMnExMTAgMzIgMjIwIDB2MTZxLTExMCAzMi0yMjAgMHoiIGZpbGw9IiNjOTVkNjMiLz48cGF0aCBkPSJNMTAgNzRxMC0yNiAxMTAtMjZ0MTEwIDI2cTAgMTItNiAzMC0xMCAxNi0xOCAwLTEyLTE0LTIyIDYtMTIgMjItMjYgMC0xMi0xNC0yNiA0LTE0IDIwLTI4LTItMTItMTYtMjYgMi0xNCAxOC0yNi0yLTEyLTE0LTIyIDAtMTYgMTQtMjAtMTB6IiBmaWxsPSIjZmZmNWYwIi8+PC9nPjxwYXRoIGQ9Ik0zNiA2MHExMiAxMCAxNiAyOC0xNCAwLTE4IDE0IDI0IDE0IDYgMzQgNiAxMiA0IDI4IiBmaWxsPSJub25lIiBzdHJva2U9IiNkOGI5OWEiIHN0cm9rZS13aWR0aD0iNSIvPjxnIGZpbGw9IiM1YjliZDUiPjxyZWN0IHg9IjkyIiB5PSI0IiB3aWR0aD0iOSIgaGVpZ2h0PSI1MCIvPjxyZWN0IHg9IjEzOCIgeT0iMCIgd2lkdGg9IjkiIGhlaWdodD0iNTIiIGZpbGw9IiNlNmE1MzIiLz48cmVjdCB4PSIxODQiIHk9IjgiIHdpZHRoPSI5IiBoZWlnaHQ9IjUwIiBmaWxsPSIjN2E2OGE2Ii8+PC9nPjxnIGZpbGw9IiNmZmIyMzgiPjxwYXRoIGQ9Ik05Ni0xOHExMiAxNiAwIDIyLTEyLTYgMC0yMnoiLz48cGF0aCBkPSJNMTQyLTIycTEyIDE2IDAgMjItMTItNiAwLTIyeiIvPjxwYXRoIGQ9Ik0xODgtMTRxMTIgMTYgMCAyMi0xMi02IDAtMjJ6Ii8+PC9nPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNDAgMTMwKSI+PHBhdGggZD0iTTQwIDMwMHEtMjAtMTMwIDYwLTE1MGgxMjBxODAgMzAgNzAgMTUweiIgZmlsbD0iI2I4NzQzOCIvPjxwYXRoIGQ9Ik0xMTAgMjgwcS02LTkwIDQ4LTk4IDYwIDYgNTYgOTh6IiBmaWxsPSIjZjRlM2M4Ii8+PGVsbGlwc2UgY3g9IjE2NCIgY3k9IjEwNCIgcng9IjEwNCIgcnk9IjkyIiBmaWxsPSIjYzk4NDQ0Ii8+PHBhdGggZD0iTTE2NCAxNHEtMjIgNjAtMTAgMTA0aDI2cTgtNTAtMTYtMTA0eiIgZmlsbD0iI2Y0ZTNjOCIvPjxwYXRoIGQ9Ik03NiA0MnEtNjQgMC01OCA5NiA2IDQ2IDM4IDMwIDM0LTM0IDM4LTkyeiIgZmlsbD0iIzhjNTIyNiIvPjxwYXRoIGQ9Ik0yNTIgNDJxNjQgMCA1OCA5Ni02IDQ2LTM4IDMwLTM0LTM0LTM4LTkyeiIgZmlsbD0iIzhjNTIyNiIvPjxlbGxpcHNlIGN4PSIxNjYiIGN5PSIxNDIiIHJ4PSI1OCIgcnk9IjQ0IiBmaWxsPSIjZjRlM2M4Ii8+PGVsbGlwc2UgY3g9IjE2NiIgY3k9IjExOCIgcng9IjIwIiByeT0iMTQiIGZpbGw9IiMzNTIzMWEiLz48cGF0aCBkPSJNMTY2IDEzMnYxOG0tMzAgMnExNCAxOCAzMC0yIDE2IDIwIDMwIDIiIHN0cm9rZT0iIzM1MjMxYSIgc3Ryb2tlLXdpZHRoPSI1IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNMTUyIDE2NHExNCAzNCAyOCAweiIgZmlsbD0iI2UwNzI2ZSIvPjxjaXJjbGUgY3g9IjEyMiIgY3k9Ijg4IiByPSIxMiIgZmlsbD0iIzM1MjMxYSIvPjxjaXJjbGUgY3g9IjIwOCIgY3k9Ijg4IiByPSIxMiIgZmlsbD0iIzM1MjMxYSIvPjxjaXJjbGUgY3g9IjEyNiIgY3k9Ijg0IiByPSI0IiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iMjEyIiBjeT0iODQiIHI9IjQiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTA2IDYycTE0LTEyIDI4LTRNMTk2IDU4cTE0LTggMjggNCIgc3Ryb2tlPSIjOGM1MjI2IiBzdHJva2Utd2lkdGg9IjYiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxnIGZpbGw9IiNmZmY1ZjAiPjxjaXJjbGUgY3g9IjEyMiIgY3k9IjE0NiIgcj0iMTMiLz48Y2lyY2xlIGN4PSIyMTIiIGN5PSIxNTAiIHI9IjExIi8+PGNpcmNsZSBjeD0iMTk2IiBjeT0iMTcyIiByPSI5Ii8+PGNpcmNsZSBjeD0iMTM0IiBjeT0iMTcyIiByPSI4Ii8+PGNpcmNsZSBjeD0iMTcyIiBjeT0iMTA0IiByPSI4Ii8+PC9nPjxwYXRoIGQ9Ik04OCAxOTZxNzYgMzQgMTUyIDB2MThxLTc2IDM0LTE1MiAweiIgZmlsbD0iIzNmOGY4YyIvPjxjaXJjbGUgY3g9IjE2NiIgY3k9IjIzMiIgcj0iMTMiIGZpbGw9IiNmZmQwNWEiLz48L2c+PGcgZmlsbD0iI2Y3ZTNjOSI+PGNpcmNsZSBjeD0iNTAwIiBjeT0iNDQwIiByPSI4Ii8+PGNpcmNsZSBjeD0iNDY4IiBjeT0iNDYyIiByPSI1Ii8+PGNpcmNsZSBjeD0iNTMyIiBjeT0iNDcwIiByPSI2Ii8+PGNpcmNsZSBjeD0iNDMwIiBjeT0iNDQ0IiByPSI0Ii8+PC9nPjwvc3ZnPg=="
+  }
+ ]
+}
