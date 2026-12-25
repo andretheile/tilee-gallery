@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["blog", "posts", "journal", "diary", "photos", "social", "public", "follow", "shared", "people"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Personal blog",
+    "description": "Short posts with a picture, under your name. Put it on your public page and anyone can read it without an account; whoever puts it on their own board sees your new posts in Today. Share it by name with people you know and let it know them: each can leave a heart and one reply per post, which strangers never see. The assistant can write a draft, and only you publish it. Whoever sees the tile can get at its drafts too."
+  },
+  "de": {
+    "title": "Persönlicher Blog",
+    "description": "Kurze Beiträge mit Bild, unter deinem Namen. Auf deiner öffentlichen Seite kann sie jeder ohne Konto lesen; wer den Blog auf sein eigenes Board legt, sieht neue Beiträge in Heute. Teil ihn namentlich mit Bekannten und mach ihn mit ihnen bekannt: Sie können je Beitrag ein Herz und eine Antwort dalassen, die Fremde nie sehen. Der Assistent kann entwerfen, veröffentlichen kannst nur du. Wer die Kachel sieht, kommt auch an ihre Entwürfe."
+  }
+}
