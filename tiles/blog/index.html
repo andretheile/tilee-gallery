@@ -1,0 +1,574 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html { height: 100%; }
+  body { margin: 0; min-height: 100%; padding: var(--board-gap, 16px); display: flex; flex-direction: column; gap: 10px; }
+  :root[data-view='cover'] body { height: 100%; }
+  :root:not([data-view]) .t-cover { display: none; }
+  p, h1, h2, h3, ul, ol, blockquote, figure { margin: 0; }
+  [hidden] { display: none !important; }
+  .s { font-size: var(--t-s); }
+  .grow { flex: 1; min-width: 0; }
+  .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* The cover: the newest post, then the titles before it. */
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .new { flex: none; display: flex; flex-direction: column; gap: 5px; }
+  .new img { width: 100%; height: clamp(90px, 38vh, 260px); margin-bottom: 4px; object-fit: cover; object-position: 50% 65%; border-radius: var(--t-radius); display: block; }
+  .new b { font-size: var(--t-xl, 18px); font-weight: 680; line-height: 1.25; }
+  .new b, .new p { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  .new p { line-height: 1.5; }
+  .new.wordy p { -webkit-line-clamp: 5; font-size: var(--t-l); }
+  .older { flex: none; list-style: none; padding: 0; }
+  .older .t-row { display: flex; gap: 10px; padding: 6px 0; }
+  @media (max-height: 270px) { .t-cover.new img { display: none; } }
+  @media (max-height: 150px) { .t-cover.new p { display: none; } }
+  @media (max-height: 100px) {
+    :root[data-view='cover'] body { justify-content: center; }
+    :root[data-view='cover'] body > :not(.line) { display: none !important; }
+    :root[data-view='cover'] .line { display: block; }
+  }
+
+  /* Opened: one column to read down. */
+  .blog { width: 100%; max-width: 640px; margin: 0 auto; padding: 4px 0 24px; display: flex; flex-direction: column; gap: 26px; }
+  .head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+  .head > .grow { flex-basis: 220px; }
+  .head h1 { font-size: 28px; line-height: 1.15; font-weight: 740; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .head p { margin-top: 6px; font-size: var(--t-l); line-height: 1.5; color: var(--board-muted); overflow-wrap: anywhere; }
+  .note { padding: 9px 12px; border-radius: var(--t-radius); background: color-mix(in srgb, var(--board-accent) 9%, var(--board-surface)); font-size: var(--t-s); line-height: 1.5; }
+  .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--board-border); border-radius: 999px; padding: 4px 11px; background: none; color: inherit; font: inherit; font-size: var(--t-s); cursor: pointer; }
+  .chip[aria-pressed='true'] { border-color: var(--board-accent); background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface)); }
+  .link { border: 0; padding: 4px 0; background: none; color: var(--board-accent); font: inherit; font-size: var(--t-s); text-align: left; cursor: pointer; }
+  .danger { color: var(--board-danger); }
+  :is(.chip, .link, .heart, .tag):focus-visible { outline: 2px solid var(--board-accent); outline-offset: 2px; }
+
+  .post { display: flex; flex-direction: column; gap: 10px; }
+  .post + .post { margin-top: 26px; padding-top: 26px; border-top: 1px solid var(--board-border); }
+  .post h2 { font-size: 21px; line-height: 1.25; font-weight: 700; letter-spacing: -0.005em; overflow-wrap: anywhere; }
+  .post .date { margin-bottom: -5px; font-size: var(--t-s); color: var(--board-muted); }
+  .post img { display: block; width: 100%; height: auto; max-height: 560px; object-fit: contain; border-radius: var(--t-radius); background: color-mix(in srgb, var(--board-muted) 10%, var(--board-surface)); }
+  .text { display: flex; flex-direction: column; gap: 11px; font-size: 16px; line-height: 1.62; overflow-wrap: anywhere; }
+  .text p { white-space: pre-line; }
+  .text h3 { margin-top: 4px; font-size: 17px; line-height: 1.3; font-weight: 680; }
+  .text ul, .text ol { padding-left: 1.4em; } .text li + li { margin-top: 4px; }
+  .text blockquote { padding-left: 14px; border-left: 3px solid var(--board-accent); color: var(--board-muted); white-space: pre-line; }
+  .text code { padding: 1px 4px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 0.9em; background: color-mix(in srgb, var(--board-muted) 14%, var(--board-surface)); }
+  .text a, .tag { color: var(--board-accent); }
+  .tag { display: inline; border: 0; padding: 0; background: none; font: inherit; cursor: pointer; }
+
+  .heart { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border: 1px solid var(--board-border); border-radius: 999px; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+  button.heart { cursor: pointer; }
+  .heart svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; }
+  .heart[aria-pressed='true'] { border-color: var(--board-accent); color: var(--board-accent); } .heart[aria-pressed='true'] svg { fill: currentColor; }
+  .replies { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+  .replies li { padding: 8px 12px; border-radius: var(--t-radius); background: color-mix(in srgb, var(--board-muted) 9%, var(--board-surface)); line-height: 1.45; overflow-wrap: anywhere; }
+  .replies b { font-weight: 650; }
+  .reply { display: flex; gap: 6px; } .reply .t-field { flex: 1; min-width: 0; }
+
+  .editor { display: flex; flex-direction: column; gap: 12px; }
+  .editor h1 { font-size: 20px; }
+  .editor .title { font-size: 18px; font-weight: 650; }
+  .editor textarea { width: 100%; min-height: 220px; resize: vertical; font-size: 16px; line-height: 1.6; }
+  .editor .pic { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .editor .pic img { width: 132px; height: 88px; object-fit: cover; border-radius: var(--t-radius); }
+  .editor .pic .t-field { flex: 1 1 200px; min-width: 0; }
+  summary { cursor: pointer; font-size: var(--t-s); color: var(--board-muted); padding: 4px 0; }
+  .about { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .toast { position: sticky; bottom: 0; align-self: center; max-width: 640px; padding: 9px 14px; border: 1px solid var(--board-border); border-radius: var(--t-radius); background: var(--board-surface); box-shadow: var(--board-shadow); font-size: var(--t-s); }
+  .toast.bad { color: var(--board-danger); }
+  @media (pointer: coarse) {
+    .chip, .link, .heart, .t-button { min-height: 44px; }
+    .link, .heart { min-width: 44px; } summary { padding: 13px 0; }
+    .t-field { min-height: 44px; font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<p class="line" id="line"></p>
+<div class="new t-cover" id="new" hidden></div>
+<ul class="older t-cover" id="older"></ul>
+<p class="s t-muted t-cover" id="more" hidden></p>
+<div class="t-empty t-cover" id="empty" hidden><strong id="empty-title"></strong><span id="empty-text"></span></div>
+<main class="blog t-detail" id="blog"></main>
+<div class="toast t-detail" id="toast" role="status" hidden></div>
+
+<script>
+  // A personal blog: short posts with at most one picture each, newest first.
+  //
+  // Data (dataVersion 1):
+  // { "title": string, "about": string,                  the blog's name and one line about it
+  //   "posts":  [ { "id": string (unique, never changed: hearts and replies belong to it), "at": ISO time,
+  //                 "title": string ("" for a short note), "text": string (see below),
+  //                 "pic"?: "data:image/…", "alt"?: string (what the picture shows), "edited"?: ISO time } ],
+  //   "drafts": [ the same, not published ],
+  //   "example"?: true, "marks"?: made-up hearts and replies, for the example only }
+  // "text" is plain text with a little Markdown: blank lines between paragraphs, **bold**, *italic*, `code`,
+  // # heading, - and 1. lists, > quotes, [words](https://…), and #tags. In the example a time may be "@today-2d 20:15".
+  //
+  // FOR THE ASSISTANT. Asked to write a post, put it into "drafts", never into "posts": the person reads it and
+  // presses Publish, because a post can be public the moment it is stored. Write in the person's own voice and
+  // language, from what they told you, and invent nothing that happened. Read the data right before you store it,
+  // change only what was asked, and leave every "id" and "pic" as it is.
+  //
+  // WHO SEES WHAT. Everyone who sees this tile is sent all of its data, on the person's page and by a public link
+  // too. The page shows drafts only to those who may edit, but nothing keeps a reader from finding them in the data,
+  // so nothing secret goes into a draft.
+  //
+  // Hearts and replies are never data. They are marks: one per person and post, under the post's id, as
+  // { "h": true for a heart, "c": the reply }. Only that person can set or change theirs. Marks reach only the people
+  // the tile is shared with by name and knows; on a page and by a public link there are none, and nobody can leave any.
+  const WORDS = {
+    en: {
+      name: 'My blog', write: 'Write a post', emptyTitle: 'Nothing posted yet', emptyText: 'Open the tile and write your first post.', emptyRead: 'New posts show up here.', firstText: 'A picture, a thought, three lines about your day.',
+      more: '+ {n} more', older: 'Older posts', readOn: 'Read on', all: 'All posts', noTag: 'No post with {t}.', edited: 'edited',
+      example: 'These are example posts. They go away when you write your first one.', startEmpty: 'Remove them now',
+      drafts: 'Drafts', untitled: 'Untitled', newPost: 'New post', editPost: 'Edit post', title: 'Title (optional)', text: 'What do you want to tell?', textHelp: '**bold**, *italic*, - list, > quote, #tag',
+      addPic: 'Add a picture', otherPic: 'Another picture', dropPic: 'Remove picture', alt: 'What the picture shows, for people who cannot see it', picFail: 'This picture cannot be opened here. A JPEG or PNG works.',
+      publish: 'Publish', save: 'Save', saving: 'Saving…', keepDraft: 'Keep as draft', cancel: 'Cancel', cancelSure: 'Press again: the text is lost',
+      audience: 'Everyone who can see this tile sees a published post at once. Until you save it, the text is only in this window.', draftHint: 'Readers do not see drafts on the blog, but a curious one could find them in the tile’s data. Keep secrets out.',
+      nothing: 'Write something or add a picture first.', meanwhile: 'Someone changed this post meanwhile. Press again to replace it with yours.', published: 'Published', saved: 'Saved', tooBig: 'The blog is full: it holds about 900 KB. Remove the picture of an older post first.', room: '{n}% of the space is used. Pictures take the most.',
+      edit: 'Edit', remove: 'Delete', removeSure: 'Press again to delete', couldNotSave: 'Could not save: {reason}',
+      settings: 'Name of the blog, and who can read it', blogName: 'Name of the blog', blogAbout: 'One line about it',
+      who1: 'For everyone: open Share in the tile’s menu and choose “On my page” or a public link. People read without an account, and see no hearts or replies.', who2: 'For people you know: share it with them by name, to view, and let the tile know its people. Then each can leave a heart and a reply.',
+      heart: 'Leave a heart', unheart: 'Take back your heart', hearts1: '1 heart', heartsN: '{n} hearts', reply: 'Your reply', send: 'Send', you: 'You', change: 'Change', takeBack: 'Remove', replies1: '1 reply', repliesN: '{n} replies', allReplies: 'Show all {n} replies',
+      unnamed: 'This tile does not show your name, so you cannot leave a heart or a reply. You can change that in Settings, Your name in tiles.', noPress: 'Press it again in a few seconds.', now: 'New post: {t}',
+    },
+    de: {
+      name: 'Mein Blog', write: 'Beitrag schreiben', emptyTitle: 'Noch kein Beitrag', emptyText: 'Öffne die Kachel und schreib deinen ersten Beitrag.', emptyRead: 'Hier erscheinen neue Beiträge.', firstText: 'Ein Bild, ein Gedanke, drei Zeilen über deinen Tag.',
+      more: '+ {n} weitere', older: 'Ältere Beiträge', readOn: 'Weiterlesen', all: 'Alle Beiträge', noTag: 'Kein Beitrag mit {t}.', edited: 'bearbeitet',
+      example: 'Das sind Beispielbeiträge. Sie verschwinden, sobald du deinen ersten schreibst.', startEmpty: 'Jetzt entfernen',
+      drafts: 'Entwürfe', untitled: 'Ohne Titel', newPost: 'Neuer Beitrag', editPost: 'Beitrag bearbeiten', title: 'Titel (freiwillig)', text: 'Was möchtest du erzählen?', textHelp: '**fett**, *kursiv*, - Liste, > Zitat, #Schlagwort',
+      addPic: 'Bild hinzufügen', otherPic: 'Anderes Bild', dropPic: 'Bild entfernen', alt: 'Was das Bild zeigt, für alle, die es nicht sehen können', picFail: 'Dieses Bild lässt sich hier nicht öffnen. JPEG oder PNG geht.',
+      publish: 'Veröffentlichen', save: 'Speichern', saving: 'Speichert…', keepDraft: 'Als Entwurf behalten', cancel: 'Abbrechen', cancelSure: 'Noch einmal drücken: Der Text ist dann weg',
+      audience: 'Einen veröffentlichten Beitrag sehen sofort alle, die diese Kachel sehen können. Bis du speicherst, steht der Text nur in diesem Fenster.', draftHint: 'Entwürfe erscheinen für andere nicht im Blog, aber wer neugierig ist, könnte sie in den Daten der Kachel finden. Nichts Geheimes hineinschreiben.',
+      nothing: 'Schreib erst etwas oder füg ein Bild hinzu.', meanwhile: 'Jemand hat diesen Beitrag inzwischen geändert. Drück noch einmal, um ihn durch deinen zu ersetzen.', published: 'Veröffentlicht', saved: 'Gespeichert', tooBig: 'Der Blog ist voll: Er fasst etwa 900 KB. Entfern zuerst das Bild eines älteren Beitrags.', room: '{n} % des Platzes sind belegt. Am meisten brauchen Bilder.',
+      edit: 'Bearbeiten', remove: 'Löschen', removeSure: 'Zum Löschen noch einmal drücken', couldNotSave: 'Nicht gespeichert: {reason}',
+      settings: 'Name des Blogs, und wer ihn lesen kann', blogName: 'Name des Blogs', blogAbout: 'Eine Zeile dazu',
+      who1: 'Für alle: Öffne im Menü der Kachel „Teilen“ und wähl deine Seite oder einen öffentlichen Link. Gelesen wird ohne Konto, Herzen und Antworten sind dort nicht zu sehen.', who2: 'Für Bekannte: Teil ihn namentlich mit ihnen, zum Ansehen, und mach die Kachel mit ihren Menschen bekannt. Dann können alle ein Herz und eine Antwort dalassen.',
+      heart: 'Ein Herz dalassen', unheart: 'Dein Herz zurücknehmen', hearts1: '1 Herz', heartsN: '{n} Herzen', reply: 'Deine Antwort', send: 'Senden', you: 'Du', change: 'Ändern', takeBack: 'Entfernen', replies1: '1 Antwort', repliesN: '{n} Antworten', allReplies: 'Alle {n} Antworten zeigen',
+      unnamed: 'Diese Kachel zeigt deinen Namen nicht, deshalb kannst du kein Herz und keine Antwort dalassen. Das kannst du unter Einstellungen, Dein Name in Kacheln, ändern.', noPress: 'Drück in ein paar Sekunden noch einmal.', now: 'Neuer Beitrag: {t}',
+    },
+  };
+  const lang = /^de\b/i.test(board.lang || navigator.language || '') ? 'de' : 'en';
+  const T = WORDS[lang];
+  const LOCALE = board.locale || (/^(de|en)\b/i.test(navigator.language || '') ? navigator.language : lang);
+  document.documentElement.lang = lang;
+  const COVER = document.documentElement.dataset.view === 'cover';
+  const MAX_BYTES = 900000;
+  const PIC_CHARS = 120000;
+  const PAGE = 6;
+  const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5.5 16 3 12.6 3 9.1A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 9 2.7c0 3.5-2.5 6.9-9 11.4z"/></svg>';
+
+  const $ = (id) => document.getElementById(id);
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const asObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const asList = (v) => (Array.isArray(v) ? v.map(asObject) : []);
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const goodPic = (v) => /^data:image\/(?:(?:jpeg|png|webp|gif);base64,|svg\+xml,)/.test(str(v));
+  /** An element with its properties and children; text always as text, never as HTML. */
+  function el(tag, props, ...kids) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === 'onclick') node.addEventListener('click', v);
+      else if (k === 'focus') node.dataset.focus = v;
+      else if (k in node) node[k] = v;
+      else node.setAttribute(k, v);
+    }
+    node.append(...kids.filter((x) => x !== null && x !== undefined && x !== false));
+    return node;
+  }
+  const button = (text, onclick, className = 't-button', focus = '') => el('button', { type: 'button', className, onclick, focus }, text);
+
+  // ---- times
+  const TOKEN = /^@today(?:-(\d{1,3})d)?(?: (\d\d):(\d\d))?$/;
+  function time(value) {
+    const m = TOKEN.exec(str(value));
+    if (m) { const d = new Date(); d.setDate(d.getDate() - Number(m[1] || 0)); d.setHours(Number(m[2] || 0), Number(m[3] || 0), 0, 0); return d.toISOString(); }
+    const t = Date.parse(str(value));
+    return Number.isNaN(t) ? '' : new Date(t).toISOString();
+  }
+  function when(iso) {
+    if (!iso) return '';
+    const d = new Date(iso), now = new Date();
+    const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    if (days >= 0 && days < 7) return new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' }).format(-days, 'day');
+    return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+  }
+
+  // ---- the data
+  function normalize(data) {
+    const x = asObject(data);
+    const items = (list) => asList(list).map((p, i) => ({ ...p, id: str(p.id) || str(p.at) || `n${i}`, at: time(p.at), title: str(p.title), text: str(p.text) })).sort((a, b) => b.at.localeCompare(a.at));
+    return { ...x, title: str(x.title), about: str(x.about), posts: items(x.posts), drafts: items(x.drafts) };
+  }
+  /** Without the example: its posts, names and made-up replies. */
+  function real(s) {
+    if (s.example !== true) return s;
+    const { example, marks, ...rest } = s;
+    return { ...rest, title: '', about: '', posts: [], drafts: [] };
+  }
+  const plain = (text) => text.replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1').replace(/^\s*(?:#{1,3}|>|[-*]|\d{1,3}[.)])\s+/gm, '').replace(/\*\*|`/g, '').replace(/\*(\S(?:[^*\n]*\S)?)\*/g, '$1').replace(/\s+/g, ' ').trim();
+  const untagged = (text) => text.replace(/(?:\s+#[\p{L}\p{N}_-]+)+$/u, '');
+  const nameOf = (p) => p.title.trim() || untagged(plain(p.text)).slice(0, 90) || str(p.alt) || T.untitled;
+  const URL_RE = /https?:\/\/[^\s<>"')\]]+/g;
+  const TAG = /(^|[\s(])#([\p{L}_][\p{L}\p{N}_-]{0,39})/gu;
+  const tagsOf = (p) => [...new Set([...p.text.replace(URL_RE, ' ').matchAll(TAG)].map((m) => m[2].toLowerCase()))];
+
+  let view = normalize(null);
+  let loaded = false;
+  let tag = '';
+  let shown = PAGE;
+  let editor = null;
+  const openPosts = new Set();
+  const openReplies = new Set();
+  const replies = new Map();     // post id -> the reply being typed
+
+  let toastTimer;
+  function toast(text, bad = false) { $('toast').textContent = text; $('toast').className = `toast t-detail${bad ? ' bad' : ''}`; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 7000); }
+  const failed = (err) => toast(fill(T.couldNotSave, { reason: err && err.message ? err.message : err }), true);
+  const change = (fn) => board.update((data) => fn(normalize(data))).then(() => true, (err) => { failed(err); return false; });
+
+  // A second press within four seconds does what cannot be undone.
+  let sure = '';
+  let sureTimer;
+  function twice(what, fn, redraw = render) {
+    clearTimeout(sureTimer);
+    if (sure === what) { sure = ''; fn(); return; }
+    sure = what;
+    sureTimer = setTimeout(() => { sure = ''; redraw(); }, 4000);
+    redraw();
+  }
+
+  // ---- hearts and replies
+  const knows = () => Array.isArray(board.people);
+  const me = () => (knows() ? board.me : null);
+  function marksOf(p) {
+    if (knows()) return ((board.marks || {})[p.id] || []).map((m) => ({ name: m.by.name, mine: Boolean(me() && m.by.id === me().id), h: asObject(m.value).h === true, c: str(asObject(m.value).c), at: m.at }));
+    return view.example === true ? asList(asObject(view.marks)[p.id]).map((m) => ({ name: str(m.name), mine: false, h: m.h === true, c: str(m.c), at: '' })) : [];
+  }
+  let marking = false;
+  function mark(p, next, done) {
+    if (marking || !me()) return;
+    marking = true;
+    (next.h || next.c ? board.setMark(p.id, next) : board.clearMark(p.id)).then(() => { $('toast').hidden = true; if (done) done(); render(); }, (err) => {
+      const code = err && err.code;
+      if (code === 'no_press' || code === 'too_fast') toast(T.noPress, true);
+      else if (code === 'unnamed') toast(T.unnamed, true);
+      else failed(err);
+    }).finally(() => { marking = false; });
+  }
+
+  // ---- a post's text
+  function inline(text) {
+    const out = [];
+    const RE = /\*\*(\S(?:.*?\S)?)\*\*|\*(\S(?:[^*\n]*?\S)?)\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>"')\]]+)|(?<=^|[\s(])#([\p{L}_][\p{L}\p{N}_-]{0,39})/gu;
+    let at = 0;
+    for (const m of text.matchAll(RE)) {
+      if (m.index > at) out.push(text.slice(at, m.index));
+      at = m.index + m[0].length;
+      if (m[1]) out.push(el('strong', {}, ...inline(m[1])));
+      else if (m[2]) out.push(el('em', {}, ...inline(m[2])));
+      else if (m[3]) out.push(el('code', {}, m[3]));
+      else if (m[4]) out.push(el('a', { href: m[5] }, m[4]));
+      else if (m[6]) {
+        const url = m[6].replace(/[.,;:!?]+$/, '');
+        out.push(el('a', { href: url }, url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')));
+        at -= m[6].length - url.length;
+      } else out.push(button(`#${m[7]}`, () => { tag = m[7].toLowerCase(); shown = PAGE; render(); window.scrollTo(0, 0); }, 'tag'));
+    }
+    if (at < text.length) out.push(text.slice(at));
+    return out;
+  }
+  function blocks(text) {
+    const out = [];
+    const KINDS = [['ul', /^\s*[-*]\s+(.*)$/], ['ol', /^\s*\d{1,3}[.)]\s+(.*)$/], ['blockquote', /^\s*>\s?(.*)$/]];
+    let run = null;
+    const close = () => {
+      if (!run) return;
+      if (run.kind === 'ul' || run.kind === 'ol') out.push(el(run.kind, {}, ...run.lines.map((l) => el('li', {}, ...inline(l)))));
+      else out.push(el(run.kind, {}, ...inline(run.lines.join('\n'))));
+      run = null;
+    };
+    for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+      if (!line.trim()) { close(); continue; }
+      const h = /^#{1,3}\s+(.*)$/.exec(line);
+      if (h) { close(); out.push(el('h3', {}, ...inline(h[1]))); continue; }
+      const hit = KINDS.map(([kind, re]) => [kind, re.exec(line)]).find(([, m]) => m);
+      const kind = hit ? hit[0] : 'p';
+      if (run && run.kind !== kind) close();
+      run = run || { kind, lines: [] };
+      run.lines.push(hit ? hit[1][1] : line);
+    }
+    close();
+    return out;
+  }
+  /** Its text; of a long one the first blocks, and the way to the rest. */
+  function textOf(p) {
+    const all = blocks(p.text);
+    const box = el('div', { className: 'text' });
+    let size = 0, n = 0;
+    while (n < all.length && (n === 0 || size + all[n].textContent.length < 900)) size += all[n++].textContent.length;
+    const cut = !openPosts.has(p.id) && p.text.length > 1200 && n < all.length;
+    box.append(...(cut ? all.slice(0, n) : all));
+    if (cut) box.append(button(T.readOn, () => { openPosts.add(p.id); render(); }, 'link', `on ${p.id}`));
+    return box;
+  }
+  // Kept between drawings, so that a picture does not flash when somebody leaves a heart.
+  const pictures = new Map();
+  function picture(p) {
+    if (!goodPic(p.pic)) return null;
+    let img = pictures.get(p.id);
+    if (!img || img.src !== p.pic) { img = new Image(); img.src = p.pic; pictures.set(p.id, img); }
+    img.alt = str(p.alt);
+    return img;
+  }
+
+  // ---- drawing
+  function foot(p) {
+    const all = marksOf(p);
+    const hearts = all.filter((m) => m.h).length;
+    const said = all.filter((m) => m.c.trim());
+    const own = all.find((m) => m.mine) || { h: false, c: '' };
+    const icon = () => { const t = document.createElement('template'); t.innerHTML = HEART; return t.content.firstChild; };
+    const parts = [];
+    const bar = el('div', { className: 'row' });
+    const heartsText = hearts === 1 ? T.hearts1 : fill(T.heartsN, { n: hearts });
+    if (me()) bar.append(el('button', { type: 'button', className: 'heart', focus: `heart ${p.id}`, 'aria-pressed': String(own.h), 'aria-label': `${own.h ? T.unheart : T.heart}, ${heartsText}`, onclick: () => mark(p, { h: !own.h, c: own.c }) }, icon(), hearts ? String(hearts) : ''));
+    else if (hearts) bar.append(el('span', { className: 'heart', role: 'img', 'aria-label': heartsText }, icon(), String(hearts)));
+    if (!board.readOnly) {
+      bar.append(el('span', { className: 'grow' }), button(T.edit, () => openEditor(p, false), 'link', `edit ${p.id}`),
+        button(sure === `del ${p.id}` ? T.removeSure : T.remove, () => twice(`del ${p.id}`, () => remove(p)), sure === `del ${p.id}` ? 'link danger' : 'link', `del ${p.id}`));
+    }
+    if (bar.childNodes.length) parts.push(bar);
+    if (said.length) {
+      const few = openReplies.has(p.id) || said.length <= 4 ? said : said.slice(-3);
+      parts.push(el('ul', { className: 'replies' }, ...few.map((m) => el('li', {}, el('b', {}, m.mine ? T.you : m.name), m.at && el('span', { className: 's t-muted' }, ` · ${when(m.at)}`), el('div', {}, m.c),
+        m.mine && el('div', { className: 'row' }, button(T.change, () => { replies.set(p.id, m.c); render(); const f = document.querySelector(`[data-focus="reply ${CSS.escape(p.id)}"]`); if (f) f.focus(); }, 'link', `change ${p.id}`), button(T.takeBack, () => mark(p, { h: own.h, c: '' }), 'link danger', `back ${p.id}`))))));
+      if (few.length < said.length) parts.push(button(fill(T.allReplies, { n: said.length }), () => { openReplies.add(p.id); render(); }, 'link'));
+    }
+    if (me() && (!own.c || replies.has(p.id))) {
+      const field = el('input', { className: 't-field', maxLength: 240, placeholder: T.reply, 'aria-label': `${T.reply}: ${nameOf(p)}`, value: replies.get(p.id) || '', focus: `reply ${p.id}`, autocomplete: 'off' });
+      field.addEventListener('input', () => replies.set(p.id, field.value));
+      const form = el('form', { className: 'reply' }, field, el('button', { type: 'submit', className: 't-button', focus: `send ${p.id}` }, T.send));
+      form.addEventListener('submit', (e) => { e.preventDefault(); if (field.value.trim()) mark(p, { h: own.h, c: field.value.trim() }, () => replies.delete(p.id)); });
+      parts.push(form);
+    }
+    return parts;
+  }
+  function remove(p) {
+    change((s) => ({ ...s, posts: s.posts.filter((x) => x.id !== p.id) }));
+    // Its hearts and replies go too; only the owner may do that, and for anybody else they stay unseen.
+    if (knows() && ((board.marks || {})[p.id] || []).length) board.clearMarks(p.id).catch(() => {});
+  }
+  const postOf = (p) => el('article', { className: 'post' },
+    el('p', { className: 'date' }, when(p.at), p.edited ? ` · ${T.edited}` : ''), p.title.trim() && el('h2', {}, p.title), picture(p), p.text.trim() && textOf(p), ...foot(p));
+
+  function settings() {
+    const name = el('input', { className: 't-field', value: view.title, maxLength: 80, 'aria-label': T.blogName, placeholder: T.blogName, focus: 'name' });
+    const about = el('input', { className: 't-field', value: view.about, maxLength: 200, 'aria-label': T.blogAbout, placeholder: T.blogAbout, focus: 'about' });
+    const form = el('form', { className: 'about' }, name, about, el('div', {}, el('button', { type: 'submit', className: 't-button' }, T.save)), el('p', { className: 's t-muted' }, T.who1), el('p', { className: 's t-muted' }, T.who2));
+    form.addEventListener('submit', (e) => { e.preventDefault(); settingsOpen = false; const v = { title: name.value.trim(), about: about.value.trim() }; change((s) => ({ ...real(s), ...v })).then((ok) => { if (ok) toast(T.saved); else settingsOpen = true; render(); }); });
+    const box = el('details', { open: settingsOpen }, el('summary', { focus: 'settings' }, T.settings), form);
+    box.addEventListener('toggle', () => { settingsOpen = box.open; });
+    return box;
+  }
+  let settingsOpen = false;
+
+  function drawBlog() {
+    if (!loaded) return;
+    if (editor) { if (!editor.node.isConnected) $('blog').replaceChildren(editor.node); return; }
+    // The blog's name and line are being typed: a redraw would take them back.
+    const active = document.activeElement;
+    if (active && active.matches('.about .t-field')) return;
+    const focus = active && active.dataset ? active.dataset.focus : '';
+    const range = focus && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
+    const may = !board.readOnly;
+    const tags = [...new Set(view.posts.flatMap(tagsOf))].slice(0, 12);
+    if (tag && !tags.includes(tag) && !view.posts.some((p) => tagsOf(p).includes(tag))) tag = '';
+    const posts = view.posts.filter((p) => !tag || tagsOf(p).includes(tag));
+    const used = Math.round((bytes(view) / MAX_BYTES) * 100);
+    const parts = [
+      el('header', { className: 'head' }, el('div', { className: 'grow' }, el('h1', {}, view.title.trim() || T.name), view.about.trim() && el('p', {}, view.about)), may && button(T.write, () => openEditor(null, false), 't-button t-primary', 'write')),
+      may && view.example === true && el('p', { className: 'note' }, T.example, ' ', button(T.startEmpty, () => change(real), 'link', 'empty')),
+      may && used >= 70 && el('p', { className: 'note' }, fill(T.room, { n: used })),
+      knows() && !me() && view.posts.length > 0 && el('p', { className: 'note' }, T.unnamed),
+      may && view.drafts.length > 0 && el('div', {}, el('p', { className: 't-label' }, T.drafts), ...view.drafts.map((d) => el('div', { className: 'row' }, button(nameOf(d), () => openEditor(d, true), 'link grow cut', `draft ${d.id}`),
+        button(sure === `drop ${d.id}` ? T.removeSure : T.remove, () => twice(`drop ${d.id}`, () => change((s) => ({ ...s, drafts: s.drafts.filter((x) => x.id !== d.id) }))), 'link danger', `drop ${d.id}`)))),
+      tags.length > 1 && el('div', { className: 'row' }, ...['', ...tags].map((t) => el('button', { type: 'button', className: 'chip', 'aria-pressed': String(t === tag), focus: `tag ${t}`, onclick: () => { tag = t; shown = PAGE; render(); } }, t ? `#${t}` : T.all))),
+      view.posts.length === 0 && el('div', { className: 't-empty' }, el('strong', {}, T.emptyTitle), el('span', {}, may ? T.firstText : T.emptyRead)),
+      posts.length > 0 && el('div', { className: 'posts' }, ...posts.slice(0, shown).map(postOf)),
+      posts.length > shown && el('div', {}, button(T.older, () => { shown += PAGE; render(); }, 't-button', 'older')),
+      may && settings(),
+    ];
+    $('blog').replaceChildren(...parts.filter(Boolean));
+    if (focus) {
+      const again = [...$('blog').querySelectorAll('[data-focus]')].find((n) => n.dataset.focus === focus);
+      if (again) { again.focus({ preventScroll: true }); if (range && range[0] !== null) again.setSelectionRange(...range); }
+    }
+  }
+  const bytes = (v) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+  function drawCover() {
+    const [first, ...rest] = view.posts;
+    $('empty').hidden = !loaded || Boolean(first);
+    $('empty-title').textContent = T.emptyTitle;
+    $('empty-text').textContent = board.readOnly ? T.emptyRead : T.emptyText;
+    $('line').textContent = first ? nameOf(first) : loaded ? T.emptyTitle : '';
+    $('new').hidden = !first;
+    $('older').replaceChildren();
+    $('more').hidden = true;
+    if (!first) return;
+    const all = marksOf(first);
+    const hearts = all.filter((m) => m.h).length, said = all.filter((m) => m.c.trim()).length;
+    const meta = [when(first.at), hearts && (hearts === 1 ? T.hearts1 : fill(T.heartsN, { n: hearts })), said && (said === 1 ? T.replies1 : fill(T.repliesN, { n: said }))].filter(Boolean).join(' · ');
+    const img = picture(first);
+    $('new').className = `new t-cover${img ? '' : ' wordy'}`;
+    $('new').replaceChildren(...[img, first.title.trim() && el('b', {}, first.title), first.text.trim() && el('p', {}, untagged(plain(first.text))), el('span', { className: 's t-muted cut' }, meta)].filter(Boolean));
+    // As many titles as fit whole.
+    const rows = rest.slice(0, 3).map((p) => el('li', { className: 't-row' }, el('span', { className: 'cut grow' }, nameOf(p)), el('span', { className: 's t-muted' }, when(p.at))));
+    $('older').replaceChildren(...rows);
+    const pad = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+    let n = rows.length;
+    const more = () => { $('more').hidden = n === rest.length; $('more').textContent = fill(T.more, { n: rest.length - n }); };
+    const end = () => ($('more').hidden ? (n ? $('older') : $('new')) : $('more')).getBoundingClientRect().bottom;
+    more();
+    while (n > 0 && end() > window.innerHeight - pad + 1) { rows[--n].remove(); more(); }
+    if (n === 0 && end() > window.innerHeight - pad + 1) $('more').hidden = true;
+  }
+
+  // Someone else's heart may arrive between a press and its release: drawing then would take the button
+  // away from under the finger, so it waits for the release.
+  let pressing = false;
+  let waiting = false;
+  function released() { setTimeout(() => { pressing = false; if (waiting) render(); }, 0); }
+  document.addEventListener('pointerdown', () => { pressing = true; });
+  document.addEventListener('pointerup', released);
+  document.addEventListener('pointercancel', released);
+  function render() {
+    if (pressing) { waiting = true; return; }
+    waiting = false;
+    if (COVER) drawCover(); else drawBlog();
+  }
+
+  /** Who only reads, such as someone who put this blog on their board, gets a new post into Today for two days. */
+  let said = null;
+  function sayNow() {
+    if (typeof board.setNow !== 'function') return;
+    const p = view.posts[0];
+    const until = p && p.at ? new Date(Date.parse(p.at) + 2 * 864e5) : null;
+    const on = board.readOnly && view.example !== true && until && until > new Date() && Date.parse(p.at) <= Date.now() + 60000;
+    const room = 80 - fill(T.now, { t: '' }).length;
+    const t = p ? nameOf(p).replace(/\s+/g, ' ') : '';
+    const lines = on ? [{ text: fill(T.now, { t: [...t].length > room - 1 ? `${[...t].slice(0, Math.floor(room / 2)).join('').trimEnd()}…` : t }).slice(0, 80), until }] : [];
+    const key = JSON.stringify(lines);
+    if (key === said) return;
+    said = key;
+    board.setNow(lines).catch((err) => console.error(err.message));
+  }
+
+  // ---- writing
+  /** The picture as a small JPEG: drawn anew, so the place and the camera a photo carries are left behind. */
+  async function shrink(file) {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    let url = '';
+    for (const [side, quality] of [[1280, 0.8], [1100, 0.72], [960, 0.66], [800, 0.6], [640, 0.55], [480, 0.5]]) {
+      const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * k));
+      canvas.height = Math.max(1, Math.round(bitmap.height * k));
+      const c = canvas.getContext('2d');
+      c.fillStyle = 'white';
+      c.fillRect(0, 0, canvas.width, canvas.height);
+      c.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      url = canvas.toDataURL('image/jpeg', quality);
+      if (url.length <= PIC_CHARS) break;
+    }
+    bitmap.close();
+    return url;
+  }
+  function openEditor(from, isDraft) {
+    const base = from && !isDraft ? from : null;         // the published post being changed
+    const id = from ? from.id : newId();
+    let pic = from && goodPic(from.pic) ? from.pic : '';
+    let busy = false;
+    let replace = false;
+    let seen = base ? JSON.stringify([base.title, base.text, base.pic]) : '';
+    const title = el('input', { className: 't-field title', maxLength: 140, placeholder: T.title, 'aria-label': T.title, value: from ? from.title : '', autocomplete: 'off' });
+    const text = el('textarea', { className: 't-field', placeholder: T.text, 'aria-label': T.text, value: from ? from.text : '', maxLength: 20000 });
+    const alt = el('input', { className: 't-field', maxLength: 200, placeholder: T.alt, 'aria-label': T.alt, value: from ? str(from.alt) : '', autocomplete: 'off' });
+    const file = el('input', { type: 'file', accept: 'image/*', hidden: true });
+    const picRow = el('div', { className: 'pic' });
+    const actions = el('div', { className: 'row' });
+    const state = () => JSON.stringify([title.value, text.value, alt.value, pic]);
+    const first = state();
+    function drawPic() {
+      picRow.replaceChildren(...(pic ? [el('img', { src: pic, alt: '' }), alt, button(T.otherPic, () => file.click()), button(T.dropPic, () => { pic = ''; drawPic(); }, 'link danger')] : [button(T.addPic, () => file.click())]), file);
+    }
+    file.addEventListener('change', async () => {
+      const chosen = file.files[0];
+      file.value = '';
+      if (!chosen) return;
+      try { pic = await shrink(chosen); drawPic(); } catch { toast(T.picFail, true); }
+    });
+    function drawActions() {
+      const main = el('button', { type: 'submit', className: 't-button t-primary', disabled: busy }, busy ? T.saving : base ? T.save : T.publish);
+      const drop = button(sure === 'cancel' ? T.cancelSure : T.cancel, () => (state() === first ? close() : twice('cancel', close, () => editor && editor.drawActions())), 'link');
+      actions.replaceChildren(...[main, !base && button(T.keepDraft, () => store(true)), drop].filter(Boolean));
+      if (busy) for (const b of actions.children) b.disabled = true;
+    }
+    function close() { sure = ''; clearTimeout(sureTimer); editor = null; render(); window.scrollTo(0, 0); }
+    async function store(asDraft) {
+      if (busy) return;
+      if (!title.value.trim() && !text.value.trim() && !pic) { toast(T.nothing, true); return; }
+      const there = base && view.posts.find((p) => p.id === id);
+      const now = there ? JSON.stringify([there.title, there.text, there.pic]) : seen;
+      if (now !== seen && !replace) { replace = true; seen = now; toast(T.meanwhile, true); return; }
+      const post = { id, at: base ? base.at : new Date().toISOString(), title: title.value.trim(), text: text.value.trim() };
+      if (pic) { post.pic = pic; if (alt.value.trim()) post.alt = alt.value.trim(); }
+      if (base) post.edited = new Date().toISOString();
+      // The first thing of one's own takes the place of the example.
+      const fn = (all) => {
+        const own = real(all);
+        const drafts = own.drafts.filter((d) => d.id !== id);
+        return asDraft ? { ...own, drafts: [post, ...drafts] } : { ...own, drafts, posts: [post, ...own.posts.filter((p) => p.id !== id)] };
+      };
+      if (bytes(fn(view)) > MAX_BYTES) { toast(T.tooBig, true); return; }
+      busy = true;
+      drawActions();
+      const ok = await change(fn);
+      busy = false;
+      if (!ok) { drawActions(); return; }
+      tag = '';
+      close();
+      toast(asDraft || base ? T.saved : T.published);
+    }
+    const form = el('form', { className: 'editor' }, el('h1', {}, base ? T.editPost : T.newPost), title, text, el('p', { className: 's t-muted' }, T.textHelp), picRow, el('p', { className: 's t-muted' }, T.audience), actions, !base && el('p', { className: 's t-muted' }, T.draftHint));
+    form.addEventListener('submit', (e) => { e.preventDefault(); store(false); });
+    title.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); text.focus(); } });
+    editor = { node: form, drawActions };
+    drawPic();
+    drawActions();
+    render();
+    window.scrollTo(0, 0);
+    text.focus();
+  }
+
+  // On somebody's page the board keeps this frame from the pointer until "Press to use". Chromium then goes on sending
+  // the wheel past the frame until something in it is laid out anew, so the blog would not scroll: as the pointer
+  // comes in, the page grows or shrinks by one pixel.
+  let odd = false;
+  const nudge = () => { odd = !odd; $('blog').style.paddingBottom = odd ? '25px' : ''; };
+  if (!COVER) for (const type of ['pointerenter', 'pointerdown']) document.documentElement.addEventListener(type, nudge);
+
+  board.onData((data) => { loaded = true; view = normalize(data); render(); sayNow(); });
+  if (typeof board.onPeople === 'function') board.onPeople(render);
+  if (typeof board.onMarks === 'function') board.onMarks(render);
+  if (COVER) window.addEventListener('resize', render);
+</script>
+</body>
+</html>

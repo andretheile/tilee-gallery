@@ -1,0 +1,68 @@
+{
+  "example": true,
+  "title": "Small days",
+  "about": "Notes from the lake, the kitchen and the train in between.",
+  "posts": [
+    {
+      "id": "lake",
+      "at": "@today-1d 20:14",
+      "title": "The lake had it to itself",
+      "pic": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 450' width='800' height='450'><defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='rgb(38,58,104)'/><stop offset='.6' stop-color='rgb(226,132,104)'/><stop offset='1' stop-color='rgb(250,206,140)'/></linearGradient><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='rgb(238,170,128)'/><stop offset='1' stop-color='rgb(34,54,92)'/></linearGradient></defs><rect width='800' height='300' fill='url(%23s)'/><circle cx='520' cy='236' r='34' fill='rgb(255,238,196)'/><path d='M0 262 L130 160 L230 236 L350 128 L500 262 L620 190 L800 270 V300 H0Z' fill='rgb(84,74,116)'/><path d='M0 288 Q200 250 400 284 T800 276 V300 H0Z' fill='rgb(36,42,70)'/><rect y='298' width='800' height='152' fill='url(%23w)'/><path d='M486 318 h70 M470 340 h98 M496 364 h50 M480 390 h84' stroke='rgb(255,232,186)' stroke-width='5' stroke-linecap='round' opacity='.7'/><path d='M150 380 q60 26 124 0 l-14 24 h-94z' fill='rgb(24,28,48)'/><path d='M212 380 v-66 l40 56z' fill='rgb(250,236,214)'/></svg>",
+      "alt": "A small sailing boat on a lake at sunset",
+      "text": "Walked down after dinner and there was **one boat** out, not moving at all. I stayed until the light was gone.\n\nNobody took a phone out. I only did it for you, once.\n\n#lake #evenings"
+    },
+    {
+      "id": "bread",
+      "at": "@today-4d 11:30",
+      "title": "Loaf number seven",
+      "pic": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 450' width='800' height='450'><rect width='800' height='450' fill='rgb(233,220,200)'/><rect y='300' width='800' height='150' fill='rgb(176,128,88)'/><path d='M0 340 H800 M0 392 H800' stroke='rgb(152,106,70)' stroke-width='4'/><ellipse cx='400' cy='346' rx='262' ry='26' fill='rgb(120,80,52)' opacity='.5'/><path d='M150 330 Q150 150 400 146 Q650 150 650 330 Q400 366 150 330Z' fill='rgb(196,122,60)'/><path d='M176 306 Q190 170 400 166 Q610 170 624 306' fill='none' stroke='rgb(224,160,92)' stroke-width='18' stroke-linecap='round'/><path d='M270 206 Q310 250 290 310 M380 188 Q422 244 400 318 M492 194 Q532 246 510 312' fill='none' stroke='rgb(250,226,184)' stroke-width='16' stroke-linecap='round'/></svg>",
+      "alt": "A loaf of bread with three cuts on a wooden table",
+      "text": "It finally rose. What I changed:\n\n- a warmer spot, on top of the fridge\n- *less* flour while folding\n- twenty more minutes with the lid on\n\n> A loaf is ready when it sounds hollow, not when the clock says so.\n\n#kitchen"
+    },
+    {
+      "id": "train",
+      "at": "@today-9d 08:05",
+      "title": "",
+      "text": "Someone on the 7:52 is learning the accordion from a book. Without the accordion. #train"
+    },
+    {
+      "id": "start",
+      "at": "@today-16d 19:40",
+      "title": "Why I started this",
+      "text": "I wanted a place for things that are too small for a letter and too nice to forget. No numbers to chase, just a few people reading along.\n\nIf you know me, leave a reply."
+    }
+  ],
+  "drafts": [
+    {
+      "id": "d1",
+      "at": "@today-2d 22:10",
+      "title": "Three walks under an hour",
+      "text": "1. Round the lake\n2. "
+    }
+  ],
+  "marks": {
+    "lake": [
+      {
+        "name": "Priya",
+        "h": true,
+        "c": "I know exactly which bench you sat on."
+      },
+      {
+        "name": "Kwame",
+        "h": true
+      },
+      {
+        "name": "Aylin",
+        "h": true,
+        "c": "Next time ring my bell!"
+      }
+    ],
+    "bread": [
+      {
+        "name": "Mateo",
+        "h": true,
+        "c": "Hollow sound confirmed. Send some."
+      }
+    ]
+  }
+}
