@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 3, "h": 3 },
+  "tags": ["lend", "borrow", "swap", "give-away", "neighbours", "sharing", "library-of-things", "club", "community", "shared", "people", "group"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Swap and lend",
+    "description": "For neighbours, a club or friends: everyone puts their own things on one shelf, to lend, give away or swap, and sees who has what right now. Ask with a tap, the owner hands it over, and Today reminds you to bring it back. Looking for something? Ask the group. It also works for you alone, to remember who has your drill. Share it to view and let it know its people. Everyone sees who has what; no addresses or phone numbers."
+  },
+  "de": {
+    "title": "Leihen und Tauschen",
+    "description": "Für Nachbarschaft, Verein oder Freunde: Alle stellen ihre eigenen Sachen in ein Regal, zum Leihen, Verschenken oder Tauschen, und sehen, wer was gerade hat. Mit einem Tipp anfragen, die Besitzerin oder der Besitzer übergibt, und Heute erinnert ans Zurückbringen. Du suchst etwas? Frag die Runde. Auch für dich allein, damit du weißt, wer deine Bohrmaschine hat. Teil es zum Ansehen und mach es mit seinen Menschen bekannt. Alle sehen, wer was hat; keine Adressen oder Telefonnummern."
+  }
+}

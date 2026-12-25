@@ -1,0 +1,19 @@
+{
+  "example": true,
+  "things": [
+    { "id": "e1", "owner": "Aylin", "kind": "lend", "type": "tools", "name": "Cordless drill", "note": "With a box of bits. Please charge it before it comes back.", "added": "@today-1d" },
+    { "id": "e2", "owner": "Mateo", "kind": "lend", "type": "outdoor", "name": "Tent for four", "note": "Dry it before you fold it.", "added": "@today-30d", "with": "Priya", "since": "@today-2d", "until": "@today+4d" },
+    { "id": "e3", "owner": "Kwame", "kind": "give", "type": "kids", "name": "Box of wooden blocks", "note": "Ours are too big for them now.", "added": "@today-2d" },
+    { "id": "e4", "owner": "Hannah", "kind": "lend", "type": "kitchen", "name": "Waffle iron", "note": "", "added": "@today-20d", "with": "Jonas", "since": "@today-3d", "until": "@today+1d" },
+    { "id": "e5", "owner": "Sofia", "kind": "swap", "type": "garden", "name": "Tomato seedlings", "note": "For herbs or strawberries.", "added": "@today-4d" },
+    { "id": "e6", "owner": "Tomasz", "kind": "lend", "type": "wheels", "name": "Cargo bike", "note": "Two locks, both in the basket.", "added": "@today-5d" },
+    { "id": "e7", "owner": "Lena", "kind": "lend", "type": "party", "name": "String lights, 20 m", "note": "", "added": "@today-9d" },
+    { "id": "e8", "owner": "Priya", "kind": "swap", "type": "books", "name": "Six crime novels", "note": "For anything I have not read.", "added": "@today-11d" },
+    { "id": "e9", "owner": "Jonas", "kind": "lend", "type": "tools", "name": "Long ladder", "note": "It takes two to carry.", "added": "@today-40d", "with": "Tomasz", "since": "@today-6d", "until": "" },
+    { "id": "e10", "owner": "Aylin", "kind": "give", "type": "home", "name": "Reading chair", "note": "", "added": "@today-12d", "with": "Lena", "since": "@today-5d" }
+  ],
+  "wants": [
+    { "id": "s1", "owner": "Lena", "name": "A cake tin with a hole", "note": "For Saturday", "have": ["Hannah"] },
+    { "id": "s2", "owner": "Kwame", "name": "Somebody's old sledge", "note": "", "have": [] }
+  ]
+}
