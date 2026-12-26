@@ -1,0 +1,1883 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      p,
+      h1,
+      h2,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+      ul {
+        list-style: none;
+      }
+      .s {
+        font-size: var(--t-s);
+      }
+      .cut {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* The two sides are blue and orange in every look: everybody can tell them apart, and neither is the good one. */
+      :root {
+        --a: color-mix(in srgb, #1287a5 80%, var(--board-fg));
+        --b: color-mix(in srgb, #d8690a 80%, var(--board-fg));
+      }
+      :root[data-view='cover'] .open,
+      :root[data-view='open'] .cover {
+        display: none;
+      }
+      :root[data-view='cover'] body {
+        padding: var(--board-gap, 16px);
+        display: flex;
+      }
+      .cover {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .coin {
+        flex: none;
+        position: relative;
+        width: var(--d, 150px);
+        height: var(--d, 150px);
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        perspective: 700px;
+        cursor: pointer;
+      }
+      .coin .disc {
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+        transition: transform 1.5s cubic-bezier(0.2, 0.75, 0.25, 1);
+      }
+      .side {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 2px;
+        padding: 12%;
+        border-radius: 50%;
+        backface-visibility: hidden;
+        text-align: center;
+        font-weight: 700;
+        line-height: 1.15;
+        font-size: calc(var(--d, 150px) * 0.108);
+        overflow-wrap: anywhere;
+        box-shadow:
+          inset 0 0 0 calc(var(--d, 150px) * 0.045) rgb(255 255 255 / 0.28),
+          0 8px 24px rgb(0 0 0 / 0.2);
+        color: var(--board-surface);
+      }
+      .side.a {
+        background: var(--a);
+      }
+      .side.b {
+        background: var(--b);
+        transform: rotateX(180deg);
+      }
+      .side.q {
+        background: var(--board-muted);
+        font-size: calc(var(--d, 150px) * 0.36);
+      }
+      .side small {
+        font-size: 0.8em;
+        font-weight: 600;
+        opacity: 0.9;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .coin .disc {
+          transition: none;
+        }
+      }
+
+      :root[data-view='open'] body {
+        overflow: auto;
+      }
+      .open {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 14px 18px 26px;
+      }
+      .pick {
+        display: flex;
+        gap: 7px;
+        overflow-x: auto;
+        margin: 0 -18px 14px;
+        padding: 0 18px;
+        scrollbar-width: none;
+      }
+      .pick .t-button {
+        flex: none;
+      }
+      .pick [aria-pressed='true'] {
+        background: var(--board-fg);
+        color: var(--board-surface);
+        border-color: var(--board-fg);
+      }
+      .pick .dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        margin-left: 7px;
+        border-radius: 50%;
+        background: var(--board-accent);
+      }
+      .pick [aria-pressed='true'] .dot {
+        background: currentColor;
+      }
+      .head {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+      }
+      .head h1 {
+        flex: 1;
+        min-width: 0;
+      }
+      .pen {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        margin: -6px -10px 0 0;
+        border: 0;
+        background: none;
+        color: var(--board-muted);
+        cursor: pointer;
+      }
+      .pen svg {
+        width: 20px;
+        height: 20px;
+      }
+      .pen:hover {
+        color: var(--board-fg);
+      }
+      .ask {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+        padding: 8px 8px 8px 14px;
+        border-radius: calc(var(--t-radius) * 1.3);
+        background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+      }
+      .ask p {
+        flex: 1;
+        min-width: 0;
+        font-weight: 600;
+        line-height: 1.25;
+      }
+      .fault {
+        color: var(--board-danger);
+      }
+      .fault:empty {
+        display: none;
+      }
+      .plain,
+      .gone {
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--board-muted);
+        font: inherit;
+        font-size: var(--t-s);
+        text-align: left;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+      .gone {
+        color: var(--board-danger);
+        text-decoration: none;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(23px, 5vw, 32px);
+        line-height: 1.12;
+        letter-spacing: -0.015em;
+        text-wrap: balance;
+      }
+      .two {
+        display: grid;
+        gap: 22px 36px;
+        margin-top: 18px;
+      }
+      @media (min-width: 720px) {
+        .two {
+          grid-template-columns: 250px minmax(0, 1fr);
+        }
+      }
+      .today {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        text-align: center;
+      }
+      @media (max-width: 719px) {
+        .today {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          text-align: left;
+          justify-items: start;
+        }
+        .today .coin {
+          --d: 128px;
+        }
+        .today .rate {
+          grid-column: 1 / -1;
+          width: 100%;
+        }
+      }
+      .rate {
+        width: 100%;
+      }
+      .ends {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 4px;
+      }
+      .ten {
+        display: grid;
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+        gap: 3px;
+        margin-top: 6px;
+      }
+      .ten button {
+        height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: 7px;
+        background: color-mix(in srgb, var(--board-muted) 14%, var(--board-surface));
+        color: inherit;
+        font: inherit;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      .ten button:hover {
+        background: color-mix(in srgb, var(--board-muted) 30%, var(--board-surface));
+      }
+      .verdict {
+        font-size: clamp(18px, 3.4vw, 22px);
+        font-weight: 650;
+        line-height: 1.25;
+        text-wrap: balance;
+      }
+      .verdict em {
+        font-style: normal;
+        font-variant-numeric: tabular-nums;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 250px;
+        margin-top: 8px;
+      }
+      canvas.quiet {
+        height: 128px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        font-size: var(--t-s);
+      }
+      .legend span {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .legend i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-top: 12px;
+      }
+      .people,
+      .known {
+        margin-top: 26px;
+      }
+      .people h2,
+      .known h2 {
+        font-size: var(--t-m);
+        font-weight: 650;
+        margin-bottom: 4px;
+      }
+      .person {
+        display: grid;
+        grid-template-columns: 76px minmax(0, 1fr) 118px;
+        gap: 10px;
+        align-items: center;
+        width: 100%;
+        min-height: 52px;
+        padding: 4px 0;
+        border: 0;
+        border-top: 1px solid var(--board-border);
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .person canvas {
+        height: 40px;
+        margin: 0;
+      }
+      .person[aria-pressed='true'] b {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        text-decoration-thickness: 2px;
+      }
+      .person .s {
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+      .way {
+        height: 8px;
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--board-muted) 18%, var(--board-surface));
+        overflow: hidden;
+      }
+      .way span {
+        display: block;
+        height: 100%;
+        border-radius: 4px;
+        background: var(--board-muted);
+      }
+      .join {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 14px;
+        padding: 12px 0;
+        border-top: 1px solid var(--board-border);
+      }
+      .fact {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        width: 100%;
+        min-height: 52px;
+        padding: 9px 0;
+        border: 0;
+        border-top: 1px solid var(--board-border);
+        background: none;
+        color: inherit;
+        font: inherit;
+        line-height: 1.3;
+        text-align: left;
+        cursor: pointer;
+      }
+      .fact i {
+        flex: none;
+        width: 13px;
+        height: 13px;
+        margin-top: 4px;
+        border-radius: 50%;
+        border: 2px solid var(--board-muted);
+      }
+      .fact i[style*='var'] {
+        border-color: transparent;
+      }
+      .fact b,
+      .fact span span {
+        display: block;
+      }
+      .fact:hover b,
+      .fact[aria-pressed='true'] b {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .first {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 8vh 0 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .ideas {
+        display: flex;
+        flex-direction: column;
+      }
+      .idea {
+        min-height: 52px;
+        padding: 8px 0;
+        border: 0;
+        border-top: 1px solid var(--board-border);
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+      .idea:last-child {
+        border-bottom: 1px solid var(--board-border);
+      }
+      .idea:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .words {
+        flex: 1;
+        min-width: 0;
+      }
+      .main {
+        margin: 2px 0 6px;
+        font-size: 17px;
+        font-weight: 650;
+        line-height: 1.25;
+      }
+      .now {
+        color: var(--board-accent);
+        font-weight: 650;
+      }
+      .cover > .cut {
+        flex: 1;
+      }
+      .words .cut {
+        font-weight: 650;
+      }
+      .note {
+        margin-top: 14px;
+        padding: 11px 14px;
+        border-radius: var(--t-radius);
+        background: color-mix(in srgb, var(--board-muted) 10%, var(--board-surface));
+        font-size: var(--t-s);
+        line-height: 1.45;
+      }
+      dialog {
+        width: min(460px, calc(100vw - 24px));
+        max-height: calc(100vh - 24px);
+        padding: 0;
+        border: 0;
+        border-radius: calc(var(--t-radius) * 2);
+        background: var(--board-surface);
+        color: var(--board-fg);
+        box-shadow: 0 20px 70px rgb(0 0 0 / 0.35);
+      }
+      dialog:focus {
+        outline: none;
+      }
+      dialog::backdrop {
+        background: rgb(0 0 0 / 0.4);
+      }
+      .sheet {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 18px;
+      }
+      .sheet h2 {
+        font-size: 18px;
+        line-height: 1.25;
+      }
+      .sheet label,
+      .sheet legend {
+        font-size: var(--t-s);
+      }
+      .sheet .t-field {
+        width: 100%;
+        margin-top: 4px;
+      }
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+      }
+      legend {
+        padding: 0;
+        margin-bottom: 6px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chip {
+        position: relative;
+      }
+      .chip input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+      .chip span {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 6px 14px;
+        border: 1px solid var(--board-border);
+        border-radius: var(--t-pill, 999px);
+      }
+      .chip input:checked + span {
+        background: var(--board-fg);
+        border-color: var(--board-fg);
+        color: var(--board-surface);
+        font-weight: 650;
+      }
+      .chip input:focus-visible + span {
+        outline: 2px solid var(--board-accent);
+        outline-offset: 2px;
+      }
+      .sheet {
+        max-height: calc(100vh - 24px);
+      }
+      .within {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin: 0 -18px -14px;
+        padding: 2px 18px 16px;
+      }
+      .foot {
+        flex: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin: 0 -18px -18px;
+        padding: 12px 18px;
+        background: var(--board-surface);
+        border-top: 1px solid var(--board-border);
+      }
+      .all {
+        max-height: 52vh;
+        overflow-y: auto;
+        margin: 0 -18px;
+        padding: 0 18px;
+      }
+      .all li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 6px 0;
+        border-top: 1px solid var(--board-border);
+      }
+      .all li > span {
+        flex: 1;
+        min-width: 0;
+      }
+      .all li > span span {
+        display: block;
+      }
+      .all .t-field {
+        flex: none;
+        width: 118px;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cover" id="cover"></div>
+    <div class="open" id="open"></div>
+    <dialog id="sheet"></dialog>
+    <script>
+      // Lab of one: does it really work for you? A coin decides each day which of two ways to live, so that habit, mood and weekend
+      // cannot fool you. How it stands stays hidden until the agreed days are over; then the page says what is true for you, and keeps it.
+      //
+      // Data (dataVersion 1):
+      // { "tests": [ { "id", "ask": the question, "a": the one way, "b": the other way, "rate": what is rated from 1 (bad) to 10 (good),
+      //                "when": "same" (rated in the evening of the day) or "next" (the morning after), "long": how many rated days until the answer, 28 when left out,
+      //                "people": ["me" (whoever the tile belongs to), "#<id>" (somebody the board knows), or a plain name (somebody without a board)],
+      //                "days": [ { "day": YYYY-MM-DD, "who": as in people, "side": "a" | "b", "value"?: 1 to 10, "off"?: true when it could not be kept that day } ],
+      //                "seen"?: { who: the day the answer was looked at }, "more"?: { who: further days } } ] }
+      // { "example": true } shows made-up tests, which the page makes itself.
+      //
+      // For the assistant: turn a question such as "Does coffee ruin my sleep?" into a test with two ways that take one day each and a rating that comes soon after. The coin is the
+      // page's and the person's: never enter a side yourself, and do not say how a test stands before its days are over. If another tile measures what is rated, enter that as "value".
+      // ---- what every one of these small pages needs
+      const lang = board.lang === 'de' ? 'de' : 'en',
+        LOCALE = board.locale || (lang === 'de' ? 'de-DE' : 'en-GB');
+      const COVER = document.documentElement.dataset.view === 'cover';
+      const TOUCH = matchMedia('(pointer: coarse)').matches,
+        STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const say = (d, e) => (lang === 'de' ? d : e);
+      const $ = (id) => document.getElementById(id);
+      const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
+      const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+      const newId = () => Math.random().toString(36).slice(2, 9);
+      /** An element: attributes that start with "on" are listeners, the rest are properties or attributes. */
+      function el(tag, attrs = {}, ...kids) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === undefined || v === null || v === false) continue;
+          if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+          else if (k in node && k !== 'style' && k !== 'list') node[k] = v;
+          else node.setAttribute(k, v === true ? '' : v);
+        }
+        node.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false));
+        return node;
+      }
+      /** Chance that comes out the same every time for the same seed. */
+      const chance = (seed) => {
+        let a = seed >>> 0;
+        return () => {
+          a = (a + 0x6d2b79f5) >>> 0;
+          let t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = () => iso(new Date());
+      const dateOf = (day) => {
+        const [y, m, d] = day.split('-').map(Number);
+        return new Date(y, m - 1, d, 12);
+      };
+      const plus = (day, n) => {
+        const d = dateOf(day);
+        d.setDate(d.getDate() + n);
+        return iso(d);
+      };
+      const fmtDay = (day, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat(LOCALE, o).format(dateOf(day));
+      /** A canvas as large as its box, sharp on every screen. */
+      function sized(canvas) {
+        const box = canvas.getBoundingClientRect(),
+          dpr = Math.min(3, devicePixelRatio || 1),
+          W = Math.round(box.width * dpr),
+          H = Math.round(box.height * dpr);
+        if (canvas.width !== W || canvas.height !== H) {
+          canvas.width = W;
+          canvas.height = H;
+        }
+        const g = canvas.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { g, w: box.width, h: box.height };
+      }
+      /** The board's colours as the canvas can use them. */
+      const colours = () => {
+        const s = getComputedStyle(document.documentElement);
+        return Object.fromEntries(
+          ['bg', 'surface', 'fg', 'muted', 'accent', 'border', 'success', 'warning', 'danger'].map((k) => [k, s.getPropertyValue(`--board-${k}`).trim()]),
+        );
+      };
+      const T = say(
+        {
+          flip: 'Münze werfen',
+          today: 'Heute',
+          decided: 'Die Münze hat entschieden. So kann dich weder Laune noch Wochenende täuschen.',
+          toFlip: 'Tipp auf die Münze. Sie entscheidet, was heute gilt.',
+          toFlipShort: 'Münze werfen',
+          notYet: 'Die Münze ist heute noch nicht gefallen.',
+          nextMorning: 'Morgen früh fragt die Kachel, wie es war.',
+          thisEvening: 'Heute Abend fragt die Kachel, wie es war.',
+          rate: '{r}, von 1 bis 10?',
+          rateOf: 'Wie war der Tag',
+          of10: '{n} von 10',
+          bad: 'schlecht',
+          good: 'gut',
+          yesterday: '{d}: {s}',
+          off: 'Heute ging es nicht',
+          onAgain: 'Es geht doch, der Tag zählt',
+          offShort: 'zählt nicht',
+          for: 'Für {n}',
+          soFar: '{n} von {long} Tagen',
+          hidden: 'Jeder Punkt ist ein Tag. Welche Farbe er hat, bleibt bis zum Schluss verborgen, damit du dich nicht selbst beeinflusst.',
+          peek: 'Trotzdem nachsehen',
+          hide: 'Wieder verbergen',
+          now: 'Im Moment:',
+          ready: 'Die Antwort ist da.',
+          readyShort: 'Antwort da',
+          reveal: 'Die Antwort ansehen',
+          over: '{n} Tage sind vorbei. Was die Münze wusste, kannst du jetzt sehen.',
+          answer: 'Antwort',
+          goOn: '14 Tage weiter',
+          won: 'Das ist deine Seite der Münze.',
+          noneWon: 'Die Münze darf liegen bleiben.',
+          tooFew: 'Noch zu früh für eine Antwort.',
+          helps: '{s} tut dir besser. Das ist zu {p} sicher und macht etwa {d} aus.',
+          helpsOther: '{s} ist für {who} besser. Das ist zu {p} sicher und macht etwa {d} aus.',
+          maybe: 'Eher {s}, aber sicher ist das nicht ({p}).',
+          same: 'Es macht keinen Unterschied, den man merken würde.',
+          points: '{n} Punkte',
+          point: 'einen Punkt',
+          fool: 'Ohne Münze hättest du dich leicht getäuscht: Am Wochenende ist bei dir ohnehin alles um {n} besser. Das ist hier herausgerechnet.',
+          foolWeek: 'Ohne Münze hättest du dich leicht getäuscht: In der Woche ist bei dir ohnehin alles um {n} besser. Das ist hier herausgerechnet.',
+          others: 'Wer mitmacht, bekommt eine eigene Antwort',
+          join: 'Mitmachen',
+          joinText: 'Du bekommst eine eigene Münze. Wer die Kachel sieht, sieht auch deine Tage.',
+          nOf: '{n} von {long} Tagen',
+          none: 'kein Unterschied',
+          unsure: 'nicht sicher',
+          me: 'Ich',
+          somebody: 'Jemand',
+          known: 'Was du über dich weißt',
+          factBetter: 'macht etwa {d} aus ({r})',
+          factSame: 'macht keinen Unterschied',
+          factMaybe: 'eher „{s}“, aber nicht sicher',
+          allDays: 'Alle Tage',
+          allText: 'Hier kannst du richtigstellen, was falsch getippt war.',
+          skip: '10 Tage vorspulen',
+          skipNote: 'nur zum Ausprobieren, mit erfundenen Tagen',
+          mineText: 'Erfundene Versuche. Stell deine eigene Frage.',
+          own: 'Meine Frage',
+          look: 'Erfundene Versuche ansehen',
+          newTest: 'Neue Frage',
+          edit: 'Den Versuch ändern',
+          q: 'Was willst du wissen?',
+          a: 'Die eine Art',
+          b: 'Die andere Art',
+          r: 'Was bewertest du?',
+          when: 'Wann weißt du, wie es war?',
+          whenNext: 'am Morgen danach',
+          whenSame: 'am selben Abend',
+          howLong: 'Wie lange?',
+          days: '{n} Tage',
+          who: 'Wer ohne eigenes Board macht mit?',
+          whoPh: 'niemand, oder zum Beispiel Nina, Ben',
+          go: 'Beginnen',
+          done: 'Fertig',
+          cancel: 'Abbrechen',
+          remove: 'Versuch löschen',
+          removeSure: 'Wirklich löschen, mit {n} Tagen?',
+          failed: 'Das wurde nicht gespeichert. Versuch es noch einmal.',
+          empty: 'Was willst du über dich wissen?',
+          emptyText:
+            'Stell eine Frage mit zwei Möglichkeiten. Jeden Tag entscheidet eine Münze, welche gilt, und du bewertest den Tag. Nach ein paar Wochen weißt du es.',
+          coverTitle: 'Versuch an mir',
+        },
+        {
+          flip: 'Flip the coin',
+          today: 'Today',
+          decided: 'The coin has decided. So neither mood nor weekend can fool you.',
+          toFlip: 'Press the coin. It decides what holds today.',
+          toFlipShort: 'Flip the coin',
+          notYet: 'The coin has not fallen yet today.',
+          nextMorning: 'Tomorrow morning the tile asks how it was.',
+          thisEvening: 'This evening the tile asks how it was.',
+          rate: '{r}, from 1 to 10?',
+          rateOf: 'How was the day',
+          of10: '{n} of 10',
+          bad: 'bad',
+          good: 'good',
+          yesterday: '{d}: {s}',
+          off: 'It did not work today',
+          onAgain: 'It works after all, the day counts',
+          offShort: 'does not count',
+          for: 'For {n}',
+          soFar: '{n} of {long} days',
+          hidden: 'Every dot is a day. Its colour stays hidden until the end, so that you do not influence yourself.',
+          peek: 'Look anyway',
+          hide: 'Hide it again',
+          now: 'At the moment:',
+          ready: 'The answer is there.',
+          readyShort: 'answer is there',
+          reveal: 'Show the answer',
+          over: '{n} days are over. Now you can see what the coin knew.',
+          answer: 'Answer',
+          goOn: '14 more days',
+          won: 'This is your side of the coin.',
+          noneWon: 'The coin may rest.',
+          tooFew: 'Too early for an answer.',
+          helps: '{s} is better for you. That is {p} certain and makes about {d}.',
+          helpsOther: '{s} is better for {who}. That is {p} certain and makes about {d}.',
+          maybe: 'Rather {s}, but that is not certain ({p}).',
+          same: 'It makes no difference that one would notice.',
+          points: '{n} points',
+          point: 'one point',
+          fool: 'Without the coin you could easily have fooled yourself: at the weekend everything is {n} better for you anyway. That is taken out here.',
+          foolWeek: 'Without the coin you could easily have fooled yourself: on weekdays everything is {n} better for you anyway. That is taken out here.',
+          others: 'Everybody who takes part gets an answer of their own',
+          join: 'Take part',
+          joinText: 'You get a coin of your own. Whoever sees the tile sees your days, too.',
+          nOf: '{n} of {long} days',
+          none: 'no difference',
+          unsure: 'not certain',
+          me: 'Me',
+          somebody: 'Somebody',
+          known: 'What you know about yourself',
+          factBetter: 'makes about {d} ({r})',
+          factSame: 'makes no difference',
+          factMaybe: 'rather “{s}”, but not certain',
+          allDays: 'All days',
+          allText: 'Here you can put right what was pressed by mistake.',
+          skip: 'Skip 10 days',
+          skipNote: 'only to try it, with made-up days',
+          mineText: 'Made-up tests. Ask a question of your own.',
+          own: 'My question',
+          look: 'Look at made-up tests',
+          newTest: 'New question',
+          edit: 'Change the test',
+          q: 'What do you want to know?',
+          a: 'One way',
+          b: 'The other way',
+          r: 'What do you rate?',
+          when: 'When do you know how it was?',
+          whenNext: 'the morning after',
+          whenSame: 'the same evening',
+          howLong: 'How long?',
+          days: '{n} days',
+          who: 'Who takes part without a board of their own?',
+          whoPh: 'nobody, or for example Nina, Ben',
+          go: 'Begin',
+          done: 'Done',
+          cancel: 'Cancel',
+          remove: 'Delete the test',
+          removeSure: 'Really delete it, with {n} days?',
+          failed: 'This was not saved. Try it again.',
+          empty: 'What do you want to know about yourself?',
+          emptyText: 'Ask a question with two ways. Each day a coin decides which one holds, and you rate the day. After a few weeks you know.',
+          coverTitle: 'Lab of one',
+        },
+      );
+      const IDEAS = [
+        {
+          ask: say('Schlafe ich ohne Kaffee am Nachmittag besser?', 'Do I sleep better without coffee in the afternoon?'),
+          a: say('Kein Kaffee nach 14 Uhr', 'No coffee after 2 pm'),
+          b: say('Kaffee wie immer', 'Coffee as usual'),
+          rate: say('Wie war die Nacht', 'How was the night'),
+          when: 'next',
+        },
+        {
+          ask: say('Bin ich wacher, wenn das Handy nachts in der Küche liegt?', 'Am I more awake when the phone spends the night in the kitchen?'),
+          a: say('Handy in der Küche', 'Phone in the kitchen'),
+          b: say('Handy am Bett', 'Phone at the bed'),
+          rate: say('Wie wach bist du', 'How awake are you'),
+          when: 'next',
+        },
+        {
+          ask: say('Hilft mir ein Spaziergang am Mittag?', 'Does a walk at noon help me?'),
+          a: say('10 Minuten raus', '10 minutes outside'),
+          b: say('Drin bleiben', 'Stay inside'),
+          rate: say('Wie war der Nachmittag', 'How was the afternoon'),
+          when: 'same',
+        },
+        {
+          ask: say('Tut es mir gut, abends zu lesen?', 'Does reading in the evening do me good?'),
+          a: say('20 Minuten lesen', 'Read for 20 minutes'),
+          b: say('Serie wie immer', 'A series as usual'),
+          rate: say('Wie erholt bist du', 'How rested are you'),
+          when: 'next',
+        },
+      ];
+      // What is true in the made-up tests: how much way "a" adds for each person. The page never shows it.
+      const TRUE = { coffee: { me: 1.7, Jonas: 0, Nina: 0.8 }, phone: { me: 1.2, Jonas: 1.6 }, walk: { me: 0.05, Nina: 1.2 } };
+      function makeDays(id, who, n, start, less = 0) {
+        const r = chance([...`${id}${who}${start.slice(8)}`].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0), 7) + 3),
+          bell = () => Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(6.283 * r());
+        const out = [],
+          t = { days: out };
+        for (let i = 0; i < n; i++) {
+          const day = plus(start, i),
+            side = coinFor(t, who, day, r());
+          out.push({
+            day,
+            who,
+            side,
+            ...(i < n - less && { value: clamp(Math.round(5.2 + (side === 'a' ? (TRUE[id]?.[who] ?? 0.8) : 0) + (weekend(day) ? 0.9 : 0) + bell() * 1.2), 1, 10) }),
+          });
+        }
+        return out;
+      }
+      function sample() {
+        const test = (id, idea, long, people, seen = {}) => ({
+          id,
+          ...IDEAS[idea],
+          long,
+          people: Object.keys(people),
+          days: Object.entries(people).flatMap(([p, n]) => makeDays(id, p, n, plus(today(), -n), id === 'phone' && p === 'me' ? 1 : 0)),
+          seen,
+        });
+        return {
+          tests: [
+            test('phone', 1, 28, { me: 20, Jonas: 17 }),
+            test('coffee', 0, 28, { me: 28, Jonas: 28, Nina: 12 }, { Jonas: plus(today(), -2) }),
+            test('walk', 2, 42, { me: 42, Nina: 42 }, { me: plus(today(), -9), Nina: plus(today(), -9) }),
+          ],
+        };
+      }
+
+      // ================================================================ the tests: read, decided, counted. Nothing here touches the page.
+      const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+      const isDay = (v) => /^\d{4}-\d\d-\d\d$/.test(v ?? '');
+      const weekend = (day) => [0, 6].includes(dateOf(day).getDay());
+      /** What stands in the data, in a form that can be counted with. Fields that are not known here stay. */
+      const shape = (raw) => ({
+        ...raw,
+        tests: list(raw?.tests).map((t) => ({
+          ...t,
+          id: String(t.id ?? t.ask),
+          ask: String(t.ask ?? '?'),
+          a: String(t.a ?? 'A'),
+          b: String(t.b ?? 'B'),
+          rate: String(t.rate ?? T.rateOf),
+          when: t.when === 'same' ? 'same' : 'next',
+          long: clamp(Math.round(Number(t.long)) || 28, 7, 120),
+          people: Array.isArray(t.people) && t.people.length > 0 ? [...new Set(t.people.map(String).filter(Boolean))] : ['me'],
+          more: t.more ?? {},
+          seen: t.seen ?? {},
+          days: list(t.days)
+            .filter((d) => isDay(d.day) && ['a', 'b'].includes(d.side))
+            .map((d) => ({ ...d, who: String(d.who ?? 'me') }))
+            .sort((a, b) => (a.day < b.day ? -1 : 1)),
+        })),
+      });
+
+      const dayOf = (t, p, day) => t.days.find((d) => d.day === day && d.who === p);
+      const rated = (d) => Number.isFinite(d.value) && !d.off;
+      const longOf = (t, p) => t.long + (Number(t.more[p]) || 0);
+      /** The days that count: the first so many as were agreed on, so that nobody goes on until the answer pleases. */
+      const counted = (t, p) => t.days.filter((d) => d.who === p && rated(d)).slice(0, longOf(t, p));
+      /** 'out': takes no part, 'on': the test runs, 'ready': the answer is there and nobody has looked, 'known': it has been looked at. */
+      const stateOf = (t, p) => (!t.people.includes(p) ? 'out' : counted(t, p).length < longOf(t, p) ? 'on' : t.seen[p] ? 'known' : 'ready');
+      /** The days to be rated now, the newest first; what is older than three days nobody remembers. */
+      const dueOf = (t, p) =>
+        t.days
+          .filter(
+            (d) =>
+              d.who === p && !d.off && !Number.isFinite(d.value) && d.day >= plus(today(), -3) && (d.day < today() || (t.when === 'same' && new Date().getHours() >= 16)),
+          )
+          .reverse();
+
+      /** The coin: even, and a little more for the side that has come less often, at weekends and in the week each for itself. */
+      function coinFor(t, p, day, r) {
+        const n = { a: 0, b: 0 };
+        for (const d of t.days) if (d.who === p && d.day !== day && weekend(d.day) === weekend(day)) n[d.side]++;
+        return r < 0.5 + clamp((n.b - n.a) * 0.12, -0.3, 0.3) ? 'a' : 'b';
+      }
+
+      const phi = (z) => {
+        const t = 1 / (1 + 0.2316419 * Math.abs(z)),
+          q = Math.exp((-z * z) / 2) * 0.3989423 * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+        return z > 0 ? 1 - q : q;
+      };
+      const avg = (l) => l.reduce((n, x) => n + x, 0) / Math.max(1, l.length);
+      /**
+       * Both sides' averages and how far they may be off, and what that says. The weekend is taken out first, so that it counts for neither side.
+       * Before the first day a large difference is taken to be unlikely (a point more or less), which keeps chance from being taken for an effect.
+       */
+      function look(t, p, own = counted(t, p)) {
+        const we = own.filter((d) => weekend(d.day)),
+          wd = own.filter((d) => !weekend(d.day));
+        const lift = we.length > 2 && wd.length > 4 ? (avg(we.map((d) => d.value)) - avg(wd.map((d) => d.value))) * 0.8 : 0;
+        const vals = (side) => own.filter((d) => d.side === side).map((d) => d.value - (weekend(d.day) ? lift : 0)),
+          A = vals('a'),
+          B = vals('b'),
+          m = [avg(A), avg(B)];
+        const ss = [...A.map((x) => (x - m[0]) ** 2), ...B.map((x) => (x - m[1]) ** 2)].reduce((n, x) => n + x, 0),
+          df = A.length + B.length - 2;
+        const sd = Math.sqrt((ss + 2 * 1.6) / Math.max(1, df + 2)) * Math.sqrt((df + 3) / Math.max(1, df + 1)); // a careful guess while there are few days
+        const se = [sd / Math.sqrt(Math.max(1, A.length)), sd / Math.sqrt(Math.max(1, B.length))],
+          v = se[0] ** 2 + se[1] ** 2,
+          width = Math.sqrt(1 / (1 + 1 / v)),
+          d = ((m[0] - m[1]) * width ** 2) / v;
+        const p1 = phi(d / width),
+          near = phi((0.5 - d) / width) - phi((-0.5 - d) / width),
+          side = d > 0 ? 'a' : 'b',
+          sure = Math.max(p1, 1 - p1);
+        return { own, A, B, m, se, d, side, sure, lift, says: A.length < 3 || B.length < 3 ? 'early' : sure >= 0.97 ? 'better' : near >= 0.6 ? 'same' : 'maybe' };
+      }
+
+      // ================================================================ the page
+      let data = null,
+        stored = null,
+        example = false,
+        trial = false,
+        at = null,
+        who = null,
+        raf = 0;
+      const peeked = new Set(); // who has looked before the end, for as long as the page is open
+      const ICON = { pen: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4' };
+      const svg = (d) => {
+        const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        for (const [k, v] of Object.entries({
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          'stroke-width': 2,
+          'stroke-linejoin': 'round',
+          'aria-hidden': 'true',
+        }))
+          s.setAttribute(k, v);
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', d);
+        s.append(p);
+        return s;
+      };
+      const button = (text, press, more = {}) => el('button', { type: 'button', className: 't-button', onclick: press, ...more }, text);
+      const madeUp = () => example || trial;
+      const canWrite = () => !board.readOnly && !trial;
+
+      // ---- who is who. "me" is whoever the tile belongs to; people the board knows stand as "#" and their id; everybody else as the name that was typed.
+      const people = () => (Array.isArray(board.people) ? board.people : null);
+      const keyOf = (p) => (p.owner ? 'me' : `#${p.id}`);
+      const mine = () => {
+        if (!people()) return 'me';
+        const me = board.me && (people().find((p) => p.id === board.me.id) ?? board.me);
+        return me ? keyOf(me) : null;
+      };
+      const nameOf = (p) =>
+        p === mine()
+          ? T.me
+          : p === 'me'
+            ? (people()?.find((x) => x.owner)?.name ?? T.me)
+            : p.startsWith('#')
+              ? (people()?.find((x) => `#${x.id}` === p)?.name ?? T.somebody)
+              : p;
+      /** One's own days, and those of people who have no board of their own, such as the children. */
+      const actsFor = (p) => canWrite() && p !== null && (p === mine() || (p !== 'me' && !p.startsWith('#')));
+
+      function change(fn) {
+        if (!canWrite()) return Promise.resolve();
+        return board
+          .update((now) => {
+            const { example: _, ...next } = fn(shape(now?.example ? sample() : now));
+            return next;
+          })
+          .catch((error) => {
+            console.error(error.message);
+            $('fault')?.replaceChildren(T.failed);
+            throw error;
+          });
+      }
+      const setTest = (id, fn) => change((d) => ({ ...d, tests: d.tests.map((t) => (t.id === id ? fn(t) : t)) })).catch(() => {});
+      const setDay = (id, p, day, more) => setTest(id, (t) => ({ ...t, days: t.days.map((d) => (d.day === day && d.who === p ? { ...d, ...more } : d)) }));
+
+      // ---------------------------------------------------------------- words for what was found
+      const pct = (p) => `${Math.min(99, Math.round(p * 100))} %`,
+        one = (n) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(Math.abs(n));
+      const points = (n) => (one(n) === '1' ? T.point : fill(T.points, { n: one(n) }));
+      const quoted = (s) => say(`„${s}“`, `“${s}”`);
+      function verdict(t, p, l = look(t, p)) {
+        const s = quoted(t[l.side]);
+        if (l.says === 'early') return T.tooFew;
+        if (l.says === 'better') return fill(p === mine() ? T.helps : T.helpsOther, { s, p: pct(l.sure), d: points(l.d), who: nameOf(p) });
+        return l.says === 'same' ? T.same : fill(T.maybe, { s, p: pct(l.sure) });
+      }
+
+      // ---------------------------------------------------------------- the picture: the days as dots, and what is believed as two hills
+      const paint = () => {
+        const probe = el('span', { style: 'color:var(--a)' });
+        document.body.append(probe);
+        const a = getComputedStyle(probe).color;
+        probe.style.color = 'var(--b)';
+        const b = getComputedStyle(probe).color;
+        probe.remove();
+        return { a, b, ...colours() };
+      };
+      /** `k` says how much is shown: 0 is grey dots alone, 1 is the colours and the hills. */
+      function hills(canvas, l, k = 1, small = false) {
+        const { g, w, h } = sized(canvas),
+          c = paint(),
+          pad = small ? 2 : 14,
+          base = small ? h - 3 : h - 26,
+          X = (v) => pad + ((v - 1) / 9) * (w - pad * 2),
+          rise = clamp((k - 0.35) / 0.65, 0, 1);
+        g.clearRect(0, 0, w, h);
+        if (!small) {
+          g.strokeStyle = c.border;
+          g.beginPath();
+          g.moveTo(pad, base + 0.5);
+          g.lineTo(w - pad, base + 0.5);
+          g.stroke();
+          g.fillStyle = c.muted;
+          g.font = '11px system-ui, sans-serif';
+          g.textAlign = 'center';
+          for (let v = 1; v <= 10; v++) g.fillText(String(v), X(v), h - 9);
+        }
+        const top = small ? h - 6 : h * 0.46,
+          peak = Math.min(...l.se);
+        if (rise > 0)
+          for (const [side, i, vals] of [
+            ['b', 1, l.B],
+            ['a', 0, l.A],
+          ]) {
+            if (vals.length === 0) continue;
+            const tall = rise * top * clamp((peak / l.se[i]) * clamp(0.42 / peak, 0.35, 1), 0.12, 1);
+            g.beginPath();
+            for (let n = 0; n <= 160; n++) {
+              const v = 1 + (n / 160) * 9,
+                y = base - tall * Math.exp(-((v - l.m[i]) ** 2) / (2 * l.se[i] ** 2));
+              if (n === 0) g.moveTo(X(v), y);
+              else g.lineTo(X(v), y);
+            }
+            g.lineWidth = small ? 1.5 : 2.5;
+            g.strokeStyle = c[side];
+            g.stroke();
+            g.lineTo(X(10), base);
+            g.lineTo(X(1), base);
+            g.globalAlpha = 0.24;
+            g.fillStyle = c[side];
+            g.fill();
+            g.globalAlpha = 1;
+          }
+        if (small) return;
+        // While the test runs all days of one rating stand on one another, on the ground; with the colours each side gets a column of its own above the hills.
+        const R = clamp(w / 100, 3.8, 5.6),
+          gone = {},
+          e = 1 - (1 - clamp(k / 0.6, 0, 1)) ** 3,
+          mix = (a, b) => a + (b - a) * e;
+        const place = (key) => {
+          gone[key] = (gone[key] ?? 0) + 1;
+          return gone[key] - 1;
+        };
+        for (const d of l.own) {
+          const n = place(`${d.value}`),
+            s = place(`${d.side}${d.value}`),
+            off = d.side === 'a' ? -1 : 1;
+          const x0 = X(d.value) + ((n % 3) - 1) * R * 2.35,
+            y0 = base - R - 2 - Math.floor(n / 3) * R * 2.35,
+            x1 = X(d.value) + off * (R * 1.25 + Math.floor(s / 8) * R * 2.3),
+            y1 = h * 0.42 - (s % 8) * R * 2.25;
+          g.beginPath();
+          g.arc(mix(x0, x1), mix(y0, y1), R, 0, 7);
+          g.fillStyle = c.muted;
+          g.globalAlpha = 1 - e;
+          g.fill();
+          g.globalAlpha = e;
+          g.fillStyle = c[d.side];
+          g.fill();
+          g.globalAlpha = 1;
+        }
+      }
+      /** The moment of the answer: the days get their colours, part, and the hills rise. */
+      function reveal(canvas, l) {
+        cancelAnimationFrame(raf);
+        if (STILL) {
+          hills(canvas, l);
+          return;
+        }
+        const t0 = performance.now(),
+          step = (t) => {
+            const k = clamp((t - t0) / 1900, 0, 1);
+            if (!canvas.isConnected) return;
+            hills(canvas, l, k);
+            if (k < 1) raf = requestAnimationFrame(step);
+          };
+        step(t0);
+      }
+
+      // ---------------------------------------------------------------- the coin
+      function coin(t, side, press, label) {
+        const disc = el(
+          'span',
+          { className: 'disc', style: `transform: rotateX(${side === 'b' ? 180 : 0}deg)` },
+          side ? [el('span', { className: 'side a' }, t.a), el('span', { className: 'side b' }, t.b)] : el('span', { className: 'side q' }, '?'),
+        );
+        return el(
+          press ? 'button' : 'div',
+          { className: 'coin', id: 'coin', type: press ? 'button' : undefined, role: press ? undefined : 'img', 'aria-label': label, onclick: press ?? undefined },
+          disc,
+        );
+      }
+      let falling = false;
+      /** It falls once a day, and what fell is kept at once. */
+      function flip(t, p) {
+        if (falling) return;
+        falling = true;
+        const day = today(),
+          r = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32,
+          side = coinFor(t, p, day, r),
+          disc = $('coin').firstChild;
+        disc.replaceChildren(el('span', { className: 'side a' }, t.a), el('span', { className: 'side b' }, t.b));
+        disc.style.transition = 'none';
+        disc.style.transform = 'rotateX(0deg)';
+        void disc.offsetWidth;
+        disc.style.transition = '';
+        disc.style.transform = `rotateX(${360 * 5 + (side === 'b' ? 180 : 0)}deg)`;
+        const kept = setTest(t.id, (x) => (dayOf(x, p, day) ? x : { ...x, days: [...x.days, { day, who: p, side }] }));
+        setTimeout(
+          () =>
+            kept.finally(() => {
+              falling = false;
+              draw();
+            }),
+          STILL ? 0 : 1550,
+        );
+      }
+
+      // ---------------------------------------------------------------- opened
+      let reveals = null; // the answer that is being shown for the first time
+      function openPage() {
+        if (falling) return; // the coin is in the air
+        const box = $('open'),
+          tests = data.tests,
+          me = mine();
+        if (tests.length === 0) {
+          box.replaceChildren(firstPage());
+          return;
+        }
+        const t = tests.find((x) => x.id === at) ?? tests.find((x) => stateOf(x, me) !== 'known') ?? tests[0];
+        at = t.id;
+        if (!t.people.includes(who)) who = t.people.includes(me) ? me : t.people[0];
+        const y = document.scrollingElement.scrollTop,
+          slid = box.querySelector('.pick')?.scrollLeft ?? 0,
+          held = document.activeElement?.dataset?.k;
+        const state = stateOf(t, who),
+          l = look(t, who),
+          acts = actsFor(who),
+          n = l.own.length,
+          long = longOf(t, who),
+          peek = peeked.has(`${t.id} ${who}`);
+        const open = tests.filter((x) => stateOf(x, me) !== 'known' || x.id === t.id),
+          known = tests.filter((x) => stateOf(x, me) === 'known');
+        const shows = state === 'known' || peek,
+          canvas = el('canvas', { className: shows ? '' : 'quiet', role: 'img', 'aria-label': shows ? verdict(t, who, l) : fill(T.soFar, { n, long }) });
+        box.replaceChildren(
+          ...[
+            trial &&
+              el(
+                'div',
+                { className: 'ask' },
+                el('p', {}, T.mineText),
+                button(
+                  T.own,
+                  () => {
+                    trial = false;
+                    at = null;
+                    who = null;
+                    peeked.clear();
+                    take(stored);
+                  },
+                  { id: 'own' },
+                ),
+              ),
+            el('p', { className: 's fault', id: 'fault', role: 'alert' }),
+            el(
+              'div',
+              { className: 'pick' },
+              open.map((x) =>
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 't-button',
+                    'aria-pressed': String(x.id === t.id),
+                    'data-k': `t${x.id}`,
+                    onclick: () => {
+                      at = x.id;
+                      who = me;
+                      openPage();
+                    },
+                  },
+                  x.a,
+                  stateOf(x, me) === 'ready' && el('i', { className: 'dot', title: T.ready }),
+                ),
+              ),
+              canWrite() && button(`+ ${T.newTest}`, () => form(null), { id: 'new' }),
+            ),
+            el(
+              'div',
+              { className: 'head' },
+              el('h1', {}, t.ask),
+              canWrite() && el('button', { type: 'button', className: 'pen', id: 'edit', 'aria-label': T.edit, title: T.edit, onclick: () => form(t) }, svg(ICON.pen)),
+            ),
+            el(
+              'div',
+              { className: 'two' },
+              el('section', { className: 'today', 'aria-label': T.today }, todayPart(t, state, l, acts)),
+              el(
+                'section',
+                { 'aria-label': T.answer },
+                shows
+                  ? el('p', { className: 'verdict', role: 'status' }, state === 'known' ? verdict(t, who, l) : `${T.now} ${verdict(t, who, l)}`)
+                  : el('p', { className: 'verdict', role: 'status' }, state === 'ready' ? T.ready : fill(T.soFar, { n, long })),
+                canvas,
+                shows
+                  ? el(
+                      'div',
+                      { className: 'legend' },
+                      [
+                        ['a', l.A],
+                        ['b', l.B],
+                      ].map(([s, v]) =>
+                        el('span', {}, el('i', { style: `background:var(--${s})` }), t[s], el('span', { className: 't-muted' }, fill(T.days, { n: v.length }))),
+                      ),
+                    )
+                  : state === 'on' && el('p', { className: 's t-muted' }, T.hidden),
+                el(
+                  'div',
+                  { className: 'bar' },
+                  state === 'ready' &&
+                    (acts || madeUp()) &&
+                    button(
+                      T.reveal,
+                      () => {
+                        reveals = `${t.id} ${who}`;
+                        if (trial) {
+                          peeked.add(reveals);
+                          openPage();
+                        } else setTest(t.id, (x) => ({ ...x, seen: { ...x.seen, [who]: today() } }));
+                      },
+                      { id: 'reveal', className: 't-button t-primary' },
+                    ),
+                  state === 'on' &&
+                    n > 5 &&
+                    button(
+                      peek ? T.hide : T.peek,
+                      () => {
+                        const k = `${t.id} ${who}`;
+                        if (!peeked.delete(k)) peeked.add(k);
+                        openPage();
+                      },
+                      { id: 'peek', 'data-k': 'peek' },
+                    ),
+                  state === 'known' &&
+                    l.says === 'maybe' &&
+                    acts &&
+                    button(
+                      T.goOn,
+                      () => setTest(t.id, (x) => ({ ...x, more: { ...x.more, [who]: (Number(x.more[who]) || 0) + 14 }, seen: { ...x.seen, [who]: undefined } })),
+                      { id: 'goOn' },
+                    ),
+                  t.days.some((d) => d.who === who) && button(T.allDays, () => daysSheet(t.id, who), { id: 'days' }),
+                  example && canWrite() && state === 'on' && [button(T.skip, () => skip(t), { id: 'skip' }), el('span', { className: 's t-muted' }, T.skipNote)],
+                ),
+                state === 'known' &&
+                  Math.abs(l.lift) > 0.45 &&
+                  who === me &&
+                  el('p', { className: 'note' }, fill(l.lift > 0 ? T.fool : T.foolWeek, { n: points(l.lift / 0.8) })),
+              ),
+            ),
+            (t.people.length > 1 || stateOf(t, me) === 'out') &&
+              el(
+                'section',
+                { className: 'people' },
+                el('h2', {}, T.others),
+                t.people.map((p) => person(t, p)),
+                stateOf(t, me) === 'out' &&
+                  me !== null &&
+                  canWrite() &&
+                  el(
+                    'div',
+                    { className: 'join' },
+                    button(
+                      T.join,
+                      () =>
+                        setTest(t.id, (x) => ({ ...x, people: [...new Set([...x.people, me])] })).then(() => {
+                          who = me;
+                          openPage();
+                        }),
+                      { id: 'join', className: 't-button t-primary' },
+                    ),
+                    el('span', { className: 's t-muted' }, T.joinText),
+                  ),
+              ),
+            known.length > 0 &&
+              el(
+                'section',
+                { className: 'known' },
+                el('h2', {}, T.known),
+                known.map((x) => {
+                  const k = look(x, me);
+                  return el(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'fact',
+                      'aria-pressed': String(x.id === t.id),
+                      'data-k': `k${x.id}`,
+                      onclick: () => {
+                        at = x.id;
+                        who = me;
+                        openPage();
+                        document.scrollingElement.scrollTop = 0;
+                      },
+                    },
+                    el('i', { style: k.says === 'better' ? `background:var(--${k.side})` : '' }),
+                    el(
+                      'span',
+                      {},
+                      k.says === 'better' ? el('b', {}, x[k.side]) : x.ask,
+                      el(
+                        'span',
+                        { className: 's t-muted' },
+                        k.says === 'better' ? fill(T.factBetter, { d: points(k.d), r: x.rate }) : k.says === 'same' ? T.factSame : fill(T.factMaybe, { s: x[k.side] }),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+          ].filter(Boolean),
+        );
+        box.querySelector('.pick').scrollLeft = slid;
+        document.scrollingElement.scrollTop = y;
+        if (held) [...box.querySelectorAll('[data-k]')].find((x) => x.dataset.k === held)?.focus({ preventScroll: true });
+        if (shows && reveals === `${t.id} ${who}`) {
+          reveals = null;
+          canvas.scrollIntoView({ block: 'nearest' });
+          reveal(canvas, l);
+        } else {
+          cancelAnimationFrame(raf);
+          hills(canvas, l, shows ? 1 : 0);
+        }
+        box.querySelectorAll('.person canvas').forEach((c) => hills(c, look(t, c.dataset.who), 1, true));
+      }
+      function todayPart(t, state, l, acts) {
+        if (state === 'known')
+          return [coin(t, l.says === 'better' ? l.side : null, null, verdict(t, who, l)), el('p', { className: 's t-muted' }, l.says === 'better' ? T.won : T.noneWon)];
+        if (state === 'ready') return [coin(t, null, null, T.ready), el('p', { className: 's t-muted' }, fill(T.over, { n: l.own.length }))];
+        const now = dayOf(t, who, today()),
+          due = acts ? dueOf(t, who)[0] : null,
+          whose = who === mine() ? null : nameOf(who);
+        return [
+          coin(t, now?.side, acts && !now ? () => flip(t, who) : null, now ? `${T.today}: ${t[now.side]}` : T.flip),
+          el(
+            'div',
+            {},
+            whose && el('p', { style: 'font-weight:600' }, fill(T.for, { n: whose })),
+            el(
+              'p',
+              { className: 's t-muted' },
+              !acts && !now ? T.notYet : !now ? T.toFlip : `${T.decided} ${t.when === 'same' ? (Number.isFinite(now.value) ? '' : T.thisEvening) : T.nextMorning}`,
+            ),
+            now &&
+              acts &&
+              !Number.isFinite(now.value) &&
+              el('button', { type: 'button', className: 'plain', id: 'off', onclick: () => setDay(t.id, who, now.day, { off: !now.off }) }, now.off ? T.onAgain : T.off),
+          ),
+          due &&
+            el(
+              'div',
+              { className: 'rate' },
+              el('p', { className: 's t-muted' }, fill(T.yesterday, { d: due.day === today() ? T.today : fmtDay(due.day, { weekday: 'long' }), s: t[due.side] })),
+              el('p', { style: 'font-weight:600' }, fill(T.rate, { r: t.rate })),
+              el(
+                'div',
+                { className: 'ten' },
+                Array.from({ length: 10 }, (_, i) =>
+                  el('button', { type: 'button', 'aria-label': fill(T.of10, { n: i + 1 }), onclick: () => setDay(t.id, who, due.day, { value: i + 1 }) }, String(i + 1)),
+                ),
+              ),
+              el('p', { className: 's t-muted ends' }, el('span', {}, T.bad), el('span', {}, T.good)),
+            ),
+        ];
+      }
+      function person(t, p) {
+        const s = stateOf(t, p),
+          l = look(t, p),
+          n = l.own.length;
+        return el(
+          'button',
+          {
+            type: 'button',
+            className: 'person',
+            'aria-pressed': String(p === who),
+            'data-who': p,
+            'data-k': `p${p}`,
+            onclick: () => {
+              who = p;
+              openPage();
+            },
+          },
+          el('b', { className: 'cut' }, nameOf(p)),
+          s === 'known'
+            ? el('canvas', { 'data-who': p, 'aria-hidden': 'true' })
+            : el('span', { className: 'way' }, el('span', { style: `width:${Math.round((n / longOf(t, p)) * 100)}%` })),
+          el(
+            'span',
+            { className: 's' },
+            s === 'known'
+              ? l.says === 'better'
+                ? t[l.side]
+                : l.says === 'same'
+                  ? T.none
+                  : T.unsure
+              : s === 'ready'
+                ? T.readyShort
+                : fill(T.nOf, { n, long: longOf(t, p) }),
+          ),
+        );
+      }
+      /** What one could ask, for somebody who has not asked anything yet. */
+      function firstPage() {
+        return el(
+          'div',
+          { className: 'first' },
+          el('h1', {}, T.empty),
+          el('p', { className: 't-muted' }, T.emptyText),
+          el('p', { id: 'fault', className: 's fault', role: 'alert' }),
+          !board.readOnly &&
+            el(
+              'div',
+              { className: 'ideas' },
+              IDEAS.map((i) => el('button', { type: 'button', className: 'idea', onclick: () => form(null, i) }, i.ask)),
+            ),
+          el(
+            'div',
+            { className: 'bar' },
+            !board.readOnly && button(T.newTest, () => form(null), { id: 'new', className: 't-button t-primary' }),
+            button(
+              T.look,
+              () => {
+                trial = true;
+                at = null;
+                who = null;
+                take(stored);
+              },
+              { id: 'look' },
+            ),
+          ),
+        );
+      }
+      /** For trying it in the preview: ten more days as they may have been. */
+      const skip = (t) =>
+        setTest(t.id, (x) => ({
+          ...x,
+          days: [
+            ...x.people.flatMap((p) => {
+              const first =
+                x.days
+                  .filter((d) => d.who === p)
+                  .map((d) => d.day)
+                  .sort()[0] ?? today();
+              return makeDays(x.id, p, 10, plus(first, -10));
+            }),
+            ...x.days,
+          ],
+        }));
+
+      // ---------------------------------------------------------------- sheets: a question, and all its days
+      let again = null;
+      function show(...kids) {
+        const d = $('sheet');
+        d.replaceChildren(...kids);
+        d.onclose = () => {
+          again = null;
+        };
+        d.onclick = (e) => {
+          if (e.target === d) d.close();
+        };
+        if (!d.open) {
+          d.showModal();
+          d.focus();
+        }
+      }
+      function form(t, idea = null) {
+        const v = t ?? idea ?? {},
+          f = (id, label, ph, more = {}) =>
+            el(
+              'label',
+              {},
+              label,
+              el('input', { className: 't-field', name: id, placeholder: ph, required: true, maxLength: 90, value: v[id] ?? '', autocomplete: 'off', ...more }),
+            );
+        const pick = (name, label, all, chosen) =>
+          el(
+            'fieldset',
+            {},
+            el('legend', {}, label),
+            el(
+              'div',
+              { className: 'chips' },
+              all.map(([value, text]) =>
+                el('label', { className: 'chip' }, el('input', { type: 'radio', name, value, checked: String(value) === String(chosen) }), el('span', {}, text)),
+              ),
+            ),
+          );
+        const typed = (t?.people ?? []).filter((p) => p !== 'me' && !p.startsWith('#')),
+          lengths = [...new Set([14, 28, 42, t?.long ?? 28])].sort((a, b) => a - b),
+          wrong = el('p', { className: 's fault', role: 'alert' });
+        const send = (e) => {
+          e.preventDefault();
+          const x = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, s]) => [k, s.trim()])),
+            names = [
+              ...new Set(
+                x.who
+                  .split(',')
+                  .map((n) => n.trim().replace(/^#+/, '').slice(0, 40))
+                  .filter((n) => n && n.toLowerCase() !== 'me'),
+              ),
+            ].slice(0, 12);
+          if (!x.ask || !x.a || !x.b || !x.rate) return;
+          const id = t?.id ?? newId(),
+            said = { ask: x.ask, a: x.a, b: x.b, rate: x.rate, when: x.when, long: Number(x.long) };
+          // Who has days already stays, even when the name is gone from the line.
+          const next = (d) => ({
+            ...d,
+            tests: t
+              ? d.tests.map((o) =>
+                  o.id === id
+                    ? {
+                        ...o,
+                        ...said,
+                        people: [
+                          ...new Set([...o.people.filter((p) => p === 'me' || p.startsWith('#') || names.includes(p) || o.days.some((y) => y.who === p)), ...names]),
+                        ],
+                      }
+                    : o,
+                )
+              : [...d.tests, { id, ...said, people: [mine() ?? 'me', ...names], days: [] }],
+          });
+          change(next).then(
+            () => {
+              at = id;
+              if (!t) who = mine();
+              $('sheet').close();
+              openPage();
+            },
+            () => {
+              wrong.textContent = T.failed;
+            },
+          );
+        };
+        const remove =
+          t &&
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'gone',
+              id: 'remove',
+              onclick: (e) => {
+                if (e.currentTarget.dataset.sure) {
+                  $('sheet').close();
+                  at = null;
+                  change((d) => ({ ...d, tests: d.tests.filter((o) => o.id !== t.id) })).catch(() => {});
+                } else {
+                  e.currentTarget.dataset.sure = '1';
+                  e.currentTarget.textContent = fill(T.removeSure, { n: t.days.length });
+                }
+              },
+            },
+            T.remove,
+          );
+        show(
+          el(
+            'form',
+            { className: 'sheet', onsubmit: send },
+            el('h2', {}, t ? T.edit : T.newTest),
+            el(
+              'div',
+              { className: 'within' },
+              f('ask', T.q, IDEAS[0].ask),
+              f('a', T.a, IDEAS[0].a),
+              f('b', T.b, IDEAS[0].b),
+              f('rate', T.r, IDEAS[0].rate),
+              pick(
+                'when',
+                T.when,
+                [
+                  ['next', T.whenNext],
+                  ['same', T.whenSame],
+                ],
+                v.when ?? 'next',
+              ),
+              pick(
+                'long',
+                T.howLong,
+                lengths.map((n) => [n, fill(T.days, { n })]),
+                v.long ?? 28,
+              ),
+              f('who', T.who, T.whoPh, { required: false, value: typed.join(', '), maxLength: 200 }),
+              wrong,
+            ),
+            el(
+              'div',
+              { className: 'foot' },
+              remove ? remove : button(T.cancel, () => $('sheet').close()),
+              el('button', { type: 'submit', className: 't-button t-primary', id: 'begin' }, t ? T.done : T.go),
+            ),
+          ),
+        );
+      }
+      /** Every day with its side and its rating, to put right what was pressed by mistake. */
+      function daysSheet(id, p) {
+        again = () => {
+          const t = data.tests.find((x) => x.id === id),
+            days = t?.days.filter((d) => d.who === p).reverse() ?? [],
+            ro = !actsFor(p),
+            held = document.activeElement?.dataset?.k,
+            y = $('sheet').querySelector('.all')?.scrollTop ?? 0;
+          if (days.length === 0) {
+            $('sheet').close();
+            return;
+          }
+          show(
+            el(
+              'div',
+              { className: 'sheet' },
+              el('h2', {}, t.ask),
+              el('p', { className: 's t-muted' }, T.allText),
+              el(
+                'ul',
+                { className: 'all' },
+                days.map((d) =>
+                  el(
+                    'li',
+                    {},
+                    el('span', {}, el('b', {}, fmtDay(d.day, { weekday: 'short', day: 'numeric', month: 'short' })), el('span', { className: 's t-muted' }, t[d.side])),
+                    el(
+                      'select',
+                      {
+                        className: 't-field',
+                        'data-k': d.day,
+                        disabled: ro,
+                        'aria-label': `${fmtDay(d.day)}: ${t.rate}`,
+                        onchange: (e) => {
+                          const v = e.currentTarget.value;
+                          setDay(id, p, d.day, v === 'off' ? { off: true } : { off: undefined, value: v === '' ? undefined : Number(v) });
+                        },
+                      },
+                      [['', '–'], ...Array.from({ length: 10 }, (_, i) => [i + 1, i + 1]), ['off', T.offShort]].map(([v, text]) =>
+                        el('option', { value: v, selected: d.off ? v === 'off' : v === (d.value ?? '') }, String(text)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              el(
+                'div',
+                { className: 'foot' },
+                el('span'),
+                button(T.done, () => $('sheet').close(), { className: 't-button t-primary' }),
+              ),
+            ),
+          );
+          $('sheet').querySelector('.all').scrollTop = y;
+          if (held) [...$('sheet').querySelectorAll('[data-k]')].find((x) => x.dataset.k === held)?.focus();
+        };
+        again();
+      }
+
+      // ---------------------------------------------------------------- at rest, and in Today
+      function cover() {
+        const box = $('cover'),
+          me = mine() ?? 'me',
+          on = data.tests.filter((t) => ['on', 'ready'].includes(stateOf(t, me)));
+        // First what asks for something: an answer that is there, a rating, a coin that has not fallen yet.
+        const rank = (t) => (stateOf(t, me) === 'ready' ? 0 : dueOf(t, me).length > 0 ? 1 : !dayOf(t, me, today()) ? 2 : 3),
+          t = [...on].sort((a, b) => rank(a) - rank(b))[0],
+          low = innerHeight < 110;
+        if (data.tests.length === 0)
+          box.replaceChildren(
+            low
+              ? el('p', { className: 'cut' }, el('b', {}, T.empty))
+              : el('div', { className: 't-empty', style: 'flex:1' }, el('strong', {}, T.coverTitle), el('span', {}, T.empty)),
+          );
+        else if (!t) {
+          const x = data.tests.findLast((o) => stateOf(o, me) === 'known') ?? data.tests[0],
+            ok = stateOf(x, me) === 'known';
+          box.replaceChildren(
+            el(
+              'div',
+              { className: 'words' },
+              (!low && el('p', { className: 's t-muted cut' }, ok ? T.known : T.coverTitle)) || '',
+              el('p', { className: low ? 'cut' : 'main' }, ok ? verdict(x, me) : x.ask),
+            ),
+          );
+        } else {
+          const now = dayOf(t, me, today()),
+            r = rank(t),
+            d = Math.min(150, innerHeight - 34, innerWidth * 0.36),
+            c = low ? '' : coin(t, r === 0 ? null : now?.side, null, now ? `${T.today}: ${t[now.side]}` : T.flip);
+          if (c) c.style.setProperty('--d', `${d}px`);
+          const small = r === 0 ? T.ready : r === 1 ? fill(T.rate, { r: t.rate }) : now ? T.today : T.toFlipShort,
+            main = now && r !== 0 ? t[now.side] : t.ask;
+          box.replaceChildren(
+            ...[
+              c,
+              el(
+                'div',
+                { className: 'words' },
+                ...[
+                  !low && el('p', { className: `s ${r < 2 ? 'now' : 't-muted'}` }, small),
+                  el('p', { className: low ? 'cut' : 'main' }, low && r < 2 ? small : main),
+                  innerHeight > 120 && el('p', { className: 's t-muted' }, fill(T.nOf, { n: counted(t, me).length, long: longOf(t, me) })),
+                ].filter(Boolean),
+              ),
+            ].filter(Boolean),
+          );
+        }
+        board.setNow(todayLines()).catch((error) => console.error(error.message));
+      }
+      /** Today says in the morning that the coin is to be thrown, then what it said, asks for the rating, and says when an answer is there. */
+      function todayLines() {
+        const me = mine(),
+          cut = (s) => (s.length > 80 ? `${s.slice(0, 79)}…` : s),
+          clock = (day, h) => {
+            const d = dateOf(day);
+            d.setHours(h, 0, 0, 0);
+            return d;
+          },
+          now = today(),
+          next = plus(now, 1),
+          said = [];
+        if (example || me === null || board.readOnly) return [];
+        for (const t of data.tests) {
+          const s = stateOf(t, me),
+            fell = dayOf(t, me, now),
+            due = dueOf(t, me)[0],
+            left = longOf(t, me) - counted(t, me).length;
+          if (s === 'ready') said.push({ text: cut(`${T.ready} ${t.ask}`), until: clock(plus(now, 7), 0) });
+          if (s !== 'on') continue;
+          if (due) said.push({ text: cut(`${fill(T.rate, { r: t.rate })} (${t[due.side]})`), until: clock(next, 0) });
+          if (fell && !fell.off) {
+            said.push({ text: cut(`${T.today}: ${t[fell.side]}`), until: clock(next, 0) });
+            if (!due && !Number.isFinite(fell.value))
+              said.push({
+                text: cut(fill(T.rate, { r: t.rate })),
+                from: t.when === 'same' ? clock(now, 18) : clock(next, 7),
+                until: t.when === 'same' ? clock(next, 0) : clock(plus(next, 1), 0),
+              });
+          }
+          if (!fell) said.push({ text: cut(`${T.toFlipShort}: ${t.ask}`), from: clock(now, 6), until: clock(next, 0) });
+          if (left > 1) said.push({ text: cut(`${T.toFlipShort}: ${t.ask}`), from: clock(next, 6), until: clock(plus(next, 1), 0) });
+        }
+        return said.sort((a, b) => (a.from ?? 0) - (b.from ?? 0)).slice(0, 3);
+      }
+
+      // ---------------------------------------------------------------- data in, picture out
+      const draw = () => {
+        if (!data) return;
+        if (COVER) cover();
+        else {
+          openPage();
+          again?.();
+        }
+      };
+      function take(raw) {
+        stored = raw;
+        example = raw?.example === true;
+        data = shape(trial || example ? sample() : raw);
+        draw();
+      }
+      board.onData(take);
+      board.onPeople?.(() => draw());
+      board.onTheme(draw);
+      let wait = 0;
+      addEventListener('resize', () => {
+        clearTimeout(wait);
+        wait = setTimeout(draw, 80);
+      });
+    </script>
+  </body>
+</html>

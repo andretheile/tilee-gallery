@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "title": "Lab of one",
+  "description": "A test on yourself, decided by a coin each day: does it really work for you?",
+  "size": {
+    "w": 4,
+    "h": 2
+  },
+  "dataVersion": 1,
+  "people": true
+}
