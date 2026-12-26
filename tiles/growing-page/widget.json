@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "title": "The growing page",
+  "description": "An empty page that grows into the app its group needs.",
+  "size": {
+    "w": 4,
+    "h": 3
+  },
+  "dataVersion": 1,
+  "people": true
+}
