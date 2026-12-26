@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "size": {
+    "w": 4,
+    "h": 2
+  },
+  "tags": [
+    "experiment",
+    "health",
+    "sleep",
+    "habits",
+    "family",
+    "statistics",
+    "assistant"
+  ],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Lab of one",
+    "description": "Does it really work for you? Ask a question with two ways, such as coffee or no coffee in the afternoon. Every day a coin decides which one holds, and you rate the day. How it stands stays hidden, so that you cannot fool yourself. After four weeks the dots get their colours, and the tile says what is true for you, how certain that is, or that it makes no difference. It keeps what you found out. Family and friends can take the same test: each has a coin and an answer of their own."
+  },
+  "de": {
+    "title": "Versuch an mir",
+    "description": "Hilft es wirklich, und zwar dir? Stell eine Frage mit zwei Möglichkeiten, etwa Kaffee oder kein Kaffee am Nachmittag. Jeden Tag entscheidet eine Münze, und du bewertest den Tag. Wie es steht, bleibt verborgen, damit du dich nicht täuschst. Nach vier Wochen bekommen die Punkte ihre Farben, und die Kachel sagt, was für dich stimmt, wie sicher das ist, oder dass es egal ist. Familie und Freunde können mitmachen: Jeder hat eine eigene Münze und eine eigene Antwort."
+  }
+}
