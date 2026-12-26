@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "size": {
+    "w": 4,
+    "h": 3
+  },
+  "tags": [
+    "calendar",
+    "family",
+    "planning",
+    "day",
+    "simulation",
+    "time",
+    "assistant"
+  ],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Tomorrow, a thousand times",
+    "description": "Write down tomorrow, one line for each appointment, and the tile plays the day a thousand times, with the missing shoe and the late train. Each thread is one of those days: where it turns red, your day breaks. It says what helps most, such as packing tonight, and when to go so that it works nine times in ten. In the evening you tap what really came between, and the next days are played with your own experience. Your assistant can fill it from your calendar."
+  },
+  "de": {
+    "title": "Tausendmal morgen",
+    "description": "Schreib morgen auf, eine Zeile für jeden Termin, und die Kachel spielt den Tag tausendmal durch, mit fehlendem Schuh und verspätetem Zug. Jeder Faden ist einer dieser Tage: Wo er rot wird, bricht dein Tag. Sie sagt, was am meisten hilft, etwa abends packen, und wann du los musst, damit es neunmal von zehn klappt. Abends tippst du an, was wirklich dazwischenkam, und sie rechnet mit deiner Erfahrung. Dein Assistent kann sie aus dem Kalender füllen."
+  }
+}
