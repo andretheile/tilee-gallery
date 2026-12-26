@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "size": {
+    "w": 4,
+    "h": 4
+  },
+  "tags": [
+    "diary",
+    "journal",
+    "memories",
+    "family",
+    "map",
+    "year",
+    "assistant",
+    "shared"
+  ],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Island of days",
+    "description": "Every day becomes a place on an island that grows. One sentence is enough: a run lays a path, a visit sets a table, the holiday brings beaches and boats, a big day a lighthouse. The seasons colour the land, and at night there is light in the windows. Follow Grandma or the treehouse through all your years, and Today reminds you what was a year ago. Share it to edit and the family writes together, or ask your assistant to add the day every evening."
+  },
+  "de": {
+    "title": "Insel der Tage",
+    "description": "Jeder Tag wird ein Ort auf einer Insel, die wächst. Ein Satz genügt: Ein Lauf legt einen Weg an, ein Besuch deckt einen Tisch, der Urlaub bringt Strand und Boote, ein großer Tag einen Leuchtturm. Die Jahreszeiten färben das Land, nachts brennt Licht in den Fenstern. Folge Oma oder dem Baumhaus durch alle Jahre, und Heute erinnert dich, was vor einem Jahr war. Teil sie zum Bearbeiten, dann schreibt die Familie mit, oder bitte deinen Assistenten, jeden Abend den Tag dazuzulegen."
+  }
+}

@@ -1,0 +1,2139 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      p {
+        margin: 0;
+      }
+      .s {
+        font-size: var(--t-s);
+      }
+      .cut {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      :root[data-view='cover'] .open {
+        display: none;
+      }
+      :root[data-view='open'] .cover {
+        display: none;
+      }
+      :root[data-view='cover'] canvas {
+        cursor: inherit;
+        pointer-events: none;
+      }
+      .cover {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 26px 16px 12px;
+        color: #fff;
+        background: linear-gradient(transparent, rgb(5 18 36 / 0.72));
+      }
+      .card {
+        position: absolute;
+        z-index: 2;
+        max-width: min(300px, calc(100vw - 32px));
+        padding: 11px 15px;
+        border-radius: 14px;
+        background: var(--board-surface);
+        color: var(--board-fg);
+        box-shadow: 0 8px 30px rgb(0 0 0 / 0.3);
+        transform: translate(-50%, calc(-100% - 14px));
+        animation: rise 0.22s;
+        overflow-wrap: anywhere;
+      }
+      .card p + p {
+        margin-top: 3px;
+        line-height: 1.35;
+      }
+      .ways {
+        display: flex;
+        gap: 2px;
+        margin: 6px -8px -5px;
+      }
+      .way {
+        min-width: 36px;
+        min-height: 36px;
+        padding: 0;
+        border: 0;
+        border-radius: 99px;
+        background: none;
+        color: var(--board-fg);
+        font: inherit;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+      }
+      .way:disabled {
+        opacity: 0.3;
+        cursor: default;
+      }
+      .way.say {
+        margin-inline-start: auto;
+        padding: 0 12px;
+        font-weight: 600;
+        color: var(--board-accent);
+      }
+      .way svg,
+      .plain svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      @media (pointer: coarse) {
+        .way {
+          min-width: 44px;
+          min-height: 44px;
+        }
+      }
+      .plain {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: 99px;
+        background: none;
+        color: var(--board-muted);
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translate(-50%, calc(-100% + 2px));
+        }
+      }
+      .threads {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        gap: 7px;
+        padding: 12px 14px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .glass {
+        flex: none;
+        min-height: 38px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 99px;
+        background: color-mix(in srgb, var(--board-surface) 88%, transparent);
+        color: var(--board-fg);
+        font: 600 var(--t-s)/1.2 inherit;
+        font-family: inherit;
+        font-weight: 600;
+        font-size: var(--t-s);
+        cursor: pointer;
+        box-shadow: 0 1px 6px rgb(0 0 0 / 0.18);
+      }
+      .glass[aria-pressed='true'] {
+        background: var(--board-fg);
+        color: var(--board-surface);
+      }
+      .glass.round {
+        width: 44px;
+        min-height: 44px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+      }
+      .glass svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .foot {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 0 14px calc(14px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        pointer-events: none;
+      }
+      .foot > * {
+        pointer-events: auto;
+      }
+      .time {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        align-self: center;
+        width: min(560px, 100%);
+      }
+      .time input {
+        flex: 1;
+        min-width: 0;
+        height: 30px;
+        accent-color: #fff;
+      }
+      .time output {
+        min-width: 84px;
+        padding: 4px 10px;
+        border-radius: 99px;
+        text-align: center;
+        font-weight: 650;
+        font-size: var(--t-s);
+        color: #fff;
+        background: rgb(5 18 36 / 0.5);
+        font-variant-numeric: tabular-nums;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+        align-self: center;
+        width: min(560px, 100%);
+        padding: 6px;
+        border-radius: 99px;
+        background: var(--board-surface);
+        box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+      }
+      form input {
+        flex: 1;
+        min-width: 0;
+        height: 44px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 99px;
+        background: none;
+        color: var(--board-fg);
+        font: inherit;
+        font-size: 16px;
+      }
+      form input:focus-visible {
+        outline: 2px solid var(--board-accent);
+        outline-offset: -2px;
+      }
+      .none {
+        position: absolute;
+        left: 50%;
+        top: 30%;
+        transform: translate(-50%, -50%);
+        width: min(340px, calc(100% - 40px));
+        text-align: center;
+        color: #fff;
+        text-shadow: 0 1px 8px rgb(0 20 40 / 0.6);
+      }
+      .none b {
+        display: block;
+        font-size: 21px;
+        line-height: 1.2;
+        margin-bottom: 6px;
+      }
+      .none .glass {
+        margin-top: 14px;
+        min-height: 44px;
+        text-shadow: none;
+      }
+      .fault {
+        position: absolute;
+        left: 50%;
+        bottom: 140px;
+        transform: translateX(-50%);
+        padding: 9px 14px;
+        border-radius: 12px;
+        background: var(--board-surface);
+        color: var(--board-danger);
+      }
+      .cover .s {
+        opacity: 0.85;
+      }
+      .cover .last {
+        font-weight: 650;
+      }
+      input[type='search']::-webkit-search-cancel-button {
+        display: none;
+      }
+      dialog:focus {
+        outline: none;
+      }
+      #hits {
+        flex: none;
+        align-self: center;
+        font-size: var(--t-s);
+      }
+      dialog {
+        width: min(520px, 100%);
+        max-width: 100%;
+        max-height: 100%;
+        margin: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 18px;
+        background: var(--board-surface);
+        color: var(--board-fg);
+        box-shadow: 0 12px 50px rgb(0 0 0 / 0.35);
+        overflow: hidden;
+      }
+      dialog::backdrop {
+        background: rgb(5 18 36 / 0.45);
+      }
+      form.sheet {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        align-self: auto;
+        width: 100%;
+        gap: 10px;
+        max-height: calc(100dvh - 12px);
+        padding: 14px 0 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+      }
+      .sheet > * {
+        flex: none;
+      }
+      .sheet .within {
+        flex: 0 1 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 2px 16px 10px;
+        overflow-y: auto;
+      }
+      .sheet .t-field {
+        flex: none;
+        width: 100%;
+        height: auto;
+      }
+      .sheet textarea {
+        min-height: 76px;
+        resize: vertical;
+        font-family: inherit;
+        line-height: 1.4;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: -4px 8px -4px 16px;
+      }
+      .head h2 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 650;
+      }
+      .stands {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+        gap: 6px;
+      }
+      .stand {
+        display: grid;
+        justify-items: center;
+        gap: 2px;
+        padding: 4px 2px 7px;
+        border: 2px solid transparent;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--board-fg) 5%, transparent);
+        color: var(--board-fg);
+        font: inherit;
+        font-size: var(--t-s);
+        line-height: 1.2;
+        cursor: pointer;
+      }
+      .stand[aria-checked='true'] {
+        border-color: var(--board-accent);
+      }
+      canvas.mini {
+        position: static;
+        width: 74px;
+        height: 74px;
+        pointer-events: none;
+      }
+      .ends {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 0 16px 14px;
+      }
+      .ends .t-primary {
+        margin-inline-start: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="sea" role="application" tabindex="0"></canvas>
+    <div class="cover" id="cover"></div>
+    <div class="open" id="open"></div>
+    <script>
+      // Island of days: every day becomes a place on an island that grows. What happened decides what stands there; the seasons colour it, and at night there is light.
+      //
+      // Data (dataVersion 1):
+      // { "days": [ { "day": YYYY-MM-DD, "text": what this day is remembered for, one sentence per line, "kind"?: as in KINDS } ] }
+      // One entry per day. Without "kind" the page reads it from the words. A day without an entry is a meadow. { "example": true } shows a made-up year.
+      //
+      // For the assistant: to add a day, read the data, keep every entry as it is and add one with one sentence, from the user's Today, their calendar and what they
+      // told you, in their own words where you have them. If the day is there already, add a line to its "text". Never invent anything, and leave a day out that had nothing.
+      // ---- what every one of these small pages needs
+      const lang = board.lang === 'de' ? 'de' : 'en',
+        LOCALE = board.locale || (lang === 'de' ? 'de-DE' : 'en-GB');
+      const COVER = document.documentElement.dataset.view === 'cover';
+      const TOUCH = matchMedia('(pointer: coarse)').matches,
+        STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const say = (d, e) => (lang === 'de' ? d : e);
+      const $ = (id) => document.getElementById(id);
+      const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
+      const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+      const newId = () => Math.random().toString(36).slice(2, 9);
+      /** An element: attributes that start with "on" are listeners, the rest are properties or attributes. */
+      function el(tag, attrs = {}, ...kids) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === undefined || v === null || v === false) continue;
+          if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+          else if (k in node && k !== 'style' && k !== 'list') node[k] = v;
+          else node.setAttribute(k, v === true ? '' : v);
+        }
+        node.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false));
+        return node;
+      }
+      /** Chance that comes out the same every time for the same seed. */
+      const chance = (seed) => {
+        let a = seed >>> 0;
+        return () => {
+          a = (a + 0x6d2b79f5) >>> 0;
+          let t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = () => iso(new Date());
+      const dateOf = (day) => {
+        const [y, m, d] = day.split('-').map(Number);
+        return new Date(y, m - 1, d, 12);
+      };
+      const plus = (day, n) => {
+        const d = dateOf(day);
+        d.setDate(d.getDate() + n);
+        return iso(d);
+      };
+      const fmtDay = (day, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat(LOCALE, o).format(dateOf(day));
+      /** A canvas as large as its box, sharp on every screen. */
+      function sized(canvas) {
+        const box = canvas.getBoundingClientRect(),
+          dpr = Math.min(3, devicePixelRatio || 1),
+          W = Math.round(box.width * dpr),
+          H = Math.round(box.height * dpr);
+        if (canvas.width !== W || canvas.height !== H) {
+          canvas.width = W;
+          canvas.height = H;
+        }
+        const g = canvas.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { g, w: box.width, h: box.height };
+      }
+      /** The board's colours as the canvas can use them. */
+      const colours = () => {
+        const s = getComputedStyle(document.documentElement);
+        return Object.fromEntries(
+          ['bg', 'surface', 'fg', 'muted', 'accent', 'border', 'success', 'warning', 'danger'].map((k) => [k, s.getPropertyValue(`--board-${k}`).trim()]),
+        );
+      };
+      const T = say(
+        {
+          ph: 'Was war heute?',
+          more: 'Was noch?',
+          add: 'Dazu',
+          noDay: 'Ein ruhiger Tag',
+          play: 'Die Insel wachsen sehen',
+          time: 'Zeit',
+          night: 'Tag oder Nacht',
+          empty: 'Dein erstes Stück Land',
+          emptyText:
+            'Schreib einen Satz über heute. Daraus wird ein Ort, und morgen wächst der nächste daran. Du kannst auch deinen Assistenten bitten, jeden Abend den Tag dazuzulegen.',
+          look: 'Eine Insel ansehen, die ein Jahr alt ist',
+          mine: 'Zurück zu meiner',
+          trial: 'Ausgedachte Tage',
+          cover: 'Insel der Tage',
+          shows: 'Eine Insel aus {n} Tagen. Mit den Pfeiltasten gehst du von Tag zu Tag.',
+          find: 'Suchen',
+          findPh: 'Oma, Baumhaus, Regen …',
+          found: '{n} Tage',
+          found1: '1 Tag',
+          none: 'Kein Tag',
+          close: 'Schließen',
+          edit: 'Ändern',
+          write: 'Etwas schreiben',
+          before: 'Der Tag davor',
+          after: 'Der Tag danach',
+          other: 'Ein anderer Tag',
+          day: 'Tag',
+          what: 'Was war an dem Tag?',
+          stands: 'Was dort steht',
+          words: 'Wie die Worte sagen',
+          save: 'Speichern',
+          del: 'Tag leeren',
+          cancel: 'Abbrechen',
+          failed: 'Nicht gespeichert. Versuch es noch einmal.',
+          year: 'Vor einem Jahr',
+          years: 'Vor {n} Jahren',
+        },
+        {
+          ph: 'What was today?',
+          more: 'What else?',
+          add: 'Add',
+          noDay: 'A quiet day',
+          play: 'Watch the island grow',
+          time: 'Time',
+          night: 'Day or night',
+          empty: 'Your first piece of land',
+          emptyText:
+            'Write one sentence about today. It becomes a place, and tomorrow the next one grows beside it. You can also ask your assistant to add the day every evening.',
+          look: 'Look at an island one year old',
+          mine: 'Back to mine',
+          trial: 'Made-up days',
+          cover: 'Island of days',
+          shows: 'An island of {n} days. The arrow keys go from day to day.',
+          find: 'Search',
+          findPh: 'Grandma, treehouse, rain …',
+          found: '{n} days',
+          found1: '1 day',
+          none: 'No day',
+          close: 'Close',
+          edit: 'Change',
+          write: 'Write something',
+          before: 'The day before',
+          after: 'The day after',
+          other: 'Another day',
+          day: 'Day',
+          what: 'What was that day?',
+          stands: 'What stands there',
+          words: 'As the words say',
+          save: 'Save',
+          del: 'Clear the day',
+          cancel: 'Cancel',
+          failed: 'Not saved. Please try again.',
+          year: 'A year ago',
+          years: '{n} years ago',
+        },
+      );
+      // What the words of a day build. The first that fits wins.
+      const KINDS = {
+        sick: { n: say('Krank', 'Unwell'), re: /krank|fieber|erkält|\bgrippe|\bsick\b|\bill\b|\bfever|\ba cold\b|\bflu\b/i },
+        birthday: { n: say('Feste', 'Parties'), re: /geburtstag|feier(?!abend)|\bfest\b|hochzeit|\bparty|birthday|wedding|celebrat/i },
+        sea: {
+          n: say('Am Meer', 'At the sea'),
+          re: /\bsegel|\bboot(e|s\w+)?\b|\bmeer\b|\bstrand|schwimm|geschwommen|kajak|\bangeln\b|geangelt|\bsail|\bboat|\bsea\b|\bbeach|\bsw[iau]m|kayak|\bfishing/i,
+        },
+        camp: {
+          n: say('Unterwegs', 'Away'),
+          re: /\bzelt|gezeltet|\bcamp|urlaub|\bferien|ausflug|\bzoo\b|tierpark|museum|spielplatz|\btents?\b|holiday|\btrip\b|playground/i,
+        },
+        train: { n: say('Reisen', 'Journeys'), re: /\bzug\b|\bbahn|\breise|verreist|gefahren nach|\btrain\b|\btravel|\bflight|\bflug|geflogen|\bflew\b/i },
+        hike: { n: say('Berge', 'Mountains'), re: /wander|\bberg|gipfel|\bhik(e|ing)|mountain|\bsummit|\bclimb/i },
+        run: { n: say('Laufen', 'Running'), re: /gelaufen|\blaufen|joggen|gejoggt|\brun\b|\bran\b|\brunning|\bkm\b/i },
+        ball: { n: say('Fußball', 'Football'), re: /fußball|spiel gewonnen|\btore?\b|\btraining|football|\bmatch\b|\bgoals?\b/i },
+        music: { n: say('Musik', 'Music'), re: /gitarre|klavier|konzert|gesungen|\bchor|musik|guitar|\bpiano|concert|\bsang\b|choir|\bmusic/i },
+        tree: { n: say('Baumhaus', 'Treehouse'), re: /baumhaus|tree ?house/i },
+        garden: {
+          n: say('Garten', 'Garden'),
+          re: /\bgarten|schrebergarten|gepflanzt|gesät|\bernte|geerntet|tomaten|\bbeete?\b|\bgarden|\bplant|\bsow(ed|n|ing)?\b|harvest|tomato/i,
+        },
+        book: { n: say('Bücher', 'Books'), re: /\bbuch\b|\bbüche|gelesen|\bbooks?\b|\bread\b|\blibrary/i },
+        table: {
+          n: say('Am Tisch', 'At the table'),
+          re: /gekocht|gegessen|\bessen\b|\bgrill|freunde|besuch|kuchen|\boma\b|\bopa\b|\bcook|\bdinner|\bfriends\b|\bvisit|\bcake|grandma|grandpa/i,
+        },
+        school: { n: say('Schule', 'School'), re: /schule|schultag|prüfung|zeugnis|klassen(arbeit|fahrt)|\bschool|\bexams?\b|\bgrades?\b/i },
+        snow: { n: say('Schnee', 'Snow'), re: /schnee|geschneit|schlitten|\bsnow|sledge/i },
+        light: { n: say('Große Tage', 'Big days'), re: /geschafft|\bzusage|zum ersten mal|geboren|\bpassed\b|first time|\bborn\b|got the job|made it/i },
+        work: { n: say('Arbeit', 'Work'), re: /\barbeit|projekt|\bchef|\bbüro|abgabe|\bwork(ed|ing)?\b|\bproject|\boffice|\bboss\b|deadline/i },
+        home: { n: say('Zuhause', 'At home'), re: /zuhause|gestrichen|aufgeräumt|\bregal|\bhome\b|\bpaint|\btidied|\bshelf/i },
+      };
+      const kindOf = (d) => (d.kind in KINDS ? d.kind : (Object.keys(KINDS).find((k) => KINDS[k].re.test(d.text ?? '')) ?? (d.text ? 'home' : 'meadow')));
+
+      // ---------------------------------------------------------------- a made-up year
+      function sample() {
+        const r = chance(77),
+          end = today(),
+          start = plus(end, -346),
+          days = [],
+          pick = (l) => l[Math.floor(r() * l.length)];
+        const S = say(
+          {
+            run: ['Mit Nina 5 km gelaufen', 'Am Fluss gelaufen, im Regen', '8 km gelaufen, so weit wie noch nie', 'Früh gelaufen, alles still'],
+            table: ['Oma war zu Besuch', 'Freunde da, lange am Tisch', 'Mit Ben Kuchen gebacken', 'Zum ersten Mal Curry gekocht'],
+            music: ['Ben hat Gitarre geübt, freiwillig', 'Chorprobe', 'Drei Akkorde auf der Gitarre', 'Mit Oma gesungen'],
+            book: ['Buch zu Ende gelesen', 'In der Bücherei gewesen', 'Vorgelesen bis elf'],
+            garden: ['Tomaten gepflanzt', 'Im Garten gearbeitet', 'Erste Ernte aus dem Beet', 'Kürbisse gesät'],
+            ball: ['Ben hat ein Tor geschossen', 'Training im Matsch', '3:2 beim Fußball gewonnen'],
+            work: ['Abgabe im Projekt', 'Langer Tag im Büro', 'Neues Projekt begonnen'],
+            home: ['Das Regal hängt endlich', 'Küche gestrichen', 'Alles aufgeräumt'],
+            tree: ['Am Baumhaus gebaut', 'Baumhaus: Das Dach ist drauf', 'Baumhaus: Leiter fertig'],
+            school: ['Ben hat ein gutes Zeugnis', 'Erster Schultag nach den Ferien'],
+            hike: ['Auf dem Gipfel gestanden', 'Wanderung mit Opa'],
+            sick: ['Alle krank', 'Ben hat Fieber'],
+            snow: ['Erster Schnee, Schlitten geholt', 'Schneemann mit Hut'],
+            sea: ['Boot gemietet', 'Den ganzen Tag am Strand', 'Geschwommen bis zur Boje'],
+            camp: ['Zelt steht, Kocher geht', 'Urlaub: nichts getan'],
+          },
+          {
+            run: ['Ran 5 km with Nina', 'Ran along the river, in the rain', 'Ran 8 km, further than ever', 'An early run, all quiet'],
+            table: ['Grandma came to visit', 'Friends here, long at the table', 'Baked a cake with Ben', 'Cooked a curry for the first time'],
+            music: ['Ben practised guitar, of his own accord', 'Choir practice', 'Three chords on the guitar', 'Sang with Grandma'],
+            book: ['Finished the book', 'Went to the library', 'Read aloud until eleven'],
+            garden: ['Planted the tomatoes', 'Worked in the garden', 'First harvest from the bed', 'Sowed pumpkins'],
+            ball: ['Ben scored a goal', 'Football practice in the mud', 'Won the match 3 to 2'],
+            work: ['The project is handed in', 'A long day at the office', 'Began a new project'],
+            home: ['The shelf is up at last', 'Painted the kitchen', 'Tidied everything'],
+            tree: ['Built on the treehouse', 'Treehouse: the roof is on', 'Treehouse: ladder done'],
+            school: ['Ben brought home a good report from school', 'First day of school after the break'],
+            hike: ['Stood on the summit', 'A hike with Grandpa'],
+            sick: ['Everybody is ill', 'Ben has a fever'],
+            snow: ['First snow, got the sledge out', 'A snowman with a hat'],
+            sea: ['Hired a boat', 'All day on the beach', 'Swam out to the buoy'],
+            camp: ['The tent is up, the stove works', 'Holiday: did nothing at all'],
+          },
+        );
+        const often = [
+          'run',
+          'run',
+          'run',
+          'table',
+          'table',
+          'music',
+          'music',
+          'music',
+          'book',
+          'garden',
+          'garden',
+          'ball',
+          'ball',
+          'work',
+          'work',
+          'home',
+          'tree',
+          'school',
+        ];
+        const mark = (day, kind, text) => {
+          const i = days.findIndex((d) => d.day === day);
+          if (i >= 0) days[i] = { day, kind, text };
+        };
+        for (let i = 0; i <= 345; i++) {
+          const day = plus(start, i),
+            m = Number(day.slice(5, 7)),
+            wd = dateOf(day).getDay();
+          if (r() < 0.27) {
+            days.push({ day });
+            continue;
+          }
+          let kind = pick(often);
+          if (kind === 'garden' && (m < 4 || m > 10)) kind = 'book';
+          if (kind === 'tree' && (m < 4 || m > 8)) kind = 'home';
+          if ([12, 1, 2].includes(m) && r() < 0.13) kind = 'snow';
+          if (wd === 0 && r() < 0.16) kind = 'hike';
+          if (r() < 0.025) kind = 'sick';
+          days.push({ day, kind, text: pick(S[kind]) });
+        }
+        const y = [Number(end.slice(0, 4)), Number(end.slice(0, 4)) - 1].find((v) => `${v}-07-20` < end);
+        for (let i = 0; i < 12; i++)
+          mark(
+            plus(`${y}-07-20`, i),
+            i === 0 || i === 11 ? 'train' : i % 3 === 1 ? 'camp' : 'sea',
+            i === 0
+              ? say('Mit dem Zug ans Meer', 'By train to the sea')
+              : i === 11
+                ? say('Mit dem Zug nach Hause, Sand überall', 'The train home, sand everywhere')
+                : pick(S[i % 3 === 1 ? 'camp' : 'sea']),
+          );
+        mark(plus(end, -300), 'birthday', say('Bens Geburtstag, neun Kinder im Haus', 'Ben’s birthday, nine children in the house'));
+        mark(plus(end, -131), 'birthday', say('Hochzeit von Lena und Tom', 'Lena and Tom’s wedding'));
+        mark(plus(end, -63), 'light', say('Zusage! Ich habe die Stelle', 'I got the job!'));
+        mark(plus(end, -210), 'light', say('Ben fährt zum ersten Mal Rad, allein', 'Ben rode the bike alone for the first time'));
+        mark(plus(end, -1), 'table', say('Oma war zu Besuch', 'Grandma came to visit'));
+        return { days };
+      }
+
+      // ---------------------------------------------------------------- the land: days along a path that folds into itself, so that neighbours in time are neighbours in place
+      const SPOTS = [[0, 0]];
+      /** Places for so many days. A longer path begins like the shorter one, so no day ever moves. */
+      function spotsFor(n) {
+        let line = 'A';
+        for (let size = 1; size < n; size *= 7) line = [...line].map((c) => (c === 'A' ? 'A-B--B+A++AA+B-' : c === 'B' ? '+A-BB--B-A++A+B' : c)).join('');
+        let x = 0,
+          y = 0,
+          a = 4,
+          i = 0;
+        for (const c of line) {
+          if (c === '+') a++;
+          else if (c === '-') a--;
+          else {
+            x += Math.cos((a * Math.PI) / 3);
+            y += Math.sin((a * Math.PI) / 3);
+            if (++i === SPOTS.length) SPOTS.push([x, y]);
+            if (i >= n) return;
+          }
+        }
+      }
+      const MOST = 16000; // days an island has at most: more than forty years
+      let FLAT = 0.56;
+      const UP = 0.62; // how flat the land lies (steeper on a phone held upright), and how much height counts
+      const noises = new Map();
+      /** Chance that belongs to day i, for its use k. */
+      function noise(i, k) {
+        const at = i * 64 + k;
+        let n = noises.get(at);
+        if (n === undefined) {
+          const r = chance(i * 7919 + k * 104729);
+          r();
+          noises.set(at, (n = r()));
+        }
+        return n;
+      }
+      let days = [],
+        island = null,
+        example = false;
+      function build() {
+        const list = [...days].sort((a, b) => (a.day < b.day ? -1 : 1));
+        if (list.length === 0) {
+          island = { cells: [], order: [], box: [-3, -2, 3, 2] };
+          return;
+        }
+        const first = list[0].day,
+          byDay = new Map(list.map((d) => [d.day, d])),
+          last = list.at(-1).day,
+          cells = [];
+        spotsFor(Math.min(MOST, Math.round((dateOf(last) - dateOf(first)) / 864e5) + 1));
+        for (let day = first, i = 0; day <= last && i < MOST; day = plus(day, 1), i++) {
+          const d = byDay.get(day) ?? { day },
+            kind = kindOf(d),
+            [x, y] = SPOTS[i],
+            m = Number(day.slice(5, 7)) - 1;
+          const wave = Math.sin(x * 0.55 + 1) * 0.16 + Math.cos(y * 0.7 + x * 0.2) * 0.16;
+          const h =
+            kind === 'sea' ? 0.08 : kind === 'camp' ? 0.2 : kind === 'hike' ? 1.25 + noise(i, 1) * 0.5 : kind === 'light' ? 0.75 : 0.42 + wave + noise(i, 1) * 0.12;
+          cells.push({ i, d, kind, x, y, m, h: Math.max(0.08, h) });
+        }
+        // Days in a row that built the same thing build it higher.
+        const seen = {};
+        for (const c of cells) {
+          seen[c.kind] = (seen[c.kind] ?? 0) + 1;
+          c.nth = seen[c.kind];
+        }
+        const xs = cells.map((c) => c.x),
+          ys = cells.map((c) => c.y);
+        island = {
+          cells,
+          order: [...cells].sort((a, b) => a.y - b.y || a.x - b.x),
+          box: [Math.min(...xs) - 1, Math.min(...ys) - 1.6, Math.max(...xs) + 1, Math.max(...ys) + 1],
+        };
+      }
+
+      // ---------------------------------------------------------------- colours
+      const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+      const mix = (a, b, k) => {
+        const x = hex(a),
+          y = hex(b);
+        return `#${x
+          .map((v, i) =>
+            Math.round(v + (y[i] - v) * k)
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join('')}`;
+      };
+      const shades = new Map();
+      /** A colour darker (k < 0) or lighter; each is worked out once. */
+      function shade(c, k) {
+        let of = shades.get(c);
+        if (!of) shades.set(c, (of = new Map()));
+        let made = of.get(k);
+        if (!made) of.set(k, (made = k < 0 ? mix(c, '#14233c', -k) : mix(c, '#fffbe8', k)));
+        return made;
+      }
+      const GRASS = ['#e9eff2', '#dfe8e6', '#b9d08a', '#9ccc6b', '#86c45a', '#7dbb52', '#8dba4e', '#a4b84d', '#b9b04e', '#c99a4b', '#b99a6a', '#dfe6e6'];
+      const LEAF = ['#8fa6a3', '#94aaa0', '#9cc06a', '#7db956', '#5aa348', '#4a9443', '#4a8f42', '#5d9441', '#a59a3c', '#d9812f', '#b0623a', '#7f9a98'];
+
+      // ---------------------------------------------------------------- drawing: small solids that stand on the land. u is the width of a field in pixels.
+      let g,
+        u,
+        lamps = [],
+        now = 0,
+        still = true;
+      const poly = (c, ...p) => {
+        g.fillStyle = c;
+        g.beginPath();
+        g.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+        g.closePath();
+        g.fill();
+      };
+      const oval = (c, x, y, a, b = a) => {
+        g.fillStyle = c;
+        g.beginPath();
+        g.ellipse(x, y, a, b, 0, 0, 7);
+        g.fill();
+      };
+      const stroke = (c, w, ...p) => {
+        g.strokeStyle = c;
+        g.lineWidth = w;
+        g.beginPath();
+        g.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+        g.stroke();
+      };
+      /** A box: w wide to the right, d deep to the left, h high; x, y is its front corner on the ground. */
+      function block(x, y, w, d, h, c) {
+        const k = 0.5;
+        poly(shade(c, -0.22), x, y, x - d, y - d * k, x - d, y - d * k - h, x, y - h);
+        poly(shade(c, -0.05), x, y, x + w, y - w * k, x + w, y - w * k - h, x, y - h);
+        poly(shade(c, 0.2), x, y - h, x - d, y - d * k - h, x - d + w, y - d * k - w * k - h, x + w, y - w * k - h);
+      }
+      function house(x, y, s, wall, roof, lit = true) {
+        const w = s,
+          d = s * 0.72,
+          h = s * 0.62,
+          k = 0.5,
+          r = s * 0.46;
+        block(x, y, w, d, h, wall);
+        poly(shade(wall, -0.22), x, y - h, x - d, y - d * k - h, x - d / 2, y - (d / 2) * k - h - r);
+        poly(
+          shade(roof, 0.05),
+          x + s * 0.05,
+          y - h + s * 0.04,
+          x + w + s * 0.05,
+          y - w * k - h + s * 0.04,
+          x + w - d / 2,
+          y - w * k - (d / 2) * k - h - r,
+          x - d / 2,
+          y - (d / 2) * k - h - r,
+        );
+        poly(
+          '#fff2c4',
+          x + w * 0.3,
+          y - w * 0.15 - h * 0.35,
+          x + w * 0.55,
+          y - w * 0.275 - h * 0.35,
+          x + w * 0.55,
+          y - w * 0.275 - h * 0.72,
+          x + w * 0.3,
+          y - w * 0.15 - h * 0.72,
+        );
+        if (lit) lamps.push([x + w * 0.42, y - w * 0.2 - h * 0.5, s * 1.15, '255,196,92']);
+      }
+      function leafy(x, y, s, c, round) {
+        g.fillStyle = 'rgba(20,40,40,.16)';
+        g.beginPath();
+        g.ellipse(x + s * 0.16, y, s * 0.36, s * 0.15, 0, 0, 7);
+        g.fill();
+        stroke('#7a5a41', s * 0.11, x, y, x, y - s * 0.4);
+        if (round) {
+          oval(shade(c, -0.14), x, y - s * 0.68, s * 0.36, s * 0.38);
+          oval(c, x - s * 0.05, y - s * 0.74, s * 0.29, s * 0.3);
+          oval(shade(c, 0.2), x - s * 0.12, y - s * 0.84, s * 0.13, s * 0.13);
+        } else
+          for (let i = 0; i < 3; i++) {
+            const b = y - s * (0.22 + i * 0.25),
+              w = s * (0.36 - i * 0.08);
+            poly(shade(c, -0.12), x - w, b, x + w, b, x, b - s * 0.42);
+            poly(shade(c, 0.08), x - w, b, x, b + w * 0.12, x, b - s * 0.42);
+          }
+      }
+      const DRAW = {
+        meadow(x, y, c) {
+          const n = noise(c.i, 2);
+          if (n < 0.5) {
+            const k = 1 + Math.floor(noise(c.i, 3) * 3);
+            for (let j = 0; j < k; j++)
+              leafy(
+                x + (noise(c.i, 4 + j) - 0.5) * u * 0.5,
+                y + (j - k / 2) * u * 0.12 + u * 0.08,
+                u * (0.42 + noise(c.i, 8 + j) * 0.2),
+                LEAF[c.m],
+                noise(c.i, 12) < 0.6 && c.m > 1 && c.m < 11,
+              );
+          } else if (c.m > 2 && c.m < 9)
+            for (let j = 0; j < 7; j++)
+              oval(
+                ['#fff', '#ffd84d', '#f48fb1', '#b39ddb'][Math.floor(noise(c.i, 20 + j) * 4)],
+                x + (noise(c.i, 30 + j) - 0.5) * u * 0.6,
+                y + (noise(c.i, 40 + j) - 0.5) * u * 0.3,
+                u * 0.03,
+              );
+          else if (n > 0.85) {
+            oval('#9aa3a8', x, y, u * 0.16, u * 0.1);
+            oval('#b7bfc3', x - u * 0.03, y - u * 0.04, u * 0.1, u * 0.06);
+          }
+        },
+        home(x, y, c) {
+          house(
+            x - u * 0.02,
+            y + u * 0.16,
+            u * 0.42,
+            ['#f6e7d0', '#f3d9c5', '#e8ead2', '#dfe8ef'][c.nth % 4],
+            ['#c8553d', '#8d5a97', '#3f7d8c', '#d08c3a'][Math.floor(noise(c.i, 5) * 4)],
+          );
+          if (!still) smoke(x + u * 0.16, y - u * 0.42, c.i);
+        },
+        table(x, y, c) {
+          block(x + u * 0.02, y + u * 0.12, u * 0.3, u * 0.26, u * 0.1, '#b9824f');
+          oval('#fff', x + u * 0.02, y - u * 0.08, u * 0.06, u * 0.035);
+          for (let i = 0; i < 5; i++) {
+            const a = i / 4;
+            const lx = x - u * 0.36 + a * u * 0.76,
+              ly = y - u * 0.5 + Math.sin(a * Math.PI) * u * 0.1;
+            oval(['#ffd166', '#ef6f6c', '#8ecae6'][i % 3], lx, ly, u * 0.045);
+            if (i % 2 === 0) lamps.push([lx, ly, u * 0.42, '255,200,110']);
+          }
+          stroke('#7a5a41', u * 0.03, x - u * 0.38, y + u * 0.02, x - u * 0.38, y - u * 0.52);
+          stroke('#7a5a41', u * 0.03, x + u * 0.4, y + u * 0.02, x + u * 0.4, y - u * 0.52);
+        },
+        run(x, y, c) {
+          stroke('#e9d2a0', u * 0.13, x - u * 0.44, y + u * 0.02, x - u * 0.1, y + u * 0.1, x + u * 0.14, y - u * 0.02, x + u * 0.46, y + u * 0.03);
+          stroke('#8a8f98', u * 0.03, x + u * 0.1, y + u * 0.02, x + u * 0.1, y - u * 0.42);
+          poly('#ef6f6c', x + u * 0.1, y - u * 0.42, x + u * 0.36, y - u * 0.34, x + u * 0.1, y - u * 0.25);
+          if (c.i % 3 === 0) leafy(x - u * 0.26, y - u * 0.05, u * 0.4, LEAF[c.m], c.m > 1 && c.m < 11);
+        },
+        music(x, y) {
+          oval('#d9c3f0', x, y + u * 0.02, u * 0.34, u * 0.18);
+          oval('#efe4fb', x, y - u * 0.02, u * 0.34, u * 0.18);
+          for (const k of [-0.26, 0, 0.26]) stroke('#7e57a8', u * 0.035, x + k * u, y + (k ? -0.02 : 0.1) * u, x + k * u, y - u * 0.34 + (k ? 0 : 0.05 * u));
+          poly('#9b72cf', x - u * 0.34, y - u * 0.3, x + u * 0.34, y - u * 0.3, x, y - u * 0.62);
+          poly('#b08de0', x - u * 0.34, y - u * 0.3, x, y - u * 0.24, x, y - u * 0.62);
+          lamps.push([x, y - u * 0.12, u * 0.6, '220,170,255']);
+          if (!still) note(x, y, u);
+        },
+        book(x, y, c) {
+          const n = 2 + (c.nth % 3),
+            col = ['#3f7d8c', '#d08c3a', '#8d5a97', '#c8553d', '#5b8c5a'];
+          for (let i = 0; i < n; i++) {
+            const o = (noise(c.i, i) - 0.5) * u * 0.08;
+            block(x + o, y + u * 0.12 - i * u * 0.11, u * 0.32, u * 0.24, u * 0.09, col[(c.i + i) % 5]);
+          }
+          lamps.push([x, y - u * 0.2, u * 0.45, '255,214,140']);
+        },
+        garden(x, y, c) {
+          for (let r = 0; r < 3; r++) {
+            const o = (r - 1) * u * 0.17;
+            poly(
+              '#8b5e3c',
+              x - u * 0.34 + o * 0.4,
+              y + o * 0.6 + u * 0.03,
+              x + u * 0.26 + o * 0.4,
+              y + o * 0.6 - u * 0.06,
+              x + u * 0.3 + o * 0.4,
+              y + o * 0.6,
+              x - u * 0.3 + o * 0.4,
+              y + o * 0.6 + u * 0.09,
+            );
+            for (let k = 0; k < 5; k++) {
+              const px = x - u * 0.28 + o * 0.4 + k * u * 0.13,
+                py = y + o * 0.6 + u * 0.035 - k * u * 0.018;
+              oval('#4a9443', px, py - u * 0.04, u * 0.05, u * 0.065);
+              if (c.m > 5) oval(c.m > 8 ? '#e67e22' : '#e5383b', px + u * 0.02, py - u * 0.04, u * 0.028);
+            }
+          }
+        },
+        ball(x, y) {
+          g.save();
+          g.strokeStyle = '#ffffff';
+          g.lineWidth = u * 0.035;
+          g.strokeRect(x - u * 0.24, y - u * 0.32, u * 0.42, u * 0.28);
+          g.lineWidth = u * 0.01;
+          for (let i = 1; i < 6; i++) {
+            g.beginPath();
+            g.moveTo(x - u * 0.24 + i * u * 0.07, y - u * 0.32);
+            g.lineTo(x - u * 0.24 + i * u * 0.07, y - u * 0.04);
+            g.stroke();
+          }
+          g.restore();
+          oval('#fff', x + u * 0.12, y + u * 0.1, u * 0.065);
+          oval('#333b48', x + u * 0.12, y + u * 0.1, u * 0.025);
+        },
+        work(x, y, c) {
+          block(x - u * 0.02, y + u * 0.14, u * 0.24, u * 0.22, u * (0.44 + (c.nth % 4) * 0.12), '#a9b6c6');
+          const h = u * (0.44 + (c.nth % 4) * 0.12);
+          for (let i = 0; i < 3; i++)
+            for (let j = 0; j < 2; j++)
+              poly(
+                '#fff2c4',
+                x + u * (0.03 + j * 0.1),
+                y + u * 0.1 - j * u * 0.05 - h * (0.2 + i * 0.28),
+                x + u * (0.09 + j * 0.1),
+                y + u * 0.07 - j * u * 0.05 - h * (0.2 + i * 0.28),
+                x + u * (0.09 + j * 0.1),
+                y - j * u * 0.05 - h * (0.2 + i * 0.28),
+                x + u * (0.03 + j * 0.1),
+                y + u * 0.03 - j * u * 0.05 - h * (0.2 + i * 0.28),
+              );
+          lamps.push([x + u * 0.1, y - h * 0.5, u * 0.5, '255,226,160']);
+        },
+        tree(x, y, c) {
+          const s = u * (0.95 + Math.min(6, c.nth) * 0.07);
+          stroke('#7a5a41', s * 0.13, x, y + u * 0.08, x, y - s * 0.4);
+          oval(shade(LEAF[c.m], -0.14), x, y - s * 0.72, s * 0.42, s * 0.4);
+          oval(LEAF[c.m], x - s * 0.06, y - s * 0.78, s * 0.33, s * 0.3);
+          if (c.nth > 1) house(x + s * 0.02, y - s * 0.32, s * 0.27, '#d9a066', '#c8553d');
+          stroke('#b9824f', s * 0.025, x - s * 0.07, y + u * 0.08, x - s * 0.07, y - s * 0.34);
+        },
+        school(x, y) {
+          house(x, y + u * 0.16, u * 0.5, '#f3e3b3', '#a8433c');
+          block(x - u * 0.12, y - u * 0.3, u * 0.1, u * 0.1, u * 0.2, '#f3e3b3');
+          oval('#ffd166', x - u * 0.12, y - u * 0.4, u * 0.04);
+        },
+        hike(x, y, c) {
+          const s = u * 0.62;
+          poly('#8c96a5', x - s * 0.72, y + u * 0.1, x, y - s * 1.05, x + s * 0.1, y + u * 0.2);
+          poly('#aab4c2', x + s * 0.74, y + u * 0.06, x, y - s * 1.05, x + s * 0.1, y + u * 0.2);
+          poly('#ffffff', x - s * 0.2, y - s * 0.7, x, y - s * 1.05, x + s * 0.22, y - s * 0.7, x + s * 0.08, y - s * 0.6, x, y - s * 0.72, x - s * 0.08, y - s * 0.6);
+          stroke('#c8553d', u * 0.025, x, y - s * 1.05, x, y - s * 1.3);
+          poly('#ef6f6c', x, y - s * 1.3, x + s * 0.2, y - s * 1.23, x, y - s * 1.16);
+        },
+        sick(x, y, c) {
+          oval('#c3cedb', x, y - u * 0.4, u * 0.36, u * 0.13);
+          for (const [dx, dy, a] of [
+            [-0.2, 0, 0.2],
+            [0.18, 0.02, 0.2],
+            [0, -0.1, 0.25],
+          ])
+            oval('#eef2f6', x + dx * u, y - u * 0.45 + dy * u + (still ? 0 : Math.sin(now / 900 + c.i) * u * 0.02), a * u, a * u * 0.66);
+          for (let i = 0; i < 4; i++) stroke('#9fc0dd', u * 0.02, x - u * 0.2 + i * u * 0.13, y - u * 0.3, x - u * 0.23 + i * u * 0.13, y - u * 0.16);
+        },
+        birthday(x, y, c) {
+          block(x + u * 0.02, y + u * 0.14, u * 0.24, u * 0.24, u * 0.14, '#f7b7c8');
+          block(x + u * 0.02, y - u * 0.05, u * 0.15, u * 0.15, u * 0.12, '#fff3d6');
+          stroke('#ef6f6c', u * 0.03, x + u * 0.02, y - u * 0.22, x + u * 0.02, y - u * 0.36);
+          lamps.push([x + u * 0.02, y - u * 0.4, u * 0.7, '255,170,90']);
+          [
+            ['#ef6f6c', -0.34, -0.72],
+            ['#ffd166', 0.36, -0.8],
+            ['#8ecae6', 0.12, -0.98],
+            ['#b08de0', -0.14, -0.9],
+          ].forEach(([col, dx, dy], i) => {
+            const b = still ? 0 : Math.sin(now / 700 + i * 2 + c.i) * u * 0.03;
+            stroke('rgba(255,255,255,.8)', u * 0.012, x + dx * u, y + dy * u + b, x + dx * u * 0.3, y - u * 0.1);
+            oval(col, x + dx * u, y + dy * u + b, u * 0.095, u * 0.12);
+          });
+        },
+        snow(x, y) {
+          oval('#ffffff', x, y, u * 0.17, u * 0.15);
+          oval('#dfe8f2', x + u * 0.04, y + u * 0.03, u * 0.11, u * 0.09);
+          oval('#ffffff', x, y - u * 0.2, u * 0.12);
+          oval('#ffffff', x, y - u * 0.37, u * 0.085);
+          poly('#e67e22', x, y - u * 0.38, x + u * 0.12, y - u * 0.35, x, y - u * 0.345);
+          block(x, y - u * 0.43, u * 0.06, u * 0.06, u * 0.1, '#333b48');
+        },
+        sea(x, y, c) {
+          const b = still ? 0 : Math.sin(now / 1000 + c.i) * u * 0.025;
+          if (/\bsegel|\bboot(e|s\w+)?\b|kajak|\bsail|\bboat|kayak/i.test(c.d.text ?? '')) {
+            y += b;
+            poly('#b9563f', x - u * 0.26, y - u * 0.02, x + u * 0.28, y - u * 0.05, x + u * 0.17, y + u * 0.1, x - u * 0.16, y + u * 0.11);
+            stroke('#7a5a41', u * 0.03, x, y, x, y - u * 0.62);
+            poly('#ffffff', x + u * 0.03, y - u * 0.6, x + u * 0.03, y - u * 0.1, x + u * 0.33, y - u * 0.14);
+            poly('#e8eef5', x - u * 0.03, y - u * 0.52, x - u * 0.03, y - u * 0.12, x - u * 0.24, y - u * 0.13);
+          } else {
+            oval('#f0dba8', x, y + u * 0.02, u * 0.36, u * 0.17);
+            stroke('#8a8f98', u * 0.025, x + u * 0.05, y + u * 0.02, x + u * 0.05, y - u * 0.32);
+            g.fillStyle = '#ef6f6c';
+            g.beginPath();
+            g.ellipse(x + u * 0.05, y - u * 0.29, u * 0.22, u * 0.13, 0, Math.PI, 0);
+            g.fill();
+            g.fillStyle = '#fff';
+            g.beginPath();
+            g.ellipse(x + u * 0.05, y - u * 0.29, u * 0.075, u * 0.13, 0, Math.PI, 0);
+            g.fill();
+            poly('#8ecae6', x - u * 0.24, y + u * 0.05, x - u * 0.06, y + u * 0.01, x, y + u * 0.06, x - u * 0.18, y + u * 0.11);
+          }
+        },
+        camp(x, y, c) {
+          poly('#e08e45', x - u * 0.32, y + u * 0.08, x - u * 0.06, y - u * 0.36, x + u * 0.1, y + u * 0.16);
+          poly('#f2ab66', x + u * 0.36, y, x - u * 0.06 + u * 0.2, y - u * 0.42, x - u * 0.06, y - u * 0.36, x + u * 0.1, y + u * 0.16);
+          poly('#7a4a26', x - u * 0.13, y + u * 0.11, x - u * 0.06, y - u * 0.2, x + u * 0.02, y + u * 0.14);
+          const f = still ? 1 : 0.85 + Math.sin(now / 90 + c.i) * 0.15;
+          poly('#ff9f1c', x - u * 0.38, y + u * 0.2, x - u * 0.32, y + u * 0.2 - u * 0.15 * f, x - u * 0.26, y + u * 0.2);
+          lamps.push([x - u * 0.32, y + u * 0.14, u * 0.75 * f, '255,150,50']);
+        },
+        train(x, y) {
+          for (let i = 0; i < 7; i++) stroke('#8b6b4d', u * 0.035, x - u * 0.42 + i * u * 0.14, y + u * 0.02, x - u * 0.4 + i * u * 0.14, y + u * 0.14);
+          stroke('#78828f', u * 0.025, x - u * 0.48, y + u * 0.05, x + u * 0.48, y + u * 0.05);
+          stroke('#78828f', u * 0.025, x - u * 0.48, y + u * 0.12, x + u * 0.48, y + u * 0.12);
+          g.fillStyle = '#c8433d';
+          g.beginPath();
+          g.roundRect(x - u * 0.36, y - u * 0.2, u * 0.7, u * 0.25, [u * 0.05, u * 0.14, u * 0.03, u * 0.03]);
+          g.fill();
+          g.fillStyle = '#fff2c4';
+          for (let i = 0; i < 4; i++) g.fillRect(x - u * 0.3 + i * u * 0.15, y - u * 0.14, u * 0.1, u * 0.09);
+          lamps.push([x, y - u * 0.1, u * 0.6, '255,226,160']);
+        },
+        light(x, y, c) {
+          poly('#f4f4f0', x - u * 0.13, y + u * 0.08, x + u * 0.13, y + u * 0.08, x + u * 0.08, y - u * 0.8, x - u * 0.08, y - u * 0.8);
+          poly('#d64545', x - u * 0.115, y - u * 0.12, x + u * 0.115, y - u * 0.12, x + u * 0.1, y - u * 0.34, x - u * 0.1, y - u * 0.34);
+          poly('rgba(20,35,60,.14)', x + u * 0.03, y + u * 0.08, x + u * 0.13, y + u * 0.08, x + u * 0.08, y - u * 0.8, x + u * 0.02, y - u * 0.8);
+          g.fillStyle = '#ffe28a';
+          g.fillRect(x - u * 0.06, y - u * 0.94, u * 0.12, u * 0.14);
+          poly('#d64545', x - u * 0.1, y - u * 0.94, x + u * 0.1, y - u * 0.94, x, y - u * 1.08);
+          lamps.push([x, y - u * 0.87, u * 1.7, '255,232,150', c.i]);
+        },
+      };
+      function smoke(x, y, i) {
+        for (let k = 0; k < 3; k++) {
+          const t = (now / 2600 + k / 3 + i * 0.37) % 1;
+          g.fillStyle = `rgba(255,255,255,${0.45 * (1 - t)})`;
+          g.beginPath();
+          g.arc(x + Math.sin(t * 5 + i) * u * 0.05 + t * u * 0.12, y - t * u * 0.5, u * (0.03 + t * 0.07), 0, 7);
+          g.fill();
+        }
+      }
+      function note(x, y, s) {
+        const t = (now / 1800 + x * 0.01) % 1;
+        g.fillStyle = `rgba(126,87,168,${1 - t})`;
+        g.font = `${s * 0.22}px sans-serif`;
+        g.fillText('♪', x + s * 0.1 + Math.sin(t * 6) * s * 0.06, y - s * 0.5 - t * s * 0.4);
+      }
+
+      /** A field of land: its top and the earth below it. */
+      function field(c, x, y, s, lift) {
+        const top = c.kind === 'sea' ? '#7cc8d8' : c.kind === 'camp' ? '#efd9a0' : c.kind === 'hike' ? '#9fb07c' : GRASS[c.m],
+          hgt = c.h * s * UP,
+          col = shade(top, Math.round((noise(c.i, 9) - 0.5) * 20) / 200),
+          side = c.kind === 'sea' ? '#5bb0c6' : '#a07850';
+        const P = [30, 90, 150, 210, 270, 330].map((a) => [Math.cos((a * Math.PI) / 180) * s * 0.585, Math.sin((a * Math.PI) / 180) * s * 0.585 * FLAT]);
+        const Y = y - hgt + lift;
+        if (hgt > 1) {
+          poly(shade(side, -0.05), x + P[0][0], Y + P[0][1], x + P[1][0], Y + P[1][1], x + P[1][0], y + P[1][1] + lift, x + P[0][0], y + P[0][1] + lift);
+          poly(shade(side, -0.25), x + P[1][0], Y + P[1][1], x + P[2][0], Y + P[2][1], x + P[2][0], y + P[2][1] + lift, x + P[1][0], y + P[1][1] + lift);
+          if (c.kind !== 'sea') {
+            const e = s * 0.07;
+            poly(shade(col, -0.18), x + P[0][0], Y + P[0][1], x + P[1][0], Y + P[1][1], x + P[1][0], Y + P[1][1] + e, x + P[0][0], Y + P[0][1] + e);
+            poly(shade(col, -0.3), x + P[1][0], Y + P[1][1], x + P[2][0], Y + P[2][1], x + P[2][0], Y + P[2][1] + e, x + P[1][0], Y + P[1][1] + e);
+          }
+        }
+        poly(col, ...P.flatMap(([a, b]) => [x + a, Y + b]));
+        return Y;
+      }
+
+      // ---------------------------------------------------------------- the picture
+      const cam = { x: 0, y: 0, z: 30 };
+      let shown = Infinity,
+        thread = null,
+        chosen = null,
+        night = null,
+        bornAt = new Map(),
+        W = 0,
+        H = 0;
+      const nightNow = () => {
+        if (night !== null) return night;
+        const h = new Date().getHours() + new Date().getMinutes() / 60;
+        return h < 5.5 || h > 21.5 ? 1 : h < 8 ? (8 - h) / 2.5 : h > 17.5 ? (h - 17.5) / 4 : 0;
+      };
+      const toX = (x) => W / 2 + (x - cam.x) * cam.z,
+        toY = (y) => H / 2 + (y * FLAT - cam.y) * cam.z;
+      const inThread = (c) => thread === null || (thread.kind ? c.kind === thread.kind : thread.hits.has(c.i));
+      /** Where a day is on the screen: the middle of its top. */
+      const spot = (c) => [toX(c.x), toY(c.y) - c.h * cam.z * UP];
+      function fit(pad = [0, 0, 0, 0]) {
+        FLAT = clamp(0.56 * (H / W) * 0.82, 0.54, 0.8);
+        const [a, b, c, d] = island.box,
+          w = W - pad[1] - pad[3],
+          h = H - pad[0] - pad[2];
+        cam.z = clamp(Math.min(w / (c - a + 0.6), h / ((d - b) * FLAT + 1.4)), 3, Math.min(96, 44 + island.cells.length * 6));
+        cam.x = (a + c) / 2 - (pad[3] - pad[1]) / 2 / cam.z;
+        cam.y = ((b + d) / 2) * FLAT - 0.35 - (pad[0] - pad[2]) / 2 / cam.z;
+      }
+
+      /** The land, the shallow water around it, and the thread that is followed. */
+      function land(t, dark) {
+        const cells = island.order.filter((c) => c.i < shown),
+          seen = (c) => {
+            const x = toX(c.x),
+              y = toY(c.y);
+            return x > -u && x < W + u && y > -u && y < H + u * 2.2;
+          };
+        for (const [r, a] of [
+          [2, 0.1],
+          [1.5, 0.13],
+          [1.08, 0.2],
+        ]) {
+          g.fillStyle = `rgba(${dark > 0.6 ? '90,150,190' : '170,235,235'},${a})`;
+          g.beginPath();
+          for (const c of cells) {
+            if (!seen(c)) continue;
+            const x = toX(c.x),
+              y = toY(c.y) + u * 0.12,
+              q = u * r * (1 + (still ? 0 : Math.sin(t / 1400 + c.i * 0.2) * 0.03));
+            g.moveTo(x + q, y);
+            g.ellipse(x, y, q, q * FLAT, 0, 0, 7);
+          }
+          g.fill('nonzero');
+        }
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        for (const c of cells) {
+          if (!seen(c)) continue;
+          const age = bornAt.has(c.i) ? clamp((t - bornAt.get(c.i)) / 620, 0, 1) : 1,
+            up = 1 - (1 - age) ** 3,
+            back = age < 1 ? 1 + Math.sin(age * Math.PI) * 0.25 : 1;
+          const x = toX(c.x),
+            top = field(c, x, toY(c.y), u, (1 - up) * u * 0.7);
+          if (age > 0.3 && u > 5) {
+            const keep = u;
+            u *= clamp((age - 0.3) / 0.7, 0.05, 1) * back;
+            DRAW[c.kind](x, top, c);
+            u = keep;
+          }
+        }
+        if (thread === null) return;
+        g.fillStyle = `rgba(10,26,50,${0.62 - dark * 0.1})`;
+        g.fillRect(0, 0, W, H);
+        lamps = [];
+        const own = cells.filter(inThread).sort((a, b) => a.i - b.i);
+        g.setLineDash([7, 7]);
+        g.lineDashOffset = still ? 0 : -t / 45;
+        g.strokeStyle = 'rgba(255,226,150,.85)';
+        g.lineWidth = Math.max(1.6, u * 0.055);
+        g.beginPath();
+        own.forEach((c, i) => {
+          if (i === 0) return;
+          const [x0, y0] = spot(own[i - 1]),
+            [x1, y1] = spot(c);
+          g.moveTo(x0, y0);
+          g.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 - Math.hypot(x1 - x0, y1 - y0) * 0.28, x1, y1);
+        });
+        g.stroke();
+        g.setLineDash([]);
+        for (const c of own.sort((a, b) => a.y - b.y)) {
+          if (!seen(c)) continue;
+          const x = toX(c.x),
+            top = field(c, x, toY(c.y), u, 0);
+          if (u > 5) DRAW[c.kind](x, top, c);
+        }
+      }
+
+      /** The light in the windows, and around it. */
+      function light(dark) {
+        for (const [x, y, r, col] of lamps) {
+          const q = g.createRadialGradient(x, y, 0, x, y, r);
+          q.addColorStop(0, `rgba(${col},${0.72 * dark})`);
+          q.addColorStop(0.25, `rgba(${col},${0.26 * dark})`);
+          q.addColorStop(1, `rgba(${col},0)`);
+          g.fillStyle = q;
+          g.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+      }
+      /** The two beams of every lighthouse. */
+      function beams(t, dark) {
+        for (const [x, y, , , beam] of lamps) {
+          if (beam === undefined) continue;
+          const a = still ? 0.5 : t / 1700 + beam,
+            far = u * 5.5;
+          for (const o of [0, Math.PI]) {
+            const q = g.createRadialGradient(x, y, 0, x, y, far);
+            q.addColorStop(0, `rgba(255,236,170,${0.42 * dark})`);
+            q.addColorStop(1, 'rgba(255,236,170,0)');
+            g.fillStyle = q;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x + Math.cos(a + o - 0.13) * far, y + Math.sin(a + o - 0.13) * far * FLAT);
+            g.lineTo(x + Math.cos(a + o + 0.13) * far, y + Math.sin(a + o + 0.13) * far * FLAT);
+            g.fill();
+          }
+        }
+      }
+
+      // Seen from afar, the land is drawn once and kept as a picture: years of days would be too much to draw many times a second, on a phone above all.
+      const kept = { land: document.createElement('canvas'), light: document.createElement('canvas'), key: '', cam: null, lamps: [] };
+      function keep(t, dark, moving) {
+        const key = [W, H, FLAT, shown, dark.toFixed(2), thread?.kind, thread && [...(thread.hits ?? [])].join(), devicePixelRatio].join('|'),
+          old = kept.cam;
+        const same = key === kept.key && kept.of === island;
+        if (same && old.x === cam.x && old.y === cam.y && old.z === cam.z) return;
+        // While the island is moved, its picture moves along, and it is drawn anew once it rests or has come too far.
+        if (same && moving && Math.abs(Math.log(cam.z / old.z)) < 0.4 && Math.hypot(old.x - cam.x, old.y - cam.y) * cam.z < Math.min(W, H) * 0.3) return;
+        const before = [g, still],
+          dpr = Math.min(3, devicePixelRatio || 1);
+        still = true;
+        for (const [canvas, paint] of [
+          [kept.land, () => land(t, dark)],
+          [
+            kept.light,
+            () => {
+              g.globalCompositeOperation = 'lighter';
+              if (dark > 0.02) light(dark);
+            },
+          ],
+        ]) {
+          canvas.width = Math.round(W * dpr);
+          canvas.height = Math.round(H * dpr);
+          g = canvas.getContext('2d');
+          g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          paint();
+        }
+        Object.assign(kept, { key, of: island, cam: { ...cam }, lamps });
+        [g, still] = before;
+      }
+      /** Lays a kept picture where the island is now. */
+      function lay(canvas) {
+        const k = cam.z / kept.cam.z;
+        g.drawImage(canvas, (W / 2) * (1 - k) + (kept.cam.x - cam.x) * cam.z, (H / 2) * (1 - k) + (kept.cam.y - cam.y) * cam.z, W * k, H * k);
+      }
+
+      function picture(t, moving = false) {
+        const s = sized($('sea'));
+        g = s.g;
+        W = s.w;
+        H = s.h;
+        now = t;
+        lamps = [];
+        u = cam.z;
+        const dark = nightNow(),
+          sky = g.createLinearGradient(0, 0, 0, H),
+          afar = !COVER && u < 24 && ![...bornAt.values()].some((b) => t < b + 700);
+        sky.addColorStop(0, mix('#4aa9c9', '#0b1c3a', dark));
+        sky.addColorStop(1, mix('#2f86b3', '#071228', dark));
+        g.fillStyle = sky;
+        g.fillRect(0, 0, W, H);
+        if (!still) {
+          g.strokeStyle = 'rgba(255,255,255,.22)';
+          g.lineWidth = 1.5;
+          for (let i = 0; i < 26; i++) {
+            const x = ((i * 197 + t * 0.006 * (1 + (i % 3))) % (W + 80)) - 40,
+              y = (i * 131) % H,
+              w = 9 + (i % 4) * 4;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.quadraticCurveTo(x + w / 2, y - 4, x + w, y);
+            g.stroke();
+          }
+        }
+        if (island.cells.length === 0) {
+          // Where the first day will stand.
+          const q = Math.min(64, W * 0.17),
+            x = W / 2,
+            y = H * (COVER ? 0.42 : 0.6);
+          g.beginPath();
+          for (const a of [30, 90, 150, 210, 270, 330]) g.lineTo(x + Math.cos((a * Math.PI) / 180) * q, y + Math.sin((a * Math.PI) / 180) * q * 0.6);
+          g.closePath();
+          g.fillStyle = 'rgba(255,255,255,.12)';
+          g.fill();
+          g.setLineDash([6, 7]);
+          g.lineWidth = 2;
+          g.strokeStyle = 'rgba(255,255,255,.75)';
+          g.stroke();
+          g.setLineDash([]);
+        }
+        if (afar) {
+          keep(t, dark, moving);
+          lay(kept.land);
+          lamps = [];
+        } else land(t, dark);
+        if (dark > 0.02) {
+          g.globalCompositeOperation = 'multiply';
+          g.fillStyle = `rgb(${[255 - dark * 185, 255 - dark * 165, 255 - dark * 105].map(Math.round).join(',')})`;
+          g.fillRect(0, 0, W, H);
+          g.globalCompositeOperation = 'lighter';
+          if (afar) {
+            lay(kept.light);
+            if (!moving) {
+              lamps = kept.lamps;
+              beams(t, dark);
+            }
+          } else {
+            light(dark);
+            beams(t, dark);
+          }
+          g.globalCompositeOperation = 'source-over';
+        } else if (!still) {
+          g.fillStyle = 'rgba(20,50,80,.07)';
+          for (let i = 0; i < 3; i++) {
+            const x = ((t * 0.012 + i * 420) % (W + 500)) - 250,
+              y = H * (0.2 + i * 0.28);
+            g.beginPath();
+            g.ellipse(x, y, 130, 46, 0, 0, 7);
+            g.ellipse(x + 80, y + 14, 90, 36, 0, 0, 7);
+            g.fill();
+          }
+        }
+        const c = chosen === null ? null : island.cells[chosen];
+        if (!c || c.i >= shown) return;
+        const [x, y] = spot(c),
+          card = $('card');
+        g.strokeStyle = '#fff';
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.ellipse(x, y, u * 0.56, u * 0.56 * FLAT, 0, 0, 7);
+        g.stroke();
+        if (card) {
+          const half = Math.min(160, W / 2);
+          card.style.left = `${clamp(x, half, W - half)}px`;
+          card.style.top = `${clamp(y - u * 0.7, card.offsetHeight + 80, H - 120)}px`;
+        }
+      }
+
+      // ---------------------------------------------------------------- the opened page
+      let growing = null,
+        drawn = 0;
+      function loop(t) {
+        requestAnimationFrame(loop);
+        const moving = growing || cam.to || touches.size > 0 || [...bornAt.values()].some((b) => t < b + 700);
+        if (document.hidden || (!moving && (STILL ? chosen === drawnFor.chosen && thread === drawnFor.thread && !drawnFor.stale : t - drawn < 66))) return;
+        drawn = t;
+        drawnFor = { chosen, thread, stale: false };
+        if (growing) {
+          const k = clamp((t - growing.t) / growing.ms, 0, 1),
+            n = Math.max(1, Math.round(growing.from + (island.cells.length - growing.from) * k));
+          if (n !== shown) {
+            for (let i = Number.isFinite(shown) ? shown : 0; i < n; i++) if (!bornAt.has(i)) bornAt.set(i, t);
+            shown = n;
+            tellTime();
+          }
+          if (k >= 1) {
+            growing = null;
+            shown = Infinity;
+          }
+        }
+        if (cam.to) {
+          const e = STILL ? 1 : 0.09;
+          cam.x += (cam.to.x - cam.x) * e;
+          cam.y += (cam.to.y - cam.y) * e;
+          cam.z += (cam.to.z - cam.z) * e;
+          if (Math.abs(cam.to.z - cam.z) < 0.05 && Math.hypot(cam.to.x - cam.x, cam.to.y - cam.y) < 0.01) cam.to = null;
+        }
+        picture(t, moving);
+      }
+      let drawnFor = { stale: true };
+      const again = () => {
+        drawnFor.stale = true;
+      };
+
+      const svg = (d) => {
+        const b = el('span', { style: 'display:contents' });
+        b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+        return b;
+      };
+      const ICON = {
+        play: 'M7 5l12 7-12 7z',
+        moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+        find: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.8-4.8',
+        close: 'M6 6l12 12M18 6L6 18',
+        back: 'M15 5l-7 7 7 7',
+        on: 'M9 5l7 7-7 7',
+        day: 'M5 6.5h14v13H5zM5 10.5h14M9 4v4M15 4v4',
+      };
+      const round = (icon, label, onclick, more = {}) =>
+        el('button', { type: 'button', className: 'glass round', title: label, 'aria-label': label, onclick, ...more }, svg(ICON[icon]));
+      const canWrite = () => !board.readOnly && !trial;
+      const PADS = () => [64, 12, days.length > 0 ? 130 : 90, 12];
+      const monthOf = (c) => new Intl.DateTimeFormat(LOCALE, { month: 'short', year: 'numeric' }).format(dateOf(c.d.day));
+      function tellTime() {
+        const n = Math.min(island.cells.length, shown),
+          c = island.cells[n - 1],
+          r = $('range');
+        if (!r) return;
+        r.value = n;
+        $('when').textContent = c ? monthOf(c) : '';
+        r.setAttribute('aria-valuetext', $('when').textContent);
+      }
+
+      // ---- one day: what it says, the day before and after it (of the thread, when one is followed), and the way to change it
+      const written = (c) => Boolean(c.d.text) && inThread(c);
+      function step(by) {
+        const n = Math.min(island.cells.length, shown);
+        let i = chosen === null ? (by > 0 ? -1 : n) : chosen;
+        do i += by;
+        while (i >= 0 && i < n && !written(island.cells[i]));
+        if (i >= 0 && i < n) choose(i, true);
+      }
+      const hasNext = (by) => {
+        for (let i = chosen + by; i >= 0 && i < Math.min(island.cells.length, shown); i += by) if (written(island.cells[i])) return true;
+        return false;
+      };
+      function choose(i, fly) {
+        chosen = i;
+        const had = $('card')?.contains(document.activeElement) ? document.activeElement.dataset.by : null;
+        $('card')?.remove();
+        again();
+        const c = i === null ? null : island.cells[i];
+        if (!c) return;
+        const way = (icon, label, by) =>
+          el(
+            'button',
+            { type: 'button', className: 'way', 'aria-label': label, title: label, 'data-by': by, disabled: !hasNext(by), onclick: () => step(by) },
+            svg(ICON[icon]),
+          );
+        const lines = c.d.text ? c.d.text.split('\n') : [T.noDay];
+        $('open').append(
+          el(
+            'div',
+            { className: 'card', id: 'card' },
+            el(
+              'div',
+              { role: 'status' },
+              el('p', { className: 's t-muted' }, fmtDay(c.d.day, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })),
+              lines.map((x) => el('p', {}, x)),
+            ),
+            el(
+              'div',
+              { className: 'ways' },
+              way('back', T.before, -1),
+              way('on', T.after, 1),
+              canWrite() && el('button', { type: 'button', className: 'way say', onclick: () => change(c.d.day) }, c.d.text ? T.edit : T.write),
+            ),
+          ),
+        );
+        if (had) $('card').querySelector(`[data-by="${had}"]:not(:disabled)`)?.focus();
+        if (fly) cam.to = { x: c.x, y: c.y * FLAT - 0.2, z: Math.max(cam.z, 54) };
+      }
+
+      // ---- threads: all days of one kind, or with a word in them
+      let finding = null;
+      const follow = (kind) => {
+        thread = thread?.kind === kind ? null : { kind };
+        finding = null;
+        choose(null);
+        controls();
+      };
+      function daysWith(words) {
+        const all = words.toLocaleLowerCase(LOCALE).split(/\s+/).filter(Boolean);
+        return all.length
+          ? { hits: new Set(island.cells.filter((c) => c.d.text && all.every((w) => c.d.text.toLocaleLowerCase(LOCALE).includes(w))).map((c) => c.i)) }
+          : null;
+      }
+      function find(words) {
+        finding = words;
+        thread = daysWith(words);
+        choose(null);
+        const n = thread?.hits.size ?? 0;
+        $('hits').textContent = !thread ? '' : n === 0 ? T.none : n === 1 ? T.found1 : fill(T.found, { n });
+      }
+
+      function grow(from = 0, ms = 13000) {
+        choose(null);
+        thread = null;
+        finding = null;
+        bornAt = new Map();
+        shown = Math.max(1, from);
+        cam.to = null;
+        fit(PADS());
+        growing = { t: performance.now(), from, ms: STILL ? 1 : ms };
+        controls();
+      }
+
+      /** The day this long ago that has something to say: one year, or as many as the island is old. */
+      function ago() {
+        const now = today(),
+          y = Number(now.slice(0, 4)),
+          by = new Map(days.map((d) => [d.day, d]));
+        for (let n = 1; n < 45; n++) {
+          const d = by.get(`${y - n}${now.slice(4)}`);
+          if (d?.text) return { d, n, title: n === 1 ? T.year : fill(T.years, { n }) };
+        }
+        return null;
+      }
+
+      function controls() {
+        const count = {};
+        for (const c of island.cells) if (c.kind !== 'meadow') count[c.kind] = (count[c.kind] ?? 0) + 1;
+        const top = Object.entries(count).sort((a, b) => b[1] - a[1]),
+          then = ago();
+        const slid = document.querySelector('.threads')?.scrollLeft ?? 0,
+          typed = $('text')?.value ?? '',
+          had = document.activeElement?.id,
+          card = $('card');
+        const threads =
+          island.cells.length > 1 &&
+          el(
+            'div',
+            { className: 'threads' },
+            trial && el('button', { type: 'button', className: 'glass', id: 'mine', onclick: leaveTrial }, `${T.trial}: ${T.mine}`),
+            round(
+              'find',
+              T.find,
+              () => {
+                if (finding === null) {
+                  finding = '';
+                  thread = null;
+                } else {
+                  finding = null;
+                  thread = null;
+                }
+                choose(null);
+                controls();
+                ($('find') ?? $('look')).focus();
+              },
+              { id: 'look', 'aria-pressed': String(finding !== null) },
+            ),
+            then &&
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'glass',
+                  id: 'ago',
+                  onclick: () => {
+                    thread = null;
+                    finding = null;
+                    shown = Infinity;
+                    controls();
+                    choose(
+                      island.cells.findIndex((c) => c.d.day === then.d.day),
+                      true,
+                    );
+                  },
+                },
+                then.title,
+              ),
+            top.map(([k, n]) =>
+              el('button', { type: 'button', className: 'glass', 'aria-pressed': String(thread?.kind === k), onclick: () => follow(k) }, `${KINDS[k].n} ${n}`),
+            ),
+          );
+        const empty =
+          island.cells.length === 0 &&
+          el(
+            'div',
+            { className: 'none' },
+            el('b', {}, T.empty),
+            el('p', {}, T.emptyText),
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'glass',
+                id: 'sample',
+                onclick: () => {
+                  trial = true;
+                  wantGrow = true;
+                  draw();
+                },
+              },
+              T.look,
+            ),
+          );
+        const time =
+          island.cells.length > 5 &&
+          el(
+            'div',
+            { className: 'time' },
+            round('play', T.play, () => grow(), { id: 'grow' }),
+            el('input', {
+              type: 'range',
+              id: 'range',
+              min: 1,
+              max: island.cells.length,
+              value: Math.min(shown, island.cells.length),
+              'aria-label': T.time,
+              oninput: (e) => {
+                growing = null;
+                bornAt = new Map();
+                choose(null);
+                const n = Number(e.currentTarget.value);
+                shown = n >= island.cells.length ? Infinity : n;
+                tellTime();
+              },
+            }),
+            el('output', { id: 'when' }),
+            round('moon', T.night, () => {
+              night = nightNow() > 0.5 ? 0 : 1;
+              again();
+            }),
+          );
+        const searching =
+          finding !== null &&
+          el(
+            'form',
+            {
+              role: 'search',
+              onsubmit: (e) => {
+                e.preventDefault();
+                step(-1);
+              },
+            },
+            el('input', {
+              id: 'find',
+              type: 'search',
+              placeholder: T.findPh,
+              'aria-label': T.find,
+              maxLength: 60,
+              autocomplete: 'off',
+              value: finding,
+              oninput: (e) => find(e.currentTarget.value),
+            }),
+            el('output', { id: 'hits', className: 't-muted' }),
+            el(
+              'button',
+              {
+                type: 'button',
+                className: 'plain',
+                'aria-label': T.close,
+                title: T.close,
+                onclick: () => {
+                  finding = null;
+                  thread = null;
+                  choose(null);
+                  controls();
+                  $('look').focus();
+                },
+              },
+              svg(ICON.close),
+            ),
+          );
+        const writing =
+          finding === null &&
+          canWrite() &&
+          el(
+            'form',
+            {
+              id: 'write',
+              onsubmit: (e) => {
+                e.preventDefault();
+                const text = $('text').value.trim();
+                if (text) add(text);
+              },
+            },
+            el('button', { type: 'button', className: 'plain', 'aria-label': T.other, title: T.other, onclick: () => change(null) }, svg(ICON.day)),
+            el('input', {
+              id: 'text',
+              placeholder: days.some((d) => d.day === today() && d.text) ? T.more : T.ph,
+              'aria-label': T.ph,
+              maxLength: 160,
+              autocomplete: 'off',
+              enterkeyhint: 'done',
+              value: typed,
+            }),
+            el('button', { type: 'submit', className: 't-button t-primary' }, T.add),
+          );
+        const parts = [
+          threads,
+          empty,
+          el('p', { className: 'fault', id: 'fault', role: 'alert', hidden: true }),
+          el('div', { className: 'foot' }, time, searching, writing),
+        ].filter(Boolean);
+        $('open').replaceChildren(...parts);
+        if (card && chosen !== null) $('open').append(card);
+        const row = document.querySelector('.threads');
+        if (row) row.scrollLeft = slid;
+        if (had === 'text' || had === 'find') $(had)?.focus();
+        tellTime();
+        again();
+      }
+
+      // ---- changing a day: its words, what stands there, or nothing any more
+      function change(day) {
+        const now = today(),
+          first = days.length ? days.reduce((a, d) => (d.day < a ? d.day : a), now) : now,
+          free = day === null;
+        let kind,
+          at = day ?? plus(now, -1);
+        const of = (d) => days.find((x) => x.day === d),
+          dialog = el('dialog', { 'aria-labelledby': 'dayTitle', tabIndex: -1 });
+        const what = el('textarea', { className: 't-field', id: 'dayText', rows: 3, maxLength: 600, 'aria-label': T.what, placeholder: T.what, oninput: () => paint() });
+        const date = el('input', {
+          className: 't-field',
+          type: 'date',
+          id: 'dayDate',
+          value: at,
+          min: plus(first, -366),
+          max: now,
+          'aria-label': T.day,
+          onchange: () => {
+            if (!date.value || date.value > now || date.value < date.min) date.value = at;
+            at = date.value;
+            load();
+          },
+        });
+        const cards = el('div', { className: 'stands', role: 'radiogroup', 'aria-label': T.stands });
+        const clear = el(
+          'button',
+          {
+            type: 'button',
+            className: 't-button',
+            onclick: () => {
+              put(at, () => null);
+              dialog.close();
+              choose(null);
+            },
+          },
+          T.del,
+        );
+        const paint = () => {
+          const read = kindOf({ text: what.value.trim() });
+          for (const b of cards.children) {
+            const k = b.dataset.kind || read;
+            b.setAttribute('aria-checked', String((b.dataset.kind || undefined) === kind));
+            const c = b.firstChild,
+              s = sized(c),
+              keep = [g, u, lamps, still];
+            g = s.g;
+            u = s.w * 0.64;
+            lamps = [];
+            still = true;
+            g.clearRect(0, 0, s.w, s.h);
+            g.lineCap = 'round';
+            g.lineJoin = 'round';
+            const cell = { i: 7, d: { text: what.value }, kind: k, m: Number(at.slice(5, 7)) - 1, h: 0.25, nth: 2 };
+            DRAW[k](s.w / 2, field(cell, s.w / 2, s.h * 0.84, u, 0), cell);
+            [g, u, lamps, still] = keep;
+          }
+        };
+        const load = () => {
+          const d = of(at);
+          what.value = d?.text ?? '';
+          kind = d?.kind in KINDS ? d.kind : undefined;
+          clear.hidden = !d;
+          paint();
+        };
+        const stand = (k) =>
+          el(
+            'button',
+            {
+              type: 'button',
+              role: 'radio',
+              className: 'stand',
+              'data-kind': k ?? '',
+              onclick: () => {
+                kind = k;
+                paint();
+              },
+            },
+            el('canvas', { className: 'mini' }),
+            el('span', {}, k ? KINDS[k].n : T.words),
+          );
+        cards.append(stand(undefined), ...Object.keys(KINDS).map(stand));
+        dialog.append(
+          el(
+            'form',
+            {
+              className: 'sheet',
+              onsubmit: (e) => {
+                e.preventDefault();
+                const text = lines(what.value),
+                  k = kind;
+                if (!text && !k && !of(at)) return dialog.close();
+                fresh = at;
+                put(at, (d) => (text || k ? { ...without(d, 'kind'), day: d.day, ...(text ? { text } : { text: '' }), ...(k ? { kind: k } : {}) } : null));
+                dialog.close();
+              },
+            },
+            el(
+              'div',
+              { className: 'head' },
+              el('h2', { id: 'dayTitle' }, free ? T.other : fmtDay(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })),
+              el('button', { type: 'button', className: 'plain', 'aria-label': T.close, title: T.close, onclick: () => dialog.close() }, svg(ICON.close)),
+            ),
+            el('div', { className: 'within' }, free && date, what, el('p', { className: 's t-muted' }, T.stands), cards),
+            el('div', { className: 'ends' }, clear, el('button', { type: 'submit', className: 't-button t-primary' }, T.save)),
+          ),
+        );
+        dialog.addEventListener('close', () => {
+          dialog.remove();
+          again();
+        });
+        document.body.append(dialog);
+        dialog.showModal();
+        load();
+        (TOUCH ? dialog : what).focus();
+      }
+
+      // ---- keeping days
+      const without = (d, k) => {
+        const { [k]: _, ...rest } = d;
+        return rest;
+      };
+      const lines = (text) =>
+        text
+          .split('\n')
+          .map((x) => x.trim())
+          .filter(Boolean)
+          .join('\n');
+      let fresh = null,
+        wantGrow = false,
+        stored = null,
+        trial = false;
+      /** Changes one day; `how` gets it as it is and returns what it shall be, null for nothing. */
+      function put(day, how) {
+        const next = (data) => {
+          // In the gallery's preview what somebody writes joins the made-up year.
+          const base = data?.example ? { days: sample().days } : (data ?? {}),
+            all = Array.isArray(base.days) ? base.days : [],
+            entry = how(all.find((d) => d.day === day) ?? { day });
+          return { ...base, days: [...all.filter((d) => d.day !== day), ...(entry ? [entry] : [])].sort((a, b) => (a.day < b.day ? -1 : 1)) };
+        };
+        const before = stored;
+        take(next(stored));
+        return board.update(next).catch((error) => {
+          console.error(error.message);
+          take(before);
+          $('fault').textContent = T.failed;
+          $('fault').hidden = false;
+          throw error;
+        });
+      }
+      function add(text) {
+        const day = today();
+        fresh = day;
+        thread = null;
+        $('text').value = '';
+        $('text').blur();
+        put(day, (d) => ({ ...d, text: lines(`${d.text ?? ''}\n${text}`) })).catch(() => {
+          if ($('text') && !$('text').value) $('text').value = text;
+        });
+      }
+      const leaveTrial = () => {
+        trial = false;
+        growing = null;
+        shown = Infinity;
+        thread = null;
+        finding = null;
+        chosen = null;
+        $('card')?.remove();
+        begunWith = -1;
+        draw();
+      };
+
+      // ---- one finger or the mouse moves the island, two or the wheel make it larger, a press asks a day, the arrow keys go from day to day
+      const touches = new Map();
+      let start = null;
+      function hands(canvas) {
+        const at = (e) => {
+          const b = canvas.getBoundingClientRect();
+          return [e.clientX - b.left, e.clientY - b.top];
+        };
+        const zoom = (f, [px, py]) => {
+          const z = clamp(cam.z * f, 3, 150),
+            wx = cam.x + (px - W / 2) / cam.z,
+            wy = cam.y + (py - H / 2) / cam.z;
+          cam.z = z;
+          cam.x = wx - (px - W / 2) / z;
+          cam.y = wy - (py - H / 2) / z;
+          cam.to = null;
+          again();
+        };
+        canvas.addEventListener('pointerdown', (e) => {
+          canvas.setPointerCapture(e.pointerId);
+          touches.set(e.pointerId, at(e));
+          start = touches.size === 1 ? { p: at(e), moved: false } : null;
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          const old = touches.get(e.pointerId),
+            p = at(e);
+          if (!old) return;
+          if (touches.size === 2) {
+            const other = [...touches.entries()].find(([k]) => k !== e.pointerId)[1];
+            zoom(Math.hypot(p[0] - other[0], p[1] - other[1]) / Math.max(8, Math.hypot(old[0] - other[0], old[1] - other[1])), [
+              (p[0] + other[0]) / 2,
+              (p[1] + other[1]) / 2,
+            ]);
+          } else {
+            if (start && Math.hypot(p[0] - start.p[0], p[1] - start.p[1]) > 6) start.moved = true;
+            if (!start || start.moved) {
+              cam.x -= (p[0] - old[0]) / cam.z;
+              cam.y -= (p[1] - old[1]) / cam.z;
+              cam.to = null;
+            }
+          }
+          touches.set(e.pointerId, p);
+        });
+        const end = (e) => {
+          const p = touches.get(e.pointerId);
+          touches.delete(e.pointerId);
+          again();
+          if (e.type === 'pointerup' && start && !start.moved && p) press(p);
+          if (touches.size === 0) start = null;
+        };
+        canvas.addEventListener('pointerup', end);
+        canvas.addEventListener('pointercancel', end);
+        canvas.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault();
+            zoom(Math.exp(-e.deltaY * 0.0016), at(e));
+          },
+          { passive: false },
+        );
+        canvas.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') step(-1);
+          else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') step(1);
+          else if (e.key === 'Enter' && chosen !== null && canWrite()) change(island.cells[chosen].d.day);
+          else if (e.key === 'Escape' && chosen !== null) choose(null);
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+        });
+      }
+      function press([x, y]) {
+        let best = null,
+          near = u * 0.62;
+        for (const c of island.cells) {
+          if (c.i >= shown) continue;
+          const [cx, cy] = spot(c),
+            d = Math.hypot(cx - x, (cy - u * 0.14 - y) * 1.25);
+          if (d < near) {
+            near = d;
+            best = c.i;
+          }
+        }
+        choose(best === chosen ? null : best, best !== null && u < 40);
+      }
+
+      // ---------------------------------------------------------------- what Today says: this day in other years, and in the evening the question, for whoever keeps the island going
+      function tellToday() {
+        const now = today(),
+          y = Number(now.slice(0, 4)),
+          at = (day, h = 0) => {
+            const d = dateOf(day);
+            d.setHours(h, 0, 0, 0);
+            return d;
+          },
+          said = [],
+          cut = (s) => (s.length > 80 ? `${s.slice(0, 79)}…` : s);
+        if (!example) {
+          const then = ago();
+          if (then) said.push({ text: cut(`${then.title}: ${then.d.text.split('\n')[0]}`), from: at(now), until: at(plus(now, 1)) });
+          const lately = days.filter((d) => d.day >= plus(now, -10) && d.text).length;
+          if (!board.readOnly && lately >= 3 && !days.some((d) => d.day === now)) said.push({ text: T.ph, from: at(now, 20), until: at(plus(now, 1)) });
+        }
+        board.setNow(said).catch((error) => console.error(error.message));
+      }
+
+      // ---------------------------------------------------------------- data in, picture out
+      let begun = false,
+        begunWith = 0;
+      function draw() {
+        days = trial || example ? sample().days : (stored?.days ?? []);
+        const was = island?.cells ?? [],
+          open = chosen === null ? null : was[chosen]?.d.day;
+        build();
+        if (COVER) {
+          still = true;
+          const s = sized($('sea'));
+          W = s.w;
+          H = s.h;
+          fit([10, 10, 44, 10]);
+          picture(0);
+          const last = days.findLast((d) => d.text);
+          $('cover').replaceChildren(
+            el('p', { className: 's cut' }, last ? fmtDay(last.day, { weekday: 'long', day: 'numeric', month: 'long' }) : T.cover),
+            el('p', { className: 'cut last' }, last ? last.text.split('\n').at(-1) : T.ph),
+          );
+          tellToday();
+          return;
+        }
+        still = STILL;
+        const s = sized($('sea'));
+        W = s.w;
+        H = s.h;
+        $('sea').setAttribute('aria-label', fill(T.shows, { n: island.cells.length }));
+        // A small island is always seen whole; later it stays where the person left it.
+        // Somebody may have added days before the first one: then every day stands elsewhere, and what was open is found again by its date.
+        const moved = was.length > 0 && was[0].d.day !== island.cells[0]?.d.day;
+        if (!begun || begunWith < 0 || island.cells.length < 6 || moved) fit(PADS());
+        if (moved) {
+          bornAt = new Map();
+          growing = null;
+          shown = Infinity;
+        }
+        begunWith = island.cells.length;
+        if (chosen !== null) {
+          const i = island.cells.findIndex((c) => c.d.day === open);
+          chosen = i < 0 ? null : i;
+          if (i < 0) $('card')?.remove();
+        }
+        if (finding) thread = daysWith(finding);
+        controls();
+        if (fresh) {
+          const c = island.cells.find((x) => x.d.day === fresh);
+          fresh = null;
+          if (c) {
+            shown = Infinity;
+            growing = null;
+            if (!STILL) bornAt.set(c.i, performance.now() + 500);
+            choose(c.i, true);
+          }
+        } else if (chosen !== null) choose(chosen, moved);
+        if (!begun) {
+          begun = true;
+          hands($('sea'));
+          requestAnimationFrame(loop);
+          wantGrow = wantGrow || (example && !STILL);
+        }
+        if (wantGrow) {
+          wantGrow = false;
+          grow(0, 7000);
+        }
+      }
+      /** Days as they may be drawn: whatever else stands in the data stays there and is passed over here. */
+      function take(data) {
+        example = data?.example === true;
+        stored =
+          data && !example
+            ? {
+                ...data,
+                days: (Array.isArray(data.days) ? data.days : [])
+                  .filter((x) => x && /^\d{4}-\d\d-\d\d$/.test(x.day))
+                  .map((x) => ({ ...x, text: typeof x.text === 'string' ? x.text : '' }))
+                  .sort((a, b) => (a.day < b.day ? -1 : 1)),
+              }
+            : null;
+        draw();
+      }
+      let last = '';
+      board.onData((data) => {
+        const now = JSON.stringify(data);
+        if (begun && now === last) return;
+        last = now;
+        take(data);
+      });
+      let wait = 0;
+      addEventListener('resize', () => {
+        clearTimeout(wait);
+        wait = setTimeout(() => {
+          if (!island) return;
+          if (COVER) draw();
+          else {
+            const [w, h] = [W, H],
+              s = sized($('sea'));
+            W = s.w;
+            H = s.h;
+            if (Math.abs(w - W) > 1 || H > h) fit(PADS());
+            again();
+          }
+        }, 60);
+      });
+    </script>
+  </body>
+</html>

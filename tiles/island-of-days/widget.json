@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "title": "Island of days",
+  "de": {
+    "title": "Insel der Tage"
+  },
+  "description": "A diary of one sentence a day. Every day becomes a place on an island that grows.",
+  "size": {
+    "w": 4,
+    "h": 4
+  },
+  "dataVersion": 1
+}
