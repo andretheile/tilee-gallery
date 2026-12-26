@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "size": {
+    "w": 4,
+    "h": 3
+  },
+  "tags": [
+    "family",
+    "shared",
+    "list",
+    "calendar",
+    "shopping",
+    "assistant",
+    "group"
+  ],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "The growing page",
+    "description": "It starts empty. Write what is on your mind, and the page grows the part that fits: a week, a shopping list, a cash box, a vote, a question to the others. A line read wrongly is put right with one press. Anybody can wish for a change, such as larger letters or points for helping, and when most say yes it is in for everyone. Slide back to see how it was on any day. What it cannot do yet, your AI builds into it."
+  },
+  "de": {
+    "title": "Die wachsende Seite",
+    "description": "Sie beginnt leer. Schreib auf, was dir einfällt, und die Seite baut den Teil, der passt: eine Woche, eine Einkaufsliste, eine Kasse, eine Abstimmung, eine Frage an die anderen. Falsch gelesen? Antippen und richtigstellen. Jeder kann sich etwas wünschen, etwa größere Schrift oder Punkte fürs Helfen, und wenn die meisten Ja sagen, haben es alle. Schieb zurück und sieh, wie sie an jedem Tag aussah. Was sie noch nicht kann, baut deine KI dazu."
+  }
+}
