@@ -1,0 +1,2115 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      p,
+      h1,
+      h2,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+      ul {
+        list-style: none;
+      }
+      .stop,
+      .lever,
+      .step button {
+        font: inherit;
+        color: inherit;
+      }
+      .s {
+        font-size: var(--t-s);
+      }
+      .cut {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* at rest */
+      :root[data-view='cover'] body {
+        padding: var(--board-gap, 16px);
+        display: flex;
+        flex-direction: column;
+      }
+      :root[data-view='cover'] .open,
+      :root[data-view='open'] .cover {
+        display: none;
+      }
+      .cover {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        gap: 14px;
+        align-items: stretch;
+      }
+      .cover .words {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+      }
+      .cover canvas {
+        flex: 0 0 38%;
+        width: 38%;
+        height: 100%;
+      }
+      .big {
+        font-size: clamp(30px, 11vw, 54px);
+        font-weight: 750;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      .cover .words > * {
+        flex: none;
+      }
+      .big.low {
+        font-size: min(28px, 62vh);
+      }
+      .big.low small {
+        font-size: var(--t-s);
+      }
+      .ended {
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+      .big {
+        white-space: nowrap;
+      }
+      .big small {
+        font-size: min(0.42em, 17px);
+        font-weight: 600;
+        letter-spacing: 0;
+        color: var(--board-muted);
+      }
+
+      /* opened: the river in the middle, the words beside it, what helps below or at the side */
+      :root[data-view='open'] body {
+        overflow: hidden;
+      }
+      .open {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 0 14px;
+        padding: 6px 18px 10px;
+      }
+      .which {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        font-size: var(--t-s);
+        color: var(--board-muted);
+        cursor: pointer;
+      }
+      .which svg {
+        width: 16px;
+        height: 16px;
+      }
+      .which:hover {
+        color: var(--board-fg);
+      }
+      .ask {
+        flex: 1 0 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 10px;
+        padding: 8px 8px 8px 14px;
+        border-radius: calc(var(--t-radius) * 1.3);
+        background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+      }
+      .ask p {
+        flex: 1;
+        min-width: 0;
+        font-weight: 600;
+        line-height: 1.25;
+      }
+      header .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .river {
+        position: relative;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+      .river canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        pointer-events: none;
+      }
+      .stops {
+        position: relative;
+      }
+      .stop {
+        position: absolute;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        height: 54px;
+        padding: 0 14px 0 18px;
+        border: 0;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .stop:hover b {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .stop .what {
+        width: var(--left);
+        min-width: 0;
+      }
+      .stop b {
+        display: block;
+        font-size: var(--t-m);
+        line-height: 1.2;
+        overflow-wrap: break-word;
+      }
+      .stop .at {
+        display: block;
+        font-size: var(--t-s);
+        color: var(--board-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .stop .late {
+        flex: none;
+        width: var(--right);
+        text-align: right;
+        font-size: var(--t-xs);
+        color: var(--board-muted);
+        line-height: 1.15;
+      }
+      .stop .late b {
+        font-size: 17px;
+        font-variant-numeric: tabular-nums;
+      }
+      .stop .late.bad b {
+        color: var(--board-danger);
+      }
+      .stop .late.good b {
+        color: var(--board-success);
+      }
+      .helps {
+        border-top: 1px solid var(--board-border);
+        padding: 10px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+        background: var(--board-surface);
+      }
+      .helps h2 {
+        font-size: var(--t-s);
+        font-weight: 650;
+        margin-bottom: 8px;
+      }
+      .levers {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        margin: 0 -18px;
+        padding: 2px 18px;
+        scrollbar-width: none;
+      }
+      .lever {
+        flex: none;
+        max-width: 200px;
+        min-height: 58px;
+        padding: 8px 13px;
+        border: 1px solid var(--board-border);
+        border-radius: calc(var(--t-radius) * 1.3);
+        background: var(--board-surface);
+        text-align: left;
+        font-size: var(--t-s);
+        line-height: 1.25;
+        cursor: pointer;
+      }
+      .lever b {
+        display: block;
+        color: var(--board-success);
+        font-size: var(--t-m);
+        font-variant-numeric: tabular-nums;
+      }
+      .lever[aria-pressed='true'] {
+        border-color: var(--board-success);
+        background: color-mix(in srgb, var(--board-success) 13%, var(--board-surface));
+      }
+      .lever:hover {
+        border-color: var(--board-fg);
+      }
+      .told {
+        position: absolute;
+        z-index: 2;
+        padding: 5px 10px;
+        border-radius: var(--t-pill);
+        background: var(--board-fg);
+        color: var(--board-surface);
+        font-size: var(--t-s);
+        font-weight: 600;
+        white-space: nowrap;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        animation: in 0.25s;
+        max-width: 92%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @keyframes in {
+        from {
+          opacity: 0;
+          transform: translate(-50%, -20%);
+        }
+      }
+      @media (min-width: 900px) {
+        .open {
+          grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px;
+        }
+        header {
+          grid-column: 1 / -1;
+        }
+        .helps {
+          border-top: 0;
+          border-left: 1px solid var(--board-border);
+          overflow-y: auto;
+        }
+        .levers {
+          flex-direction: column;
+        }
+        .lever {
+          max-width: none;
+        }
+      }
+      dialog {
+        width: min(460px, calc(100vw - 24px));
+        max-height: calc(100vh - 24px);
+        padding: 0;
+        border: 0;
+        border-radius: calc(var(--t-radius) * 2);
+        background: var(--board-surface);
+        color: var(--board-fg);
+        box-shadow: 0 20px 70px rgb(0 0 0 / 0.35);
+      }
+      dialog:focus {
+        outline: none;
+      }
+      dialog::backdrop {
+        background: rgb(0 0 0 / 0.4);
+      }
+      .sheet {
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .sheet h2 {
+        font-size: 18px;
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .line > :first-child {
+        flex: 1;
+        min-width: 0;
+      }
+      .step {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .step button {
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--board-border);
+        border-radius: var(--t-radius);
+        background: none;
+        font-size: 18px;
+        cursor: pointer;
+      }
+      .step output {
+        min-width: 62px;
+        text-align: center;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+      }
+      .may {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 8px 0;
+        border-top: 1px solid var(--board-border);
+      }
+      .may input {
+        width: 100%;
+        accent-color: var(--board-accent);
+        min-height: 28px;
+      }
+      .may .line b {
+        font-weight: 600;
+      }
+      textarea.t-field {
+        width: 100%;
+        min-height: 190px;
+        line-height: 1.5;
+        font-size: 16px;
+        resize: vertical;
+      }
+      .plan {
+        grid-area: 1 / 1 / -1 / -1;
+        overflow-y: auto;
+      }
+      .plan form {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 24px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+      }
+      .plan h2 {
+        font-size: 22px;
+        line-height: 1.2;
+      }
+      .pair {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .pair label {
+        flex: 1 1 130px;
+        min-width: 0;
+        font-size: var(--t-s);
+        color: var(--board-muted);
+      }
+      .pair .t-field {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .wrong {
+        color: var(--board-danger);
+        font-size: var(--t-s);
+      }
+      .wrong:empty {
+        display: none;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chip {
+        min-height: 44px;
+        padding: 6px 14px;
+        border: 1px solid var(--board-border);
+        border-radius: var(--t-pill, 999px);
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: var(--t-s);
+        line-height: 1.2;
+        text-align: left;
+        cursor: pointer;
+      }
+      .chip:hover {
+        border-color: var(--board-fg);
+      }
+      .chip[aria-pressed='true'] {
+        background: var(--board-fg);
+        border-color: var(--board-fg);
+        color: var(--board-surface);
+      }
+      .chip small {
+        display: block;
+        font-size: var(--t-xs);
+        opacity: 0.72;
+      }
+      .foot {
+        justify-content: space-between;
+        position: sticky;
+        bottom: 0;
+        margin: 0 -18px -18px;
+        padding: 12px 18px;
+        background: var(--board-surface);
+        border-top: 1px solid var(--board-border);
+      }
+      .group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .group h3 {
+        margin: 0;
+        font-size: var(--t-m);
+        font-weight: 650;
+      }
+      .x {
+        width: 44px;
+        height: 44px;
+        flex: none;
+        border: 0;
+        background: none;
+        color: var(--board-muted);
+        font-size: 20px;
+        cursor: pointer;
+      }
+      .x:hover {
+        color: var(--board-fg);
+      }
+      .by {
+        font-weight: 600;
+      }
+      .add {
+        display: flex;
+        gap: 8px;
+      }
+      .add .t-field:first-child {
+        flex: 1;
+        min-width: 0;
+      }
+      .add select {
+        flex: none;
+        width: auto;
+      }
+      .gone {
+        border: 0;
+        background: none;
+        color: var(--board-danger);
+        font: inherit;
+        font-size: var(--t-s);
+        min-height: 44px;
+        padding: 0 4px;
+        cursor: pointer;
+      }
+      .fault {
+        color: var(--board-danger);
+      }
+      .key {
+        display: flex;
+        justify-content: space-between;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 2px 0;
+        font-size: var(--t-xs);
+        color: var(--board-muted);
+        pointer-events: none;
+        background: linear-gradient(var(--board-surface) 60%, transparent);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cover" id="cover"></div>
+    <div class="open" id="open"></div>
+    <dialog id="sheet" tabindex="-1"></dialog>
+    <script>
+      // Tomorrow, a thousand times: the coming day is played a thousand times with everything that may go wrong, and the page shows
+      // where it breaks and which small change helps most.
+      //
+      // Data (dataVersion 1):
+      // { "day": YYYY-MM-DD, "begin": minutes after midnight,
+      //   "steps": [ { "id", "title", "due"?: minutes after midnight by which one must be there, "way": [least, usual, most] minutes until one is there (or done),
+      //                "takes"?: [least, usual, most] minutes once there, "ok"?: minutes late that do not matter, "next"?: minutes until the next one when missed (a train),
+      //                "may": [ { "id", "text", "p": 0 to 1 (a guess), "add": minutes } ] } ],
+      //   "levers": [ { "id", "text", "begin"?: minutes, "off"?: [ids of may], "drop"?: [ids of steps], "set"?: { step id: { fields } } } ], "on": [ids of levers],
+      //   "known": [ { "step": title, "may": text, "p", "add", "seen": days looked back on, "hit": days on which it came between } ],
+      //   "past": [ the last day of each weekday: { "day", "begin", "steps", "levers" } ], "told"?: the day last looked back on,
+      //   "went": [ { "day", "said": how many of 100 were expected to go well, "fine": true or false } ] }
+      // { "example": true } shows a made-up day, which the page makes itself. Without levers the page offers plain ones.
+      //
+      // For the assistant: each evening, make the next day from the user's calendar and the weather: "day", "begin", "steps", "levers", and "on": []. Move the day before into
+      // "past" (one for each weekday) and leave "known" and "went" as they are: the page counts them in. Use the same titles and texts for the same things, because what was
+      // learned is found by them. "way" and "may" are your honest guesses, in the user's words; think of three to eight levers that this person could really pull. Give everything an id.
+      // ---- what every one of these small pages needs
+      const lang = board.lang === 'de' ? 'de' : 'en',
+        LOCALE = board.locale || (lang === 'de' ? 'de-DE' : 'en-GB');
+      const COVER = document.documentElement.dataset.view === 'cover';
+      const TOUCH = matchMedia('(pointer: coarse)').matches,
+        STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const say = (d, e) => (lang === 'de' ? d : e);
+      const $ = (id) => document.getElementById(id);
+      const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
+      const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+      const newId = () => Math.random().toString(36).slice(2, 9);
+      /** An element: attributes that start with "on" are listeners, the rest are properties or attributes. */
+      function el(tag, attrs = {}, ...kids) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === undefined || v === null || v === false) continue;
+          if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+          else if (k in node && k !== 'style' && k !== 'list') node[k] = v;
+          else node.setAttribute(k, v === true ? '' : v);
+        }
+        node.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false));
+        return node;
+      }
+      /** Chance that comes out the same every time for the same seed. */
+      const chance = (seed) => {
+        let a = seed >>> 0;
+        return () => {
+          a = (a + 0x6d2b79f5) >>> 0;
+          let t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      };
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = () => iso(new Date());
+      const dateOf = (day) => {
+        const [y, m, d] = day.split('-').map(Number);
+        return new Date(y, m - 1, d, 12);
+      };
+      const plus = (day, n) => {
+        const d = dateOf(day);
+        d.setDate(d.getDate() + n);
+        return iso(d);
+      };
+      const fmtDay = (day, o = { weekday: 'long', day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat(LOCALE, o).format(dateOf(day));
+      /** A canvas as large as its box, sharp on every screen. */
+      function sized(canvas) {
+        const box = canvas.getBoundingClientRect(),
+          dpr = Math.min(3, devicePixelRatio || 1),
+          W = Math.round(box.width * dpr),
+          H = Math.round(box.height * dpr);
+        if (canvas.width !== W || canvas.height !== H) {
+          canvas.width = W;
+          canvas.height = H;
+        }
+        const g = canvas.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { g, w: box.width, h: box.height };
+      }
+      /** The board's colours as the canvas can use them. */
+      const colours = () => {
+        const s = getComputedStyle(document.documentElement);
+        return Object.fromEntries(
+          ['bg', 'surface', 'fg', 'muted', 'accent', 'border', 'success', 'warning', 'danger'].map((k) => [k, s.getPropertyValue(`--board-${k}`).trim()]),
+        );
+      };
+      const T = say(
+        {
+          wellShort: 'von 100 gehen gut',
+          one: 'Einen erleben',
+          stop: 'Anhalten',
+          helps: 'Was am meisten hilft',
+          to: '{a} → {b} von 100',
+          active: 'an, ohne: {b}',
+          late: 'zu spät',
+          done: 'Fertig',
+          due: 'Da sein um',
+          mayBe: 'Was dazwischenkommen kann',
+          often: '{n} von 10 Mal',
+          plus: '+{n} min',
+          guilty: 'Wenn es schiefgeht, liegt es meist daran: {t}',
+          allWell: 'Alles geklappt',
+          broke: '{t}: {n} min zu spät',
+          early: 'früher',
+          lateSide: 'später',
+          none: 'Was hast du morgen vor?',
+          noneText: 'Eine Zeile für jeden Termin, mit Uhrzeit. Was keine Uhrzeit hat, wird dazwischen erledigt.',
+          ph: '7:45 Kita\n9:30 Besprechung\n16:00 Mia abholen\n19:00 Essen mit Freunden',
+          play: 'Tausendmal spielen',
+          bad: 'Mindestens eine Zeile braucht eine Uhrzeit, zum Beispiel 7:45 Kita.',
+          emptyCover: 'Tausendmal morgen',
+          tapCover: 'Öffne die Kachel und schreib auf, was du vorhast.',
+          earlier: 'Alles {n} min früher beginnen',
+          traffic: 'Der Weg dauert länger',
+          forgot: 'Etwas vergessen, noch einmal zurück',
+          over: 'Es zieht sich',
+          breaks: 'Bruchstelle: {t}',
+          later: '{t} 15 min später',
+          without: 'Ohne: {t}',
+          prevent: 'Vorbeugen: {t}',
+          fits: 'Hier muss nichts helfen: Der Tag hält.',
+          change: 'Den Tag ändern',
+          go: 'los {a}',
+          by: 'Um {a} los oder anfangen, dann klappt es 9 von 10 Mal.',
+          whatDay: 'Was hast du vor?',
+          like: 'So war es zuletzt an einem {d}. Ändere, was anders ist.',
+          edit: 'Eine Zeile für jeden Termin. Was die Kachel über eine Sache weiß, bleibt, solange sie gleich heißt.',
+          date: 'Tag',
+          up: 'Es geht los um',
+          cancel: 'Abbrechen',
+          look: 'Einen erfundenen Tag ansehen',
+          mine: 'Erfundener Tag. Schreib deinen eigenen.',
+          own: 'Mein Tag',
+          lines: 'Der Tag, eine Zeile für jeden Termin',
+          how: 'Wie war {d}?',
+          say: 'Erzählen',
+          next: 'Was steht als Nächstes an?',
+          plan: 'Planen',
+          wasFine: 'Hat alles geklappt?',
+          yes: 'Ja',
+          no: 'Nein',
+          came: 'Was kam dazwischen?',
+          else: 'Etwas anderes',
+          elseAt: 'Bei',
+          keep: 'Merken',
+          skip: 'Überspringen',
+          learned: 'an {a} von {n} Tagen kam es so',
+          calib: 'Zuletzt gingen {a} von {n} Tagen gut. Erwartet waren {b}.',
+          wayTakes: 'Weg oder Arbeit, meistens',
+          stay: 'Dort, meistens',
+          min: '{n} min',
+          less: 'weniger',
+          more: 'mehr',
+          earlierB: 'früher',
+          laterB: 'später',
+          newMay: 'Was noch?',
+          add: 'Dazu',
+          drop: 'Aus dem Tag nehmen',
+          forget: 'Vergessen: {t}',
+          length: 'Minuten',
+          todayWell: 'Morgen gehen {n} von 100 gut.',
+          todayBest: 'Am meisten hilft: {t}',
+          todayGo: '{a} los oder anfangen: {t} ({b})',
+          todayHow: 'Wie war der Tag?',
+          overCover: 'Was kam dazwischen?',
+          failed: 'Das wurde nicht gespeichert. Versuch es noch einmal.',
+        },
+        {
+          wellShort: 'of 100 go well',
+          one: 'Live one of them',
+          stop: 'Stop',
+          helps: 'What helps most',
+          to: '{a} → {b} of 100',
+          active: 'on, without: {b}',
+          late: 'too late',
+          done: 'Done',
+          due: 'Be there at',
+          mayBe: 'What may come between',
+          often: '{n} times in 10',
+          plus: '+{n} min',
+          guilty: 'When it goes wrong, this is mostly why: {t}',
+          allWell: 'Everything worked out',
+          broke: '{t}: {n} min late',
+          early: 'early',
+          lateSide: 'late',
+          none: 'What is on tomorrow?',
+          noneText: 'One line for each appointment, with its time. What has no time is done in between.',
+          ph: '7:45 Kindergarten\n9:30 Meeting\n16:00 Pick up Mia\n19:00 Dinner with friends',
+          play: 'Play it a thousand times',
+          bad: 'At least one line needs a time, for example 7:45 Kindergarten.',
+          emptyCover: 'Tomorrow, a thousand times',
+          tapCover: 'Open the tile and write down what is on.',
+          earlier: 'Start everything {n} min earlier',
+          traffic: 'The way takes longer',
+          forgot: 'Forgot something, back again',
+          over: 'It drags on',
+          breaks: 'Where it breaks: {t}',
+          later: '{t} 15 min later',
+          without: 'Without: {t}',
+          prevent: 'Prevent: {t}',
+          fits: 'Nothing needs help here: the day holds.',
+          change: 'Change the day',
+          go: 'go {a}',
+          by: 'Go or begin at {a}, and it works 9 times in 10.',
+          whatDay: 'What is on?',
+          like: 'This is how it was last time on a {d}. Change what is different.',
+          edit: 'One line for each appointment. What the tile knows about a thing stays as long as its name does.',
+          date: 'Day',
+          up: 'It starts at',
+          cancel: 'Cancel',
+          look: 'Look at a made-up day',
+          mine: 'A made-up day. Write your own.',
+          own: 'My day',
+          lines: 'The day, one line for each appointment',
+          how: 'How was {d}?',
+          say: 'Tell it',
+          next: 'What is on next?',
+          plan: 'Plan it',
+          wasFine: 'Did everything work out?',
+          yes: 'Yes',
+          no: 'No',
+          came: 'What came between?',
+          else: 'Something else',
+          elseAt: 'At',
+          keep: 'Remember it',
+          skip: 'Skip',
+          learned: 'it was so on {a} of {n} days',
+          calib: 'Lately {a} of {n} days went well. {b} were expected to.',
+          wayTakes: 'Way or work, mostly',
+          stay: 'There, mostly',
+          min: '{n} min',
+          less: 'less',
+          more: 'more',
+          earlierB: 'earlier',
+          laterB: 'later',
+          newMay: 'What else?',
+          add: 'Add',
+          drop: 'Take it out of the day',
+          forget: 'Forget: {t}',
+          length: 'Minutes',
+          todayWell: 'Tomorrow {n} of 100 go well.',
+          todayBest: 'What helps most: {t}',
+          todayGo: '{a} go or begin: {t} ({b})',
+          todayHow: 'How was the day?',
+          overCover: 'What came between?',
+          failed: 'This was not saved. Try it again.',
+        },
+      );
+      const N = 1000,
+        SHOWN = 420;
+      function sample() {
+        const m = (id, text, p, add) => ({ id, text, p, add });
+        return {
+          day: plus(today(), 1),
+          begin: 390,
+          steps: [
+            {
+              id: 'up',
+              title: say('Alle angezogen, Frühstück', 'All dressed, breakfast'),
+              way: [32, 42, 58],
+              may: [
+                m('snooze', say('Noch einmal umgedreht', 'Snoozed once more'), 0.3, 9),
+                m('shoe', say('Ein Schuh ist weg', 'One shoe is missing'), 0.22, 7),
+                m('jacket', say('Streit um die Jacke', 'A fight over the jacket'), 0.15, 5),
+              ],
+            },
+            {
+              id: 'kita',
+              title: say('Kita', 'Kindergarten'),
+              due: 465,
+              ok: 10,
+              way: [11, 14, 22],
+              takes: [4, 7, 14],
+              may: [m('cry', say('Tränen an der Tür', 'Tears at the door'), 0.15, 9)],
+            },
+            {
+              id: 'train',
+              title: say('Zug 8:12', '8:12 train'),
+              due: 492,
+              ok: 0,
+              next: 20,
+              way: [8, 11, 17],
+              takes: [36, 38, 44],
+              may: [m('delay', say('Zug hat Verspätung', 'The train is late'), 0.25, 12)],
+            },
+            {
+              id: 'meet',
+              title: say('Besprechung', 'Team meeting'),
+              due: 550,
+              ok: 3,
+              way: [6, 8, 12],
+              takes: [55, 65, 100],
+              may: [m('over', say('„Nur noch eine Frage“', '“Just one more question”'), 0.35, 14)],
+            },
+            {
+              id: 'offer',
+              title: say('Angebot ist raus', 'Offer is sent'),
+              due: 780,
+              ok: 10,
+              way: [85, 120, 190],
+              may: [m('call', say('Der Chef ruft an', 'The boss calls'), 0.3, 18), m('file', say('Die Datei ist nicht zu finden', 'The file cannot be found'), 0.12, 20)],
+            },
+            {
+              id: 'dentist',
+              title: say('Zahnarzt', 'Dentist'),
+              due: 820,
+              ok: 5,
+              way: [14, 18, 28],
+              takes: [25, 35, 55],
+              may: [m('wait', say('Volles Wartezimmer', 'A full waiting room'), 0.4, 18)],
+            },
+            {
+              id: 'mia',
+              title: say('Mia abholen', 'Pick up Mia'),
+              due: 960,
+              ok: 5,
+              way: [48, 56, 80],
+              takes: [5, 9, 18],
+              may: [m('talk', say('Gespräch mit der Erzieherin', 'A word with the teacher'), 0.3, 8), m('jam', say('Stau am Ring', 'Traffic jam'), 0.25, 17)],
+            },
+            {
+              id: 'ball',
+              title: say('Fußballtraining', 'Football practice'),
+              due: 1020,
+              ok: 5,
+              way: [20, 28, 40],
+              takes: [60, 62, 70],
+              may: [m('boots', say('Schuhe nicht gepackt', 'Boots not packed'), 0.3, 13)],
+            },
+            {
+              id: 'cook',
+              title: say('Essen mit Freunden', 'Dinner with friends'),
+              due: 1170,
+              ok: 10,
+              way: [55, 70, 100],
+              may: [m('miss', say('Eine Zutat fehlt', 'An ingredient is missing'), 0.3, 18)],
+            },
+          ],
+          levers: [
+            { id: 'alarm', text: say('Wecker 10 min früher', 'Alarm 10 min earlier'), begin: -10 },
+            { id: 'pack', text: say('Abends alles packen', 'Pack everything tonight'), off: ['shoe', 'boots', 'jacket'] },
+            { id: 'jonas', text: say('Jonas bringt Mia hin', 'Jonas takes Mia there'), drop: ['kita'] },
+            { id: 'later', text: say('Zahnarzt 20 min später', 'Dentist 20 min later'), set: { dentist: { due: 840 } } },
+            { id: 'draft', text: say('Angebot heute schon entwerfen', 'Draft the offer today'), set: { offer: { way: [50, 75, 120] } } },
+            { id: 'bike', text: say('Vom Zahnarzt mit dem Rad', 'Bike from the dentist'), set: { mia: { way: [38, 43, 52] } }, off: ['jam'] },
+            { id: 'soup', text: say('Eintopf vom Vortag', 'Yesterday’s stew'), set: { cook: { way: [20, 28, 40] } }, off: ['miss'] },
+          ],
+          on: [],
+          known: [
+            [say('Alle angezogen, Frühstück', 'All dressed, breakfast'), say('Ein Schuh ist weg', 'One shoe is missing'), 4],
+            [say('Angebot ist raus', 'Offer is sent'), say('Der Chef ruft an', 'The boss calls'), 3],
+            [say('Mia abholen', 'Pick up Mia'), say('Stau am Ring', 'Traffic jam'), 1],
+          ].map(([step, may, hit]) => ({ step, may, seen: 9, hit })),
+          went: [1, 0, 1, 1, 0, 1, 0, 0, 1].map((fine, i) => ({ day: plus(today(), i - 9), said: 50, fine: fine === 1 })),
+        };
+      }
+
+      // ================================================================ the day: read, played, changed. Nothing here touches the page.
+      const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+      const three = (v, or) => (Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(Number(x))) ? v.map(Number) : or);
+      const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+      const isDay = (v) => /^\d{4}-\d\d-\d\d$/.test(v ?? '');
+      const stepsOf = (v) =>
+        list(v).map((s) => {
+          const { due, ...rest } = s;
+          return {
+            ...rest,
+            ...(Number.isFinite(due) && { due }),
+            id: String(s.id),
+            title: String(s.title ?? '?'),
+            way: three(s.way, [10, 15, 25]),
+            takes: three(s.takes, null),
+            may: list(s.may).map((m) => ({ ...m, id: String(m.id), text: String(m.text ?? '?'), p: clamp(Number(m.p) || 0, 0, 1), add: Number(m.add) || 0 })),
+          };
+        });
+      /** What stands in the data, in a form that can be counted with. Fields that are not known here stay. */
+      const shape = (raw) => ({
+        ...raw,
+        day: isDay(raw?.day) ? raw.day : plus(today(), 1),
+        begin: Number.isFinite(raw?.begin) ? raw.begin : 420,
+        steps: stepsOf(raw?.steps),
+        levers: list(raw?.levers).map((l) => ({ ...l, id: String(l.id), text: String(l.text ?? '?') })),
+        on: Array.isArray(raw?.on) ? raw.on.map(String) : [],
+        known: list(raw?.known),
+        past: list(raw?.past)
+          .filter((p) => isDay(p.day))
+          .map((p) => ({ ...p, steps: stepsOf(p.steps) })),
+        went: list(raw?.went).filter((w) => isDay(w.day)),
+      });
+
+      // ---- times
+      const hours = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+      const clock = (m) => hours.format(new Date((((Math.round(m) % 1440) + 1440) % 1440) * 60000));
+      const minuteNow = () => {
+        const d = new Date();
+        return d.getHours() * 60 + d.getMinutes();
+      };
+      const endOf = (d) => d.steps.reduce((t, s) => Math.max(t, s.due ?? 0), d.begin);
+      /** The planned day is behind us. */
+      const over = (d) => d.day < today() || (d.day === today() && minuteNow() > endOf(d) + 30);
+
+      // ---- what experience says: the first guess counts as much as three days, and every day that was looked back on counts as one
+      const knownOf = (d, s, m) => d.known.find((k) => same(k.step, s.title) && same(k.may, m.text));
+      const oftenOf = (d, s, m) => {
+        const k = knownOf(d, s, m);
+        return k?.seen > 0 ? (m.p * 3 + (k.hit ?? 0)) / (3 + k.seen) : m.p;
+      };
+
+      /** What could be changed: what the data offers, or, when nobody has thought of anything, the plain things that can be done with every day. */
+      function leversOf(d) {
+        if (d.levers.length > 0) return d.levers;
+        return [
+          { id: 'begin', text: fill(T.earlier, { n: 15 }), begin: -15 },
+          ...d.steps.flatMap((s, i) =>
+            [
+              s.due !== undefined && i > 0 && { id: `later:${s.id}`, text: fill(T.later, { t: s.title }), set: { [s.id]: { due: s.due + 15 } } },
+              d.steps.length > 2 && { id: `drop:${s.id}`, text: fill(T.without, { t: s.title }), drop: [s.id] },
+              ...s.may.map((m) => ({ id: `off:${m.id}`, text: fill(T.prevent, { t: `${m.text} (${s.title})` }), off: [m.id] })),
+            ].filter(Boolean),
+          ),
+        ];
+      }
+      /** The day as it is with the changes that are on. */
+      function made(d, on = d.on) {
+        let { begin, steps } = d;
+        const off = new Set();
+        for (const l of leversOf(d).filter((x) => on.includes(x.id))) {
+          begin += Number(l.begin) || 0;
+          for (const x of l.off ?? []) off.add(String(x));
+          if (l.drop) steps = steps.filter((s) => !l.drop.includes(s.id));
+          if (l.set) steps = steps.map((s) => (l.set[s.id] ? { ...s, ...l.set[s.id] } : s));
+        }
+        return { begin, steps: steps.map((s) => ({ ...s, may: s.may.filter((m) => !off.has(m.id)).map((m) => ({ ...m, p: oftenOf(d, s, m) })) })) };
+      }
+
+      // ---- a thousand times
+      const seedOf = (text) => {
+        let h = 2166136261;
+        for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+        return h >>> 0;
+      };
+      const between = ([a, b, c], u) => {
+        if (c <= a) return a;
+        const f = (b - a) / (c - a);
+        return u < f ? a + Math.sqrt(u * (c - a) * (b - a)) : c - Math.sqrt((1 - u) * (c - a) * (c - b));
+      };
+      // Every run keeps its own luck for every step, so a change moves the river and does not shake it.
+      const luck = new Map();
+      const luckOf = (key) => {
+        if (!luck.has(key)) {
+          const r = chance(seedOf(key));
+          luck.set(key, Float32Array.from({ length: N }, r));
+        }
+        return luck.get(key);
+      };
+      /** One day of the thousand: for each step when one is there, when one goes on, how late, and what came between. */
+      function run({ begin, steps }, lucky, i) {
+        let t = begin,
+          fine = true;
+        const at = [];
+        steps.forEach((s, n) => {
+          const hit = s.may.filter((m, j) => lucky[n].may[j][i] < m.p),
+            more = hit.reduce((x, m) => x + m.add, 0);
+          const way = between(s.way, lucky[n].way[i]) + (s.takes ? 0 : more);
+          t += way;
+          const due = s.due ?? null,
+            there = t,
+            late = due === null ? 0 : there - due,
+            bad = due !== null && late > (s.ok ?? 5);
+          if (due !== null) t = bad && s.next ? due + Math.ceil(late / s.next) * s.next : Math.max(t, due);
+          const from = t;
+          if (s.takes) t += between(s.takes, lucky[n].stay[i]) + more;
+          if (bad) fine = false;
+          at.push({ there, way, late, bad, from, to: t, hit });
+        });
+        return { at, fine };
+      }
+      function all(day) {
+        const lucky = day.steps.map((s) => ({ way: luckOf(`w:${s.id}`), stay: luckOf(`t:${s.id}`), may: s.may.map((m) => luckOf(`m:${m.id}`)) }));
+        return Array.from({ length: N }, (_, i) => run(day, lucky, i));
+      }
+      const wellOf = (runs) => Math.round((runs.filter((r) => r.fine).length / N) * 100);
+      /** When each step comes if everything takes as long as usual. */
+      const planOf = (d) => {
+        let t = d.begin;
+        return d.steps.map((s) => {
+          t += s.way[1];
+          const at = t;
+          if (s.due !== undefined) t = Math.max(t, s.due);
+          if (s.takes) t += s.takes[1];
+          return at;
+        });
+      };
+      /** When to set out for a step, or begin with it, so that it works nine times in ten. */
+      const startBy = (day, runs, i) =>
+        day.steps[i].due === undefined ? null : day.steps[i].due - Math.ceil(runs.map((r) => r.at[i].way).sort((a, b) => a - b)[Math.floor(N * 0.9)]);
+
+      // ---- a day from plain lines, such as "7:45 Kindergarten"; a line without a time is done in between
+      const TIME = lang === 'de' ? /^(\d{1,2})(?:[:.](\d{2}))?\s*(uhr\b)?\s*[-–:]?\s*(.+)$/i : /^(\d{1,2})(?:[:.](\d{2}))?\s*([ap]\.?m\b\.?|h\b)?\s*[-–:]?\s*(.+)$/i;
+      function readLine(line) {
+        const m = TIME.exec(line);
+        if (!m || (!m[2] && !m[3])) return { title: line.slice(0, 60) };
+        let h = Number(m[1]);
+        if (/^p/i.test(m[3] ?? '') && h < 12) h += 12;
+        if (/^a/i.test(m[3] ?? '') && h === 12) h = 0;
+        return h > 23 || Number(m[2] ?? 0) > 59 ? null : { due: h * 60 + Number(m[2] ?? 0), title: m[4].trim().slice(0, 60) };
+      }
+      const linesOf = (steps) => steps.map((s) => (s.due === undefined ? s.title : `${clock(s.due)} ${s.title}`)).join('\n');
+      /** The lines in the order of the day; null when one cannot be read or none has a time. */
+      function readLines(text) {
+        const lines = text
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .slice(0, 24)
+          .map(readLine);
+        if (lines.some((l) => !l) || !lines.some((l) => l.due !== undefined)) return null;
+        // What has no time stays in front of what it stands in front of.
+        let next = Infinity;
+        const at = [...lines]
+          .reverse()
+          .map((l) => (next = l.due ?? next))
+          .reverse();
+        return lines
+          .map((l, i) => ({ l, at: at[i], i }))
+          .sort((a, b) => (a.at === b.at ? a.i - b.i : a.at - b.at))
+          .map((x) => x.l);
+      }
+      /** A step nobody has said anything about: how long it takes is guessed from the time there is for it. */
+      function newStep(l, room, stay, first, known) {
+        const way = first ? room * 0.76 : l.due === undefined ? 20 : clamp(room * 0.36, 5, 40),
+          id = newId(),
+          of = (n, a, b) => [n * a, n, n * b].map(Math.round);
+        const learned = known.filter((k) => same(k.step, l.title)).map((k) => ({ id: newId(), text: String(k.may), p: k.p ?? 0.2, add: k.add ?? 10 }));
+        return {
+          id,
+          title: l.title,
+          ...(l.due !== undefined && { due: l.due, ok: 5 }),
+          way: of(way, 0.8, 1.45),
+          ...(l.due !== undefined && stay !== null && { takes: of(clamp(stay * 0.45, 5, 60), 0.8, 1.5) }),
+          may:
+            learned.length > 0
+              ? learned
+              : l.due === undefined
+                ? [{ id: newId(), text: T.over, p: 0.2, add: 10 }]
+                : [
+                    { id: newId(), text: first ? T.forgot : T.traffic, p: 0.25, add: 10 },
+                    { id: newId(), text: T.over, p: 0.2, add: 12 },
+                  ],
+        };
+      }
+      const weekday = (day) => dateOf(day).getDay(),
+        free = (day) => [0, 6].includes(weekday(day));
+      /** The day that a new one is likely to resemble: the last one of the same weekday, or else of the same half of the week. */
+      function likeDay(d, date) {
+        const days = [...d.past, ...(d.steps.length > 0 ? [d] : [])].filter((p) => p.day !== date && p.steps.length > 0).sort((a, b) => (a.day < b.day ? 1 : -1));
+        return days.find((p) => weekday(p.day) === weekday(date)) ?? days.find((p) => free(p.day) === free(date)) ?? null;
+      }
+      /** The data with this day in place of the one before; what was known about a step of the same name stays with it. */
+      function withDay(d, date, begin, lines) {
+        const isNew = d.day !== date || d.steps.length === 0,
+          like = isNew ? likeDay(d, date) : null;
+        const pool = [...(like?.steps ?? []), ...d.steps, ...[...d.past].sort((a, b) => (a.day < b.day ? 1 : -1)).flatMap((p) => p.steps)],
+          used = new Set();
+        const steps = lines.map((l, i) => {
+          const old = pool.find((s) => same(s.title, l.title) && !used.has(s.id));
+          if (old) {
+            used.add(old.id);
+            const { due, ...rest } = old;
+            return { ...rest, title: l.title, ...(l.due !== undefined && { due: l.due }) };
+          }
+          const before = lines.slice(0, i).findLast((x) => x.due !== undefined)?.due ?? begin,
+            after = lines.slice(i + 1).find((x) => x.due !== undefined)?.due ?? null;
+          return newStep(
+            l,
+            Math.max(10, (l.due ?? before) - before),
+            after === null || l.due === undefined ? null : after - l.due,
+            i === 0 && l.due !== undefined,
+            d.known,
+          );
+        });
+        const has = new Set(steps.flatMap((s) => [s.id, ...s.may.map((m) => m.id)]));
+        // A change that speaks of something that is not in this day any more is let go.
+        const levers = ((isNew ? like?.levers : d.levers) ?? []).filter((l) =>
+          [...(l.drop ?? []), ...(l.off ?? []), ...Object.keys(l.set ?? {})].every((id) => has.has(String(id))),
+        );
+        const past =
+          isNew && d.steps.length > 0
+            ? [...d.past.filter((p) => weekday(p.day) !== weekday(d.day)), { day: d.day, begin: d.begin, steps: d.steps, levers: d.levers }]
+            : d.past;
+        return { ...d, day: date, begin, steps, levers, on: isNew ? [] : d.on, past };
+      }
+      /** The data after somebody has said what came between on this day. */
+      function lookedBack(d, hit, fine, said) {
+        const known = [...d.known];
+        for (const s of made(d).steps)
+          for (const m of s.may) {
+            const i = known.findIndex((k) => same(k.step, s.title) && same(k.may, m.text)),
+              was = known[i],
+              raw = d.steps.find((x) => x.id === s.id).may.find((x) => x.id === m.id);
+            const now = { ...was, step: s.title, may: m.text, p: raw.p, add: m.add, seen: (was?.seen ?? 0) + 1, hit: (was?.hit ?? 0) + (hit.has(m.id) ? 1 : 0) };
+            if (i < 0) known.push(now);
+            else known[i] = now;
+          }
+        return { ...d, known: known.slice(-300), told: d.day, went: [...d.went.filter((w) => w.day !== d.day), { day: d.day, said, fine }].slice(-90) };
+      }
+
+      // ---------------------------------------------------------------- the river
+      let day = null,
+        runs = [],
+        plan = [],
+        moved = null; // the day with its changes, its thousand runs, when things come as usual, and how the river lies
+      const ROW = 78;
+      const curve = (m) => Math.sign(m) * Math.log1p(Math.abs(m) / 7); // near the plan a minute is wide, far off it is narrow
+      function places(r) {
+        // for each step two points: on arriving, and on going on
+        return day.steps.map((s, i) => {
+          const a = r.at[i];
+          if (s.due !== undefined) return [a.late, a.bad ? a.from - s.due : 0];
+          const v = a.there - plan[i];
+          return [v, v];
+        });
+      }
+      function drawRiver(g, { x0, x1, top, row, w, h }, some, hot) {
+        const c = colours(),
+          mid = x0 + (x1 - x0) * 0.4,
+          wide = ((x1 - x0) / (curve(45) - curve(-40))) * 1;
+        const X = (m) => clamp(mid + curve(m) * wide, x0, x1),
+          Y = (i) => top + i * row;
+        g.clearRect(0, 0, w, h);
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        g.strokeStyle = c.border;
+        g.lineWidth = 1;
+        g.setLineDash([3, 5]);
+        g.beginPath();
+        g.moveTo(mid, Math.max(0, top - row * 0.7));
+        g.lineTo(mid, Y(day.steps.length - 1) + row * 0.5);
+        g.stroke();
+        g.setLineDash([]);
+        const path = (r, from, to) => {
+          g.beginPath();
+          let px = mid,
+            py = top - row * 0.7;
+          if (from > 0) {
+            px = X(r[from - 1][1]);
+            py = Y(from - 1) + row * 0.16;
+          }
+          g.moveTo(px, py);
+          for (let i = from; i < to; i++) {
+            const ax = X(r[i][0]),
+              ay = Y(i) - row * 0.06,
+              bx = X(r[i][1]),
+              by = Y(i) + row * 0.16;
+            g.bezierCurveTo(px, py + (ay - py) * 0.5, ax, ay - (ay - py) * 0.5, ax, ay);
+            g.quadraticCurveTo(ax, by - 4, bx, by);
+            px = bx;
+            py = by;
+          }
+          g.stroke();
+        };
+        const n = day.steps.length;
+        // Red means too late and nothing else, so the good threads do not take the accent, which may be red itself.
+        g.lineWidth = 1.15;
+        for (const red of [false, true]) {
+          g.globalAlpha = red ? 0.2 : 0.13;
+          g.strokeStyle = red ? c.danger : c.fg;
+          for (const { p, bad } of some)
+            for (let i = 0; i < n; i++) {
+              if (bad[i] !== red) continue;
+              let j = i + 1;
+              while (j < n && bad[j] === red) j++;
+              path(p, i, j);
+              i = j;
+            }
+        }
+        g.globalAlpha = 1;
+        day.steps.forEach((s, i) => {
+          if (s.due === undefined) return;
+          const y = Y(i) - row * 0.06,
+            ok = X(s.ok ?? 5);
+          g.strokeStyle = c.fg;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(ok, y - 8);
+          g.lineTo(ok, y + 8);
+          g.stroke();
+        });
+        if (hot) {
+          g.strokeStyle = c.fg;
+          g.lineWidth = 3;
+          path(hot, 0, n);
+        }
+        return { X, Y, mid };
+      }
+      const threads = () => runs.slice(0, SHOWN).map((r) => ({ p: places(r), bad: r.at.map((a) => a.bad) }));
+
+      // ================================================================ the page
+      let data = null,
+        stored = null,
+        example = false,
+        trial = false,
+        planning = false,
+        fromRuns = null,
+        film = null,
+        geo = null,
+        raf = 0;
+      const ICON = { pen: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4' };
+      const svg = (d) => {
+        const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        for (const [k, v] of Object.entries({
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          'stroke-width': 2,
+          'stroke-linejoin': 'round',
+          'aria-hidden': 'true',
+        }))
+          s.setAttribute(k, v);
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', d);
+        s.append(p);
+        return s;
+      };
+      const canWrite = () => !board.readOnly && !trial;
+      const button = (text, press, more = {}) => el('button', { type: 'button', className: 't-button', onclick: press, ...more }, text);
+      /** Stores what `fn` makes of the day. In the gallery's preview that is the made-up one. */
+      function change(fn) {
+        if (!canWrite()) return Promise.resolve();
+        return board
+          .update((now) => {
+            const { example: _, ...next } = fn(shape(now?.example ? sample() : now));
+            return next;
+          })
+          .catch((error) => {
+            console.error(error.message);
+            $('fault')?.replaceChildren(T.failed);
+            throw error;
+          });
+      }
+      const changed = (fn) => change(fn).catch(() => {});
+
+      function compute() {
+        day = made(data);
+        plan = planOf(day);
+        runs = all(day);
+      }
+      /** What each change does to the day, the most helpful first. Of the plain ones no more than two of a kind, and to leave something out comes last. */
+      function gains() {
+        const now = wellOf(runs),
+          kinds = {},
+          last = (l) => Number(l.id.startsWith('drop:'));
+        return leversOf(data)
+          .map((l) => {
+            const on = data.on.includes(l.id),
+              other = wellOf(all(made(data, on ? data.on.filter((x) => x !== l.id) : [...data.on, l.id])));
+            return { l, on, now, other, gain: on ? now - other : other - now };
+          })
+          .filter((x) => x.on || x.gain > 0)
+          .sort((a, b) => Number(b.on) - Number(a.on) || last(a.l) - last(b.l) || b.gain - a.gain)
+          .filter(({ l, on }) => {
+            if (on || data.levers.length > 0) return true;
+            const k = l.id.split(':')[0];
+            kinds[k] = (kinds[k] ?? 0) + 1;
+            return kinds[k] <= 2;
+          });
+      }
+      /** The mishap that is there more often on broken days than on good ones. */
+      function guilty() {
+        const broken = runs.filter((r) => !r.fine),
+          good = runs.filter((r) => r.fine);
+        if (broken.length < 20) return null;
+        const share = (l, id) => l.filter((r) => r.at.some((a) => a.hit.some((m) => m.id === id))).length / Math.max(1, l.length);
+        return (
+          day.steps
+            .flatMap((s) => s.may.map((m) => ({ ...m, text: `${m.text} (${s.title})` })))
+            .map((m) => ({ m, n: share(broken, m.id) - share(good, m.id) }))
+            .sort((a, b) => b.n - a.n)[0]?.m ?? null
+        );
+      }
+      const lateOf = (i) => Math.round((runs.filter((r) => r.at[i].bad).length / N) * 100);
+      const isOver = () => !example && !trial && over(data);
+
+      // ---------------------------------------------------------------- opened
+      function openPage() {
+        const box = $('open');
+        if (planning || !data?.steps.length) {
+          if (!$('planForm')) planPage(box);
+          return;
+        }
+        compute();
+        const well = wellOf(runs),
+          why = guilty(),
+          held = document.activeElement?.dataset?.k;
+        const wideRiver = innerWidth >= 900 ? innerWidth - 300 : innerWidth,
+          left = clamp(wideRiver * 0.33, 118, 240),
+          right = 52,
+          top = 70,
+          height = top + ROW * day.steps.length;
+        document.documentElement.style.setProperty('--left', `${left}px`);
+        document.documentElement.style.setProperty('--right', `${right}px`);
+        const scrolled = box.querySelector('.river')?.scrollTop ?? 0,
+          slid = box.querySelector('.levers')?.scrollLeft ?? 0;
+        const title = fmtDay(data.day),
+          looked = data.told === data.day;
+        const ask = trial
+          ? [
+              T.mine,
+              button(
+                T.own,
+                () => {
+                  trial = false;
+                  planning = true;
+                  take(stored);
+                },
+                { id: 'own' },
+              ),
+            ]
+          : isOver() && canWrite()
+            ? looked
+              ? [
+                  T.next,
+                  button(
+                    T.plan,
+                    () => {
+                      planning = true;
+                      openPage();
+                    },
+                    { id: 'planNext' },
+                  ),
+                ]
+              : [fill(T.how, { d: title }), button(T.say, lookBack, { id: 'how' })]
+            : null;
+        const stops = day.steps.map((s, i) => {
+          const late = lateOf(i),
+            by = startBy(day, runs, i);
+          return el(
+            'button',
+            { type: 'button', className: 'stop', style: `top:${top + i * ROW - 31}px`, 'data-k': s.id, onclick: () => stepSheet(s.id) },
+            el(
+              'span',
+              { className: 'what' },
+              el('b', {}, s.title),
+              el('span', { className: 'at' }, s.due === undefined ? clock(plan[i]) : `${clock(s.due)} · ${fill(T.go, { a: clock(by) })}`),
+            ),
+            s.due !== undefined && el('span', { className: `late ${late >= 15 ? 'bad' : late <= 3 ? 'good' : ''}` }, el('b', {}, `${late} %`), T.late),
+          );
+        });
+        const best = gains(),
+          lately = data.went.slice(-14);
+        box.replaceChildren(
+          el(
+            'header',
+            {},
+            el(
+              'div',
+              { className: 'grow' },
+              canWrite()
+                ? el(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'which',
+                      id: 'edit',
+                      title: T.change,
+                      'aria-label': `${title}: ${T.change}`,
+                      onclick: () => {
+                        stopFilm();
+                        planning = true;
+                        openPage();
+                      },
+                    },
+                    title,
+                    svg(ICON.pen),
+                  )
+                : el('p', { className: 'which' }, title),
+              el('p', { className: 'big', id: 'well' }, String(well), ' ', el('small', {}, T.wellShort)),
+            ),
+            button(film ? T.stop : T.one, () => (film ? stopFilm() : liveOne()), { id: 'live' }),
+            ask && el('div', { className: 'ask' }, el('p', {}, ask[0]), ask[1]),
+          ),
+          el(
+            'div',
+            { className: 'river', tabIndex: -1 },
+            el(
+              'div',
+              { className: 'key', style: `margin-left:${left + 18}px; margin-right:${right + 14}px` },
+              el('span', {}, `← ${T.early}`),
+              el('span', {}, `${T.lateSide} →`),
+            ),
+            el(
+              'div',
+              { className: 'stops', style: `height:${height}px; margin-top:-18px` },
+              el('canvas', { id: 'river', 'aria-hidden': 'true', style: `height:${height}px` }),
+              stops,
+            ),
+          ),
+          el(
+            'section',
+            { className: 'helps' },
+            el('p', { id: 'fault', className: 's fault', role: 'alert' }),
+            el('h2', {}, T.helps),
+            best.length > 0
+              ? el(
+                  'div',
+                  { className: 'levers' },
+                  best.map(({ l, on, now, other }) =>
+                    el(
+                      'button',
+                      { type: 'button', className: 'lever', 'aria-pressed': String(on), 'data-k': `l${l.id}`, disabled: !canWrite(), onclick: () => pull(l.id) },
+                      el('b', {}, on ? `✓ ${fill(T.active, { b: other })}` : fill(T.to, { a: now, b: other })),
+                      l.text,
+                    ),
+                  ),
+                )
+              : el('p', { className: 's t-muted' }, T.fits),
+            why && el('p', { className: 's t-muted', style: 'margin-top:8px' }, fill(T.guilty, { t: why.text })),
+            lately.length > 2 &&
+              el(
+                'p',
+                { className: 's t-muted', id: 'calib', style: 'margin-top:4px' },
+                fill(T.calib, { a: lately.filter((w) => w.fine).length, n: lately.length, b: Math.round(lately.reduce((n, w) => n + (Number(w.said) || 0) / 100, 0)) }),
+              ),
+          ),
+        );
+        box.querySelector('.river').scrollTop = scrolled;
+        if (box.querySelector('.levers')) box.querySelector('.levers').scrollLeft = slid;
+        if (held) [...box.querySelectorAll('[data-k]')].find((x) => x.dataset.k === held)?.focus({ preventScroll: true });
+        geo = { x0: left + 22, x1: wideRiver - right - 18, top, row: ROW, w: wideRiver, h: height };
+        paint();
+      }
+      function paint() {
+        cancelAnimationFrame(raf);
+        const canvas = $('river');
+        if (!canvas) return;
+        // The threads glide from where they were to where they are now.
+        const now = threads(),
+          old = fromRuns && fromRuns.length === now.length && fromRuns[0].p.length === now[0].p.length && !STILL ? fromRuns : null,
+          t0 = performance.now();
+        const frame = (t) => {
+          const k = old ? clamp((t - t0) / 520, 0, 1) : 1,
+            e = 1 - (1 - k) ** 3;
+          moved = drawRiver(
+            sized(canvas).g,
+            geo,
+            k < 1
+              ? now.map((r, i) => ({ bad: r.bad, p: r.p.map((v, j) => [old[i].p[j][0] + (v[0] - old[i].p[j][0]) * e, old[i].p[j][1] + (v[1] - old[i].p[j][1]) * e]) }))
+              : now,
+            null,
+          );
+          if (k < 1) raf = requestAnimationFrame(frame);
+        };
+        frame(t0);
+        fromRuns = now;
+      }
+      const pull = (id) => {
+        stopFilm();
+        changed((d) => ({ ...d, on: d.on.includes(id) ? d.on.filter((x) => x !== id) : [...d.on, id] }));
+      };
+
+      // ---- one of the thousand days, step by step, with what happens in it
+      function liveOne() {
+        const r = runs[Math.floor(Math.random() * N)],
+          box = document.querySelector('.stops'),
+          river = document.querySelector('.river'),
+          p = places(r);
+        let i = 0;
+        const tell = (text, y) => box.append(el('span', { className: 'told', role: 'status', style: `left:${(geo.x0 + geo.x1) / 2}px; top:${y}px` }, text));
+        document.querySelectorAll('.told').forEach((x) => x.remove());
+        $('live').textContent = T.stop;
+        const next = () => {
+          if (!box.isConnected) {
+            film = null;
+            return;
+          }
+          if (i >= day.steps.length) {
+            const bad = r.at.findIndex((a) => a.bad);
+            tell(bad < 0 ? T.allWell : fill(T.broke, { t: day.steps[bad].title, n: Math.round(r.at[bad].late) }), geo.top + (day.steps.length - 0.55) * ROW);
+            film = null;
+            $('live').textContent = T.one;
+            return;
+          }
+          const a = r.at[i],
+            n = i + 1,
+            { g } = sized($('river'));
+          drawRiver(g, geo, threads(), null);
+          drawHot(g, p, n, a.bad);
+          if (a.hit.length > 0)
+            tell(
+              `${clock(a.there)} ${a.hit.map((m) => m.text).join(', ')} ${fill(T.plus, { n: a.hit.reduce((x, m) => x + m.add, 0) })}`,
+              geo.top + (i + (day.steps[i].takes ? 0.42 : -0.42)) * ROW,
+            );
+          river.scrollTo({ top: geo.top + i * ROW - river.clientHeight * 0.55, behavior: STILL ? 'auto' : 'smooth' });
+          i++;
+          film = setTimeout(next, a.hit.length > 0 ? 1150 : 620);
+        };
+        film = 1;
+        next();
+      }
+      function drawHot(g, p, n, bad) {
+        const { X, Y, mid } = moved,
+          c = colours();
+        let px = mid,
+          py = geo.top - ROW * 0.7;
+        g.strokeStyle = c.fg;
+        g.lineWidth = 3.2;
+        g.beginPath();
+        g.moveTo(px, py);
+        for (let i = 0; i < n; i++) {
+          const ax = X(p[i][0]),
+            ay = Y(i) - ROW * 0.06,
+            bx = X(p[i][1]),
+            by = Y(i) + ROW * 0.16;
+          g.bezierCurveTo(px, py + (ay - py) * 0.5, ax, ay - (ay - py) * 0.5, ax, ay);
+          g.quadraticCurveTo(ax, by - 4, bx, by);
+          px = bx;
+          py = by;
+        }
+        g.stroke();
+        g.fillStyle = bad ? c.danger : c.fg;
+        g.beginPath();
+        g.arc(X(p[n - 1][0]), Y(n - 1) - ROW * 0.06, 6, 0, 7);
+        g.fill();
+      }
+      function stopFilm() {
+        if (film) clearTimeout(film);
+        film = null;
+        document.querySelectorAll('.told').forEach((x) => x.remove());
+        const b = $('live');
+        if (b) b.textContent = T.one;
+        if (moved && runs.length > 0) paint();
+      }
+
+      // ---------------------------------------------------------------- sheets: one step, and the look back in the evening
+      let again = null; // draws the open sheet anew when the data has changed
+      function sheet(draw) {
+        const d = $('sheet');
+        again = () => {
+          const held = document.activeElement?.dataset?.k,
+            typed = Object.fromEntries([...d.querySelectorAll('[data-keep]')].map((x) => [x.dataset.keep, x.value])),
+            at = d.scrollTop,
+            kids = draw();
+          if (!kids) return d.close();
+          d.replaceChildren(el('div', { className: 'sheet' }, ...kids));
+          for (const x of d.querySelectorAll('[data-keep]')) if (typed[x.dataset.keep] !== undefined) x.value = typed[x.dataset.keep];
+          d.scrollTop = at;
+          if (held) [...d.querySelectorAll('[data-k]')].find((x) => x.dataset.k === held)?.focus();
+        };
+        d.replaceChildren();
+        d.onclose = () => {
+          again = null;
+        };
+        d.onclick = (e) => {
+          if (e.target === d) d.close();
+        };
+        again();
+        d.showModal();
+        d.focus();
+      }
+      function stepSheet(id) {
+        stopFilm();
+        const set = (more) => changed((d) => ({ ...d, steps: d.steps.map((x) => (x.id === id ? { ...x, ...more(x) } : x)) }));
+        const ro = !canWrite(),
+          scaled = (v, by) => {
+            const n = Math.max(1, v[1] + by);
+            return [Math.max(0, v[0] + (n - v[1])), n, Math.max(n, v[2] + (n - v[1]))].map(Math.round);
+          };
+        const stepper = (k, label, value, less, more, names) =>
+          el(
+            'div',
+            { className: 'line' },
+            el('span', {}, label),
+            el(
+              'div',
+              { className: 'step' },
+              el('button', { type: 'button', 'data-k': `${k}-`, 'aria-label': `${label}: ${names[0]}`, disabled: ro, onclick: less }, '−'),
+              el('output', {}, value),
+              el('button', { type: 'button', 'data-k': `${k}+`, 'aria-label': `${label}: ${names[1]}`, disabled: ro, onclick: more }, '+'),
+            ),
+          );
+        sheet(() => {
+          const s = data.steps.find((x) => x.id === id),
+            i = day.steps.findIndex((x) => x.id === id);
+          if (!s) return null;
+          const minutes = [T.less, T.more],
+            by = i < 0 ? null : startBy(day, runs, i);
+          return [
+            el('h2', {}, s.title),
+            el(
+              'div',
+              { className: 'group' },
+              s.due !== undefined &&
+                stepper(
+                  'due',
+                  T.due,
+                  clock(s.due),
+                  () => set((x) => ({ due: x.due - 5 })),
+                  () => set((x) => ({ due: x.due + 5 })),
+                  [T.earlierB, T.laterB],
+                ),
+              stepper(
+                'way',
+                T.wayTakes,
+                fill(T.min, { n: Math.round(s.way[1]) }),
+                () => set((x) => ({ way: scaled(x.way, x.way[1] > 10 ? -5 : -1) })),
+                () => set((x) => ({ way: scaled(x.way, x.way[1] >= 10 ? 5 : 1) })),
+                minutes,
+              ),
+              s.takes &&
+                stepper(
+                  'takes',
+                  T.stay,
+                  fill(T.min, { n: Math.round(s.takes[1]) }),
+                  () => set((x) => ({ takes: scaled(x.takes, x.takes[1] > 10 ? -5 : -1) })),
+                  () => set((x) => ({ takes: scaled(x.takes, x.takes[1] >= 10 ? 5 : 1) })),
+                  minutes,
+                ),
+              by !== null && el('p', { className: 'by', id: 'by' }, fill(T.by, { a: clock(by) })),
+            ),
+            el(
+              'div',
+              { className: 'group' },
+              el('h3', {}, T.mayBe),
+              s.may.map((m) => {
+                const k = knownOf(data, s, m),
+                  p = oftenOf(data, s, m);
+                return el(
+                  'div',
+                  { className: 'may' },
+                  el(
+                    'div',
+                    { className: 'line' },
+                    el(
+                      'span',
+                      {},
+                      el('b', {}, m.text),
+                      el(
+                        'span',
+                        { className: 's t-muted', style: 'display:block' },
+                        `${fill(T.often, { n: Math.round(p * 10) })}, ${fill(T.plus, { n: m.add })}${k?.seen > 0 ? ` · ${fill(T.learned, { a: k.hit, n: k.seen })}` : ''}`,
+                      ),
+                    ),
+                    !ro &&
+                      el(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'x',
+                          'aria-label': fill(T.forget, { t: m.text }),
+                          title: fill(T.forget, { t: m.text }),
+                          onclick: () => set((x) => ({ may: x.may.filter((y) => y.id !== m.id) })),
+                        },
+                        '×',
+                      ),
+                  ),
+                  // Who moves this knows better than what was counted so far, so the counting begins anew.
+                  el('input', {
+                    type: 'range',
+                    min: 0,
+                    max: 10,
+                    step: 1,
+                    value: Math.round(p * 10),
+                    disabled: ro,
+                    'data-k': m.id,
+                    'aria-label': m.text,
+                    onchange: (e) => {
+                      const v = Number(e.currentTarget.value) / 10;
+                      changed((d) => ({
+                        ...d,
+                        known: d.known.filter((x) => !(same(x.step, s.title) && same(x.may, m.text))),
+                        steps: d.steps.map((x) => (x.id === id ? { ...x, may: x.may.map((y) => (y.id === m.id ? { ...y, p: v } : y)) } : x)),
+                      }));
+                    },
+                  }),
+                );
+              }),
+              !ro &&
+                el(
+                  'form',
+                  {
+                    className: 'add',
+                    onsubmit: (e) => {
+                      e.preventDefault();
+                      const text = $('newMay').value.trim(),
+                        add = Number($('newAdd').value);
+                      if (!text) return;
+                      $('newMay').value = '';
+                      set((x) => ({ may: [...x.may, { id: newId(), text, p: 0.2, add }] }));
+                    },
+                  },
+                  el('input', {
+                    className: 't-field',
+                    id: 'newMay',
+                    'data-k': 'newMay',
+                    'data-keep': 'newMay',
+                    maxLength: 60,
+                    placeholder: T.newMay,
+                    'aria-label': T.newMay,
+                  }),
+                  el(
+                    'select',
+                    { className: 't-field', id: 'newAdd', 'data-keep': 'newAdd', 'aria-label': T.length },
+                    [5, 10, 15, 20, 30, 45].map((n) => el('option', { value: n, selected: n === 10 }, fill(T.plus, { n }))),
+                  ),
+                  el('button', { type: 'submit', className: 't-button' }, T.add),
+                ),
+            ),
+            el(
+              'div',
+              { className: 'line' },
+              el(
+                'span',
+                {},
+                !ro &&
+                  data.steps.length > 1 &&
+                  el(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'gone',
+                      onclick: () => {
+                        $('sheet').close();
+                        changed((d) => ({ ...d, steps: d.steps.filter((x) => x.id !== id) }));
+                      },
+                    },
+                    T.drop,
+                  ),
+              ),
+              button(T.done, () => $('sheet').close(), { className: 't-button t-primary' }),
+            ),
+          ];
+        });
+      }
+      /** What came between is said once, when the day is over; the next days are played with it. */
+      function lookBack() {
+        stopFilm();
+        const hit = new Set(),
+          about = data.day,
+          said = wellOf(runs);
+        let fine = null;
+        const chip = (text, on, press, k) =>
+          el(
+            'button',
+            {
+              type: 'button',
+              className: 'chip',
+              'aria-pressed': String(on),
+              'data-k': k,
+              onclick: () => {
+                press();
+                again();
+              },
+            },
+            ...[text].flat(),
+          );
+        const save = () => {
+          const text = $('elseText').value.trim(),
+            at = $('elseAt').value,
+            extra = text && { id: newId(), text, p: 0.2, add: 10 };
+          if (extra) hit.add(extra.id);
+          change((d) =>
+            d.day !== about
+              ? d
+              : lookedBack(
+                  { ...d, steps: extra ? d.steps.map((s) => (s.id === at ? { ...s, may: [...s.may, extra] } : s)) : d.steps },
+                  hit,
+                  fine ?? hit.size === 0,
+                  said,
+                ),
+          ).then(
+            () => {
+              $('sheet').close();
+              planning = true;
+              openPage();
+            },
+            () => {},
+          );
+        };
+        sheet(() =>
+          data.day !== about
+            ? null
+            : [
+                el('h2', {}, fill(T.how, { d: fmtDay(about) })),
+                el(
+                  'div',
+                  { className: 'group' },
+                  el('h3', {}, T.wasFine),
+                  el(
+                    'div',
+                    { className: 'chips' },
+                    chip(
+                      T.yes,
+                      fine === true,
+                      () => {
+                        fine = true;
+                      },
+                      'yes',
+                    ),
+                    chip(
+                      T.no,
+                      fine === false,
+                      () => {
+                        fine = false;
+                      },
+                      'no',
+                    ),
+                  ),
+                ),
+                el(
+                  'div',
+                  { className: 'group' },
+                  el('h3', {}, T.came),
+                  el(
+                    'div',
+                    { className: 'chips' },
+                    day.steps.flatMap((s) =>
+                      s.may.map((m) =>
+                        chip(
+                          [el('small', {}, s.title), m.text],
+                          hit.has(m.id),
+                          () => {
+                            if (!hit.delete(m.id)) hit.add(m.id);
+                          },
+                          m.id,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                el(
+                  'div',
+                  { className: 'group' },
+                  el(
+                    'div',
+                    { className: 'add' },
+                    el('input', { className: 't-field', id: 'elseText', 'data-keep': 'elseText', maxLength: 60, placeholder: T.else, 'aria-label': T.else }),
+                    el(
+                      'select',
+                      { className: 't-field', id: 'elseAt', 'data-keep': 'elseAt', 'aria-label': T.elseAt, style: 'max-width:42%' },
+                      day.steps.map((s) => el('option', { value: s.id }, s.title)),
+                    ),
+                  ),
+                ),
+                el(
+                  'div',
+                  { className: 'row foot' },
+                  button(T.skip, () => {
+                    changed((d) => ({ ...d, told: d.day }));
+                    $('sheet').close();
+                  }),
+                  button(T.keep, save, { id: 'keep', className: 't-button t-primary' }),
+                ),
+              ],
+        );
+      }
+
+      // ---------------------------------------------------------------- the day as plain lines: a new one, or the one there is
+      function planPage(box) {
+        const now = shape(stored),
+          first = now.steps.length === 0,
+          news = first || (over(now) && !example);
+        const from = data && example ? data : now;
+        // Early in the morning the day that is meant is most likely this one.
+        const suggested = news ? (minuteNow() < 600 && now.day < today() ? today() : plus(today(), minuteNow() < 600 && first ? 0 : 1)) : from.day;
+        let touched = false;
+        const area = el('textarea', {
+          className: 't-field',
+          id: 'lines',
+          placeholder: T.ph,
+          'aria-label': T.lines,
+          maxLength: 2000,
+          disabled: board.readOnly,
+          oninput: () => {
+            touched = true;
+          },
+        });
+        const date = el('input', {
+          type: 'date',
+          className: 't-field',
+          id: 'date',
+          value: suggested,
+          disabled: board.readOnly,
+          onchange: () => {
+            if (!isDay(date.value)) date.value = suggested;
+            begin();
+          },
+        });
+        const up = el('input', { type: 'time', className: 't-field', id: 'up', disabled: board.readOnly }),
+          hint = el('p', { className: 't-muted' }),
+          wrong = el('p', { className: 'wrong', role: 'alert' });
+        const hhmm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        /** The lines to begin with: this day's own, or those of the day it is likely to resemble. */
+        function begin() {
+          const own = date.value === from.day && from.steps.length > 0,
+            like = own ? from : likeDay(from, date.value);
+          if (!touched) area.value = like ? linesOf(like.steps) : '';
+          up.value = like ? hhmm(like.begin) : '';
+          hint.textContent = own ? T.edit : like ? fill(T.like, { d: fmtDay(like.day, { weekday: 'long' }) }) : T.noneText;
+        }
+        begin();
+        const close = () => {
+          planning = false;
+          box.replaceChildren();
+          draw();
+        };
+        const send = (e) => {
+          e.preventDefault();
+          const lines = readLines(area.value);
+          if (!lines) {
+            wrong.textContent = T.bad;
+            area.focus();
+            return;
+          }
+          const [h, m] = (up.value || '').split(':').map(Number),
+            earliest = lines.find((l) => l.due !== undefined).due,
+            start = up.value ? h * 60 + m : Math.max(0, earliest - 60),
+            day = date.value;
+          change((d) => withDay(d, day, Math.min(start, earliest), lines)).then(
+            () => {
+              fromRuns = null;
+              close();
+            },
+            () => {
+              wrong.textContent = T.failed;
+            },
+          );
+        };
+        box.replaceChildren(
+          el(
+            'div',
+            { className: 'plan' },
+            el(
+              'form',
+              { id: 'planForm', onsubmit: send },
+              el('h2', {}, first ? T.none : T.whatDay),
+              hint,
+              el('div', { className: 'pair' }, el('label', {}, T.date, date), el('label', {}, T.up, up)),
+              area,
+              wrong,
+              el(
+                'div',
+                { className: 'row' },
+                el('button', { type: 'submit', className: 't-button t-primary', id: 'send', disabled: board.readOnly }, T.play),
+                first
+                  ? button(
+                      T.look,
+                      () => {
+                        trial = true;
+                        planning = false;
+                        box.replaceChildren();
+                        take(stored);
+                      },
+                      { id: 'look' },
+                    )
+                  : button(T.cancel, close, { id: 'cancel' }),
+              ),
+            ),
+          ),
+        );
+      }
+
+      // ---------------------------------------------------------------- at rest, and in Today
+      function cover() {
+        const box = $('cover');
+        if (!data?.steps.length) {
+          box.replaceChildren(
+            innerHeight < 110
+              ? el('div', { className: 'words' }, el('p', { className: 'cut' }, el('b', {}, T.none)))
+              : el('div', { className: 't-empty' }, el('strong', {}, T.emptyCover), el('span', {}, T.tapCover)),
+          );
+          return tellToday();
+        }
+        compute();
+        const ended = isOver(),
+          worst = day.steps.map((s, i) => [s, lateOf(i)]).sort((a, b) => b[1] - a[1])[0],
+          best = gains().find((x) => !x.on);
+        if (innerHeight < 110) {
+          box.replaceChildren(
+            el(
+              'div',
+              { className: 'words' },
+              ended
+                ? el('p', { className: 'cut' }, data.told === data.day ? T.next : T.overCover)
+                : el('p', { className: 'big low' }, String(wellOf(runs)), ' ', el('small', {}, T.wellShort)),
+            ),
+          );
+          return tellToday(best);
+        }
+        const canvas = el('canvas', { 'aria-hidden': 'true' });
+        box.replaceChildren(
+          ...[
+            el(
+              'div',
+              { className: 'words' },
+              el('p', { className: 's t-muted cut' }, fmtDay(data.day)),
+              ended
+                ? [el('p', { className: 'ended' }, data.told === data.day ? T.next : T.overCover)]
+                : [
+                    el('p', { className: 'big' }, String(wellOf(runs))),
+                    el('p', { className: 's' }, T.wellShort),
+                    innerHeight > 170 && worst?.[1] > 3 && el('p', { className: 's t-muted', style: 'margin-top:8px' }, fill(T.breaks, { t: worst[0].title })),
+                    innerHeight > 200 && best && el('p', { className: 's' }, `${best.l.text}: ${fill(T.to, { a: best.now, b: best.other })}`),
+                  ],
+            ),
+            innerWidth > 220 && canvas,
+          ].filter(Boolean),
+        );
+        if (canvas.isConnected) {
+          const { g, w, h } = sized(canvas),
+            row = h / (day.steps.length + 0.3);
+          drawRiver(g, { x0: 4, x1: w - 4, top: row * 0.75, row, w, h }, threads(), null);
+        }
+        return tellToday(best);
+      }
+      /** Today says the evening before how the day looks, on the day when to go where it tends to break, and after it asks how it was. */
+      function todayLines(best) {
+        const said = [],
+          cut = (s) => (s.length > 80 ? `${s.slice(0, 79)}…` : s),
+          at = (d, m) => {
+            const x = dateOf(d);
+            x.setHours(0, m, 0, 0);
+            return x;
+          };
+        if (data?.steps.length > 0 && !example && data.told !== data.day) {
+          said.push({
+            text: cut(`${fill(T.todayWell, { n: wellOf(runs) })}${best ? ` ${fill(T.todayBest, { t: best.l.text })}` : ''}`),
+            from: at(plus(data.day, -1), 1080),
+            until: at(data.day, 0),
+          });
+          day.steps.forEach((s, i) => {
+            if (s.due === undefined || lateOf(i) < 10) return;
+            const by = startBy(day, runs, i);
+            said.push({ text: cut(fill(T.todayGo, { a: clock(by), t: s.title, b: clock(s.due) })), from: at(data.day, by - 30), until: at(data.day, s.due) });
+          });
+          if (!board.readOnly) said.push({ text: T.todayHow, from: at(data.day, endOf(data) + 30), until: at(plus(data.day, 1), 720) });
+        }
+        return said
+          .filter((x) => x.until > new Date())
+          .sort((a, b) => a.from - b.from)
+          .slice(0, 3);
+      }
+      const tellToday = (best) => {
+        board.setNow(todayLines(best)).catch((error) => console.error(error.message));
+      };
+
+      // ---------------------------------------------------------------- data in, picture out
+      const draw = () => {
+        if (COVER) cover();
+        else {
+          openPage();
+          again?.();
+        }
+      };
+      function take(raw) {
+        stored = raw;
+        example = raw?.example === true;
+        data = trial || example ? shape(sample()) : raw ? shape(raw) : null;
+        draw();
+      }
+      board.onData(take);
+      board.onTheme(() => {
+        if (data) draw();
+      });
+      let wait = 0;
+      addEventListener('resize', () => {
+        clearTimeout(wait);
+        wait = setTimeout(() => {
+          fromRuns = null;
+          draw();
+        }, 80);
+      });
+    </script>
+  </body>
+</html>
