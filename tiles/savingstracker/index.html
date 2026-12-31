@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html>
 <head>
 <meta charset="utf-8">
 <style>
@@ -27,6 +27,8 @@
   }
   .tabs {
     display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     gap: 4px;
     padding: 3px;
     border-radius: calc(var(--board-radius, 12px) * 0.65);
@@ -128,7 +130,7 @@
 
   .chart-card {
     flex: 1 1 auto;
-    min-height: 110px;
+    min-height: 0;
     padding: 10px 12px 8px;
     border-radius: calc(var(--board-radius, 12px) * 0.7);
     border: 1px solid var(--board-border);
@@ -144,6 +146,8 @@
     gap: 8px;
     font-size: 11px;
     color: var(--board-muted);
+    flex-wrap: wrap;
+    flex-shrink: 0;
   }
   .legend {
     display: inline-flex;
@@ -168,8 +172,9 @@
     position: relative;
   }
   .chart-wrap svg {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
     display: block;
     overflow: visible;
   }
@@ -222,7 +227,7 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    overflow-x: hidden;
+    overflow-x: auto;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -411,6 +416,19 @@
     color: var(--board-fg);
   }
 
+  @media (pointer: coarse) {
+    .tab, .chip {
+      min-height: 44px;
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+    }
+    .chip {
+      padding: 0 12px;
+    }
+  }
   @media (max-width: 420px) {
     .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hero-grid .kpi:nth-child(3) { grid-column: 1 / -1; }
@@ -419,62 +437,50 @@
   @media (max-height: 230px) {
     .chart-card, .strip { display: none; }
   }
-
-  /* The cover: the savings rate, the month's net and the balance over the chart of the last months;
-     opened, the tabs (cash flow, accounts and categories, KPIs), the chart's title and legend and the count of bookings. */
-  :root[data-view='cover'] .top { justify-content: flex-end; }
-  :root[data-view='cover'] .strip, :root[data-view='cover'] .chart-head { display: none; }
-  :root[data-view='cover'] .chart-card { min-height: 0; }
-  :root[data-view='cover'] .hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  :root[data-view='cover'] .hero-grid .kpi:nth-child(3) { grid-column: auto; }
-  :root[data-view='cover'] .kpi { padding: 7px 8px; }
-  .line { display: none; flex: none; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .line b { font-weight: 700; }
+  /* Cover: saved share, last month's net and balance, plus the chart when tall enough;
+     opened, the tabs with cash flow, accounts, categories and KPIs. */
+  /* One-line form (<= 100 px height): saved share and balance. */
+  .line { display: none; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-height: 100px) {
     body { justify-content: center; }
-    body > :not(.line):not(script) { display: none !important; }
+    .banner, .empty, .panel { display: none !important; }
     .line { display: block; }
-  }
-  /* Under a finger: tabs and the categories' switch 44 px high. */
-  @media (pointer: coarse) {
-    .tab, .chip { min-height: 44px; min-width: 44px; }
   }
 </style>
 </head>
 <body>
-  <div class="top" id="topBar" style="display:none;">
-    <div class="tabs t-detail" role="tablist">
-      <button class="tab active" data-tab="overview" type="button">Übersicht</button>
-      <button class="tab" data-tab="cashflow" type="button">Cashflow</button>
-      <button class="tab" data-tab="accounts" type="button">Konten &amp; Kat.</button>
-      <button class="tab" data-tab="kpis" type="button" id="tabKpis">KPIs</button>
+  <div class="top t-detail" id="topBar" style="display:none;">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="overview" type="button">{{t.tabOverview}}</button>
+      <button class="tab" data-tab="cashflow" type="button">{{t.tabCashflow}}</button>
+      <button class="tab" data-tab="accounts" type="button">{{t.tabAccounts}}</button>
+      <button class="tab" data-tab="kpis" type="button" id="tabKpis">{{t.tabKpis}}</button>
     </div>
     <div class="meta" id="updatedMeta"></div>
   </div>
 
   <div class="banner" id="syncBanner"></div>
 
-  <p class="line" id="line">Noch keine Bankdaten vorhanden</p>
-
-  <div class="empty" id="emptyState">
-    <div class="empty-title">Noch keine Bankdaten vorhanden</div>
-    <div>Verbinde dein Bankkonto und starte den Umsatz-Import, um Kontostände, Cashflow, Kategorien und KPIs zu sehen.</div>
+  <div class="line" id="line">{{t.emptyTitle}}</div>
+  <div class="empty t-empty" id="emptyState">
+    <strong class="empty-title">{{t.emptyTitle}}</strong>
+    <div>{{t.emptyBody}}</div>
   </div>
 
   <div class="panel" id="panel-overview">
     <div class="hero-grid">
       <div class="kpi lead">
-        <div class="kpi-label" id="lblRate">Sparquote</div>
+        <div class="kpi-label" id="lblRate">{{t.savingsRate}}</div>
         <div class="kpi-val" id="valRate">–</div>
         <div class="kpi-sub" id="subRate"></div>
       </div>
       <div class="kpi">
-        <div class="kpi-label" id="lblNet">Netto-Cashflow</div>
+        <div class="kpi-label" id="lblNet">{{t.netCashflow}}</div>
         <div class="kpi-val" id="valNet">–</div>
         <div class="kpi-sub" id="subNet"></div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Gesamtsaldo</div>
+        <div class="kpi-label">{{t.totalBalance}}</div>
         <div class="kpi-val" id="valBal">–</div>
         <div class="kpi-sub" id="subBal"></div>
       </div>
@@ -482,23 +488,23 @@
 
     <div class="chart-card">
       <div class="chart-head">
-        <span>Einnahmen vs. Ausgaben (letzte Monate)</span>
-        <span class="legend t-detail">
-          <span class="leg-item"><span class="dot inc"></span>Ein</span>
-          <span class="leg-item"><span class="dot exp"></span>Aus</span>
-          <span class="leg-item"><span class="dot rate"></span>Sparquote</span>
+        <span>{{t.chartOverviewTitle}}</span>
+        <span class="legend">
+          <span class="leg-item"><span class="dot inc"></span>{{t.legIn}}</span>
+          <span class="leg-item"><span class="dot exp"></span>{{t.legOut}}</span>
+          <span class="leg-item"><span class="dot rate"></span>{{t.savingsRate}}</span>
         </span>
       </div>
       <div class="chart-wrap" id="overviewChart"></div>
     </div>
 
-    <div class="strip" id="overviewStrip"></div>
+    <div class="strip t-detail" id="overviewStrip"></div>
   </div>
 
-  <div class="panel" id="panel-cashflow">
+  <div class="panel t-detail" id="panel-cashflow">
     <div class="chart-card" style="flex:0 0 135px; min-height:115px;">
       <div class="chart-head">
-        <span>Sparquote im Verlauf (%)</span>
+        <span>{{t.chartRateTitle}}</span>
         <span id="cfAvgLabel"></span>
       </div>
       <div class="chart-wrap" id="rateChart"></div>
@@ -507,11 +513,11 @@
       <table>
         <thead>
           <tr>
-            <th>Monat</th>
-            <th>Einnahmen</th>
-            <th>Ausgaben</th>
-            <th>Netto</th>
-            <th>Sparquote</th>
+            <th>{{t.colMonth}}</th>
+            <th>{{t.colIncome}}</th>
+            <th>{{t.colExpense}}</th>
+            <th>{{t.colNet}}</th>
+            <th>{{t.savingsRate}}</th>
           </tr>
         </thead>
         <tbody id="cfTable"></tbody>
@@ -519,19 +525,19 @@
     </div>
   </div>
 
-  <div class="panel" id="panel-accounts">
+  <div class="panel t-detail" id="panel-accounts">
     <div class="scroll">
       <div>
-        <div class="section-title">Konten</div>
+        <div class="section-title">{{t.secAccounts}}</div>
         <div class="acc-list" id="accList"></div>
       </div>
       <div style="margin-top:4px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-          <div class="section-title" style="margin:0;">Kategorien</div>
+          <div class="section-title" style="margin:0;">{{t.secCategories}}</div>
           <div class="cat-toggle">
-            <button class="chip active" data-cat-range="month" type="button" id="chipMonth">Ausg. Monat</button>
-            <button class="chip" data-cat-range="90d" type="button" id="chip90d">Ausg. 90T</button>
-            <button class="chip" data-cat-range="income" type="button" id="chipIncome">Einnahmen</button>
+            <button class="chip active" data-cat-range="month" type="button" id="chipMonth">{{t.chipMonth}}</button>
+            <button class="chip" data-cat-range="90d" type="button" id="chip90d">{{t.chip90d}}</button>
+            <button class="chip" data-cat-range="income" type="button" id="chipIncome">{{t.colIncome}}</button>
           </div>
         </div>
         <div class="cat-list" id="catList"></div>
@@ -539,7 +545,7 @@
     </div>
   </div>
 
-  <div class="panel" id="panel-kpis">
+  <div class="panel t-detail" id="panel-kpis">
     <div class="scroll">
       <div class="kpi-cards" id="kpiCards"></div>
     </div>
@@ -568,8 +574,9 @@
   //   "kpis"?: [{ "id": string, "name": string, "description": string, "unit": string, "period": string, "periodStart": string | null, "periodEnd": string | null, "value": number | null }]
   // }
 
+  const T = /*STRINGS*/{};
+  const tr = (key, vars = {}) => String(T[key] || key).replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ''));
   const $ = (id) => document.getElementById(id);
-  const MONTH_NAMES = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
   let activeTab = 'overview';
   let catRange = 'month';
@@ -581,7 +588,7 @@
     const opts = { style: 'currency', currency: currency || 'EUR', maximumFractionDigits: Math.abs(num) >= 1000 ? 0 : 2 };
     if (signed) opts.signDisplay = 'always';
     try {
-      return new Intl.NumberFormat('de-DE', opts).format(num);
+      return new Intl.NumberFormat(board.locale, opts).format(num);
     } catch {
       return `${num.toFixed(2)} ${currency || 'EUR'}`;
     }
@@ -589,7 +596,7 @@
 
   function fmtPct(val) {
     if (val === null || val === undefined || Number.isNaN(Number(val))) return '–';
-    return `${Number(val).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+    return `${Number(val).toLocaleString(board.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
   }
 
   function fmtKpiVal(val, unit, currency) {
@@ -597,7 +604,7 @@
     const u = (unit || '').trim();
     if (u === '%') return fmtPct(val);
     if (u === 'EUR' || u === '€') return fmtMoney(val, currency || 'EUR');
-    const num = Number(val).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+    const num = Number(val).toLocaleString(board.locale, { maximumFractionDigits: 2 });
     return u ? `${num} ${u}` : num;
   }
 
@@ -605,8 +612,10 @@
     if (!ym || typeof ym !== 'string') return '';
     const parts = ym.split('-');
     if (parts.length < 2) return ym;
-    const idx = parseInt(parts[1], 10) - 1;
-    const m = MONTH_NAMES[idx] || parts[1];
+    const yr = parseInt(parts[0], 10);
+    const mo = parseInt(parts[1], 10) - 1;
+    if (Number.isNaN(yr) || Number.isNaN(mo)) return ym;
+    const m = new Intl.DateTimeFormat(board.locale, { month: 'short' }).format(new Date(yr, mo, 1)).replace(/\.$/, '');
     return `${m} ${parts[0].slice(-2)}`;
   }
 
@@ -614,7 +623,7 @@
     if (!iso) return '';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString(board.locale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 
   function el(tag, attrs = {}, text = '') {
@@ -636,7 +645,7 @@
 
   function fmtEurShort(v) {
     const n = Number(v || 0);
-    if (Math.abs(n) >= 1000) return `${(n / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k €`;
+    if (Math.abs(n) >= 1000) return `${(n / 1000).toLocaleString(board.locale, { maximumFractionDigits: 1 })}k €`;
     return `${Math.round(n)} €`;
   }
 
@@ -695,22 +704,25 @@
     wrap.textContent = '';
     const slice = (months || []).slice(-10);
     if (!slice.length) {
-      wrap.appendChild(el('div', { className: 'meta' }, 'Noch keine Monatswerte vorhanden'));
+      wrap.appendChild(el('div', { className: 'meta' }, tr('noMonthlyData')));
       return;
     }
     const rect = wrap.getBoundingClientRect();
-    const W = Math.round(rect.width) || 420;
-    const H = Math.round(rect.height) || 135;
-    const padL = 44, padR = 12, padT = 14, padB = 20;
-    const plotW = Math.max(80, W - padL - padR);
-    const plotH = Math.max(40, H - padT - padB);
+    const W = Math.floor(rect.width);
+    const H = Math.floor(rect.height);
+    if (W <= 0 || H <= 0) return;
+    const padL = 46, padR = 12, padT = 10, padB = 18;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    if (plotW < 10 || plotH < 10) return;
     const rawMax = Math.max(100, ...slice.map((m) => Math.max(m.income || 0, m.expense || 0)));
     const maxVal = Math.ceil(rawMax / 500) * 500;
 
-    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}` });
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
 
     // Horizontale Gridlines + Euro-Achse
-    [0, 0.5, 1].forEach((f) => {
+    const yTicks = plotH >= 44 ? [0, 0.5, 1] : [0, 1];
+    yTicks.forEach((f) => {
       const val = maxVal * f;
       const y = padT + plotH - f * plotH;
       svg.appendChild(svgEl('line', {
@@ -719,7 +731,7 @@
         'stroke-dasharray': f === 0 ? '' : '3 3'
       }));
       const lbl = svgEl('text', {
-        x: (padL - 6).toFixed(1), y: (y + 3).toFixed(1),
+        x: (padL - 6).toFixed(1), y: (y + 3.5).toFixed(1),
         'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': 11
       });
       lbl.textContent = fmtEurShort(val);
@@ -727,7 +739,9 @@
     });
 
     const slotW = plotW / slice.length;
-    const barW = Math.min(20, Math.max(5, slotW * 0.30));
+    const barGap = Math.min(1.5, slotW * 0.08);
+    const barW = Math.min(20, Math.max(2, Math.min(slotW * 0.30, (slotW - barGap * 2 - 2) / 2)));
+    const xStep = Math.max(1, Math.ceil(34 / Math.max(1, slotW)));
     const rateVals = slice.map((m) => Number(m.savingsRate || 0));
     const rMin = Math.min(0, Math.max(-100, ...rateVals));
     const rMax = Math.max(40, Math.min(100, ...rateVals));
@@ -746,7 +760,7 @@
       const expH = ((m.expense || 0) / maxVal) * plotH;
 
       svg.appendChild(svgEl('rect', {
-        x: (cx - barW - 1.5).toFixed(1),
+        x: (cx - barW - barGap).toFixed(1),
         y: (padT + plotH - incH).toFixed(1),
         width: barW.toFixed(1),
         height: Math.max(1, incH).toFixed(1),
@@ -755,7 +769,7 @@
         'fill-opacity': '0.82'
       }));
       svg.appendChild(svgEl('rect', {
-        x: (cx + 1.5).toFixed(1),
+        x: (cx + barGap).toFixed(1),
         y: (padT + plotH - expH).toFixed(1),
         width: barW.toFixed(1),
         height: Math.max(1, expH).toFixed(1),
@@ -768,15 +782,17 @@
       const ry = padT + plotH - ((clamped - rMin) / rSpan) * plotH;
       ratePts.push({ x: cx, y: ry, rate: m.savingsRate });
 
-      const lbl = svgEl('text', {
-        x: cx.toFixed(1),
-        y: H - 4,
-        'text-anchor': 'middle',
-        fill: 'var(--board-muted)',
-        'font-size': 11
-      });
-      lbl.textContent = fmtMonthShort(m.month).split(' ')[0];
-      svg.appendChild(lbl);
+      if ((slice.length - 1 - i) % xStep === 0) {
+        const lbl = svgEl('text', {
+          x: cx.toFixed(1),
+          y: H - 3,
+          'text-anchor': 'middle',
+          fill: 'var(--board-muted)',
+          'font-size': 11
+        });
+        lbl.textContent = fmtMonthShort(m.month).split(' ')[0];
+        svg.appendChild(lbl);
+      }
     });
 
     if (ratePts.length > 1) {
@@ -801,17 +817,19 @@
         fill: 'transparent', style: 'cursor:crosshair;'
       });
       const onHover = (ev) => {
+        const pt = ev.touches ? ev.touches[0] : ev;
         hoverBand.setAttribute('x', x0.toFixed(1));
         hoverBand.setAttribute('fill-opacity', '0.09');
         showPlotTip(fmtMonthShort(m.month), [
-          ['Einnahmen', fmtMoney(m.income, cur), 'pos'],
-          ['Ausgaben', fmtMoney(m.expense, cur), 'neg'],
-          ['Netto', fmtMoney(m.net, cur, true), m.net >= 0 ? 'pos' : 'neg'],
-          ['Sparquote', fmtPct(m.savingsRate), m.savingsRate >= 0 ? 'pos' : 'neg'],
-        ], ev.clientX, ev.clientY);
+          [tr('colIncome'), fmtMoney(m.income, cur), 'pos'],
+          [tr('colExpense'), fmtMoney(m.expense, cur), 'neg'],
+          [tr('colNet'), fmtMoney(m.net, cur, true), m.net >= 0 ? 'pos' : 'neg'],
+          [tr('savingsRate'), fmtPct(m.savingsRate), m.savingsRate >= 0 ? 'pos' : 'neg'],
+        ], pt.clientX, pt.clientY);
       };
       hit.addEventListener('mouseenter', onHover);
       hit.addEventListener('mousemove', onHover);
+      hit.addEventListener('touchstart', onHover, { passive: true });
       hit.addEventListener('mouseleave', () => {
         hoverBand.setAttribute('fill-opacity', '0');
         hidePlotTip();
@@ -827,23 +845,27 @@
     wrap.textContent = '';
     const slice = (months || []).slice(-12);
     if (!slice.length) {
-      wrap.appendChild(el('div', { className: 'meta' }, 'Keine Daten'));
+      wrap.appendChild(el('div', { className: 'meta' }, tr('noData')));
       return;
     }
     const rect = wrap.getBoundingClientRect();
-    const W = Math.round(rect.width) || 420;
-    const H = Math.round(rect.height) || 100;
-    const padL = 38, padR = 14, padT = 12, padB = 18;
-    const plotW = Math.max(80, W - padL - padR);
-    const plotH = Math.max(36, H - padT - padB);
+    const W = Math.floor(rect.width);
+    const H = Math.floor(rect.height);
+    if (W <= 0 || H <= 0) return;
+    const padL = 40, padR = 16, padT = 10, padB = 18;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    if (plotW < 10 || plotH < 10) return;
     const vals = slice.map((m) => Math.max(-100, Math.min(100, Number(m.savingsRate || 0))));
     const minV = Math.min(0, ...vals);
     const maxV = Math.max(25, ...vals);
     const span = Math.max(10, maxV - minV);
     const yOf = (v) => padT + plotH - ((v - minV) / span) * plotH;
 
-    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}` });
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
     const y0 = yOf(0);
+    const yMin = yOf(minV);
+    const yMax = yOf(maxV);
     [minV, 0, maxV].filter((v, i, a) => a.indexOf(v) === i).forEach((v) => {
       const y = yOf(v);
       svg.appendChild(svgEl('line', {
@@ -851,12 +873,14 @@
         stroke: 'var(--board-border)', 'stroke-width': 1,
         'stroke-dasharray': v === 0 ? '' : '3 3'
       }));
-      const t = svgEl('text', {
-        x: (padL - 5).toFixed(1), y: (y + 3).toFixed(1),
-        'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': 11
-      });
-      t.textContent = `${Math.round(v)}%`;
-      svg.appendChild(t);
+      if (v === minV || v === maxV || (Math.abs(y - yMin) >= 14 && Math.abs(y - yMax) >= 14)) {
+        const t = svgEl('text', {
+          x: (padL - 5).toFixed(1), y: (y + 3.5).toFixed(1),
+          'text-anchor': 'end', fill: 'var(--board-muted)', 'font-size': 11
+        });
+        t.textContent = `${Math.round(v)}%`;
+        svg.appendChild(t);
+      }
     });
 
     const pts = slice.map((m, i) => ({
@@ -885,12 +909,14 @@
     });
     svg.appendChild(guide);
 
+    const xGap = pts.length > 1 ? plotW / (pts.length - 1) : plotW;
+    const xStep = Math.max(1, Math.ceil(36 / Math.max(1, xGap)));
     pts.forEach((p, i) => {
       svg.appendChild(svgEl('circle', {
         cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 3.2,
         fill: p.v >= 0 ? 'var(--board-accent)' : 'var(--board-danger)'
       }));
-      if (i === 0 || i === pts.length - 1 || slice.length <= 8 || i % 2 === 0) {
+      if ((pts.length - 1 - i) % xStep === 0) {
         const lbl = svgEl('text', {
           x: p.x.toFixed(1), y: H - 3, 'text-anchor': 'middle',
           fill: 'var(--board-muted)', 'font-size': 11
@@ -905,16 +931,18 @@
         fill: 'transparent', style: 'cursor:crosshair;'
       });
       const onHover = (ev) => {
+        const pt = ev.touches ? ev.touches[0] : ev;
         guide.setAttribute('x1', p.x.toFixed(1));
         guide.setAttribute('x2', p.x.toFixed(1));
         guide.setAttribute('opacity', '0.7');
         showPlotTip(fmtMonthShort(p.m.month), [
-          ['Sparquote', fmtPct(p.m.savingsRate), p.m.savingsRate >= 0 ? 'pos' : 'neg'],
-          ['Netto', fmtMoney(p.m.net, cur, true), p.m.net >= 0 ? 'pos' : 'neg'],
-        ], ev.clientX, ev.clientY);
+          [tr('savingsRate'), fmtPct(p.m.savingsRate), p.m.savingsRate >= 0 ? 'pos' : 'neg'],
+          [tr('colNet'), fmtMoney(p.m.net, cur, true), p.m.net >= 0 ? 'pos' : 'neg'],
+        ], pt.clientX, pt.clientY);
       };
       hit.addEventListener('mouseenter', onHover);
       hit.addEventListener('mousemove', onHover);
+      hit.addEventListener('touchstart', onHover, { passive: true });
       hit.addEventListener('mouseleave', () => { guide.setAttribute('opacity', '0'); hidePlotTip(); });
       svg.appendChild(hit);
     });
@@ -922,15 +950,24 @@
     wrap.appendChild(svg);
   }
 
+  let resizeRaf = 0;
+  function redrawActiveChart() {
+    if (!currentData) return;
+    if (activeTab === 'overview') renderOverviewChart(currentData.months || [], currentData.currency || 'EUR');
+    if (activeTab === 'cashflow') renderRateChart(currentData.months || [], currentData.currency || 'EUR');
+  }
   if (typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(() => {
-      if (!currentData) return;
-      if (activeTab === 'overview') renderOverviewChart(currentData.months || [], currentData.currency || 'EUR');
-      if (activeTab === 'cashflow') renderRateChart(currentData.months || [], currentData.currency || 'EUR');
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(redrawActiveChart);
     });
     ro.observe($('overviewChart'));
     ro.observe($('rateChart'));
   }
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(redrawActiveChart);
+  });
 
   function renderCategories(data) {
     const list = $('catList');
@@ -940,7 +977,7 @@
       ? (data.incomeCategoriesMonth || [])
       : (catRange === '90d' ? (data.categories90d || []) : (data.categoriesMonth || []));
     if (!items.length) {
-      list.appendChild(el('div', { className: 'meta' }, 'Keine Kategorien in diesem Zeitraum.'));
+      list.appendChild(el('div', { className: 'meta' }, tr('noCategories')));
       return;
     }
     const maxAmt = Math.max(1, ...items.map((c) => c.amount || 0));
@@ -966,7 +1003,7 @@
     grid.textContent = '';
     const items = data.kpis || [];
     if (!items.length) {
-      grid.appendChild(el('div', { className: 'meta' }, 'Noch keine KPI-Snapshots berechnet – erscheinen nach dem nächsten Sync.'));
+      grid.appendChild(el('div', { className: 'meta' }, tr('noKpis')));
       return;
     }
     items.forEach((k) => {
@@ -997,8 +1034,9 @@
       banner.classList.remove('show');
     }
 
-    $('line').textContent = 'Noch keine Bankdaten vorhanden';
+    document.body.classList.toggle('is-empty', !hasContent);   // a script fills it: empty until the first bank data came
     if (!hasContent) {
+      $('line').textContent = tr('emptyTitle');
       $('topBar').style.display = 'none';
       $('emptyState').style.display = 'flex';
       ['overview', 'cashflow', 'accounts', 'kpis'].forEach((id) => $(`panel-${id}`).classList.remove('active'));
@@ -1014,16 +1052,16 @@
     const months = data.months || [];
     const latest = months.length ? months[months.length - 1] : null;
 
-    $('updatedMeta').textContent = data.updatedAt ? `Stand ${fmtTime(data.updatedAt)}` : '';
+    $('updatedMeta').textContent = data.updatedAt ? tr('updatedAt', { time: fmtTime(data.updatedAt) }) : '';
 
-    $('lblRate').textContent = latest ? `Sparquote (${fmtMonthShort(latest.month)})` : 'Sparquote';
+    $('lblRate').textContent = latest ? tr('rateMonth', { month: fmtMonthShort(latest.month) }) : tr('savingsRate');
     $('valRate').textContent = latest ? fmtPct(latest.savingsRate) : '–';
     $('valRate').className = 'kpi-val' + (latest ? (latest.savingsRate >= 0 ? ' pos' : ' neg') : '');
     $('subRate').textContent = sum.avgSavingsRate6m !== null && sum.avgSavingsRate6m !== undefined
-      ? `Ø 6 Mon.: ${fmtPct(sum.avgSavingsRate6m)}`
+      ? tr('avg6m', { val: fmtPct(sum.avgSavingsRate6m) })
       : '';
 
-    $('lblNet').textContent = latest ? `Netto (${fmtMonthShort(latest.month)})` : 'Netto-Cashflow';
+    $('lblNet').textContent = latest ? tr('netMonth', { month: fmtMonthShort(latest.month) }) : tr('netCashflow');
     $('valNet').textContent = latest ? fmtMoney(latest.net, cur, true) : '–';
     $('valNet').className = 'kpi-val' + (latest ? (latest.net >= 0 ? ' pos' : ' neg') : '');
     $('subNet').textContent = latest
@@ -1033,49 +1071,48 @@
     $('valBal').textContent = fmtMoney(sum.totalBalance, cur);
     const balParts = [];
     if (sum.depotBalance) {
-      balParts.push(`Haushalt ${fmtMoney(sum.householdBalance, cur)}`);
-      balParts.push(`Depot ${fmtMoney(sum.depotBalance, cur)}`);
+      balParts.push(tr('balHousehold', { val: fmtMoney(sum.householdBalance, cur) }));
+      balParts.push(tr('balDepot', { val: fmtMoney(sum.depotBalance, cur) }));
     } else {
-      balParts.push(`${sum.accountCount || 0} ${sum.accountCount === 1 ? 'Konto' : 'Konten'}`);
+      balParts.push(tr(sum.accountCount === 1 ? 'accountOne' : 'accountMany', { n: sum.accountCount || 0 }));
     }
     $('subBal').textContent = balParts.join(' · ');
+    $('line').textContent = tr('oneLine', {
+      rateLabel: $('lblRate').textContent,
+      rate: $('valRate').textContent,
+      bal: $('valBal').textContent,
+    });
 
     renderOverviewChart(months, cur);
-
-    // The one line of a frame at most 100 px high: the savings rate and the balance.
-    $('line').replaceChildren(
-      el('b', {}, latest ? fmtPct(latest.savingsRate) : '–'),
-      document.createTextNode(` ${$('lblRate').textContent} · Gesamtsaldo ${fmtMoney(sum.totalBalance, cur)}`)
-    );
 
     const strip = $('overviewStrip');
     strip.textContent = '';
     const s1 = el('span');
-    s1.appendChild(document.createTextNode('Buchungen: '));
+    s1.appendChild(document.createTextNode(tr('txTotalLabel') + ' '));
     s1.appendChild(el('strong', {}, String(sum.txTotal || 0)));
     strip.appendChild(s1);
     if (sum.lastTxDate) {
       const s2 = el('span');
-      s2.appendChild(document.createTextNode('Letzte Buchung: '));
+      s2.appendChild(document.createTextNode(tr('lastTxLabel') + ' '));
       s2.appendChild(el('strong', {}, sum.lastTxDate));
       strip.appendChild(s2);
     }
 
     $('cfAvgLabel').textContent = sum.avgSavingsRate6m !== null && sum.avgSavingsRate6m !== undefined
-      ? `Ø 6 Mon.: ${fmtPct(sum.avgSavingsRate6m)}`
+      ? tr('avg6m', { val: fmtPct(sum.avgSavingsRate6m) })
       : '';
     renderRateChart(months, cur);
 
     const tbody = $('cfTable');
     tbody.textContent = '';
     [...months].reverse().forEach((m) => {
-      const tr = el('tr');
-      tr.appendChild(el('td', {}, fmtMonthShort(m.month)));
-      tr.appendChild(el('td', {}, fmtMoney(m.income, cur)));
-      tr.appendChild(el('td', {}, fmtMoney(m.expense, cur)));
-      tr.appendChild(el('td', { className: m.net >= 0 ? 'pos' : 'neg' }, fmtMoney(m.net, cur, true)));
-      tr.appendChild(el('td', { className: m.savingsRate >= 0 ? 'pos' : 'neg' }, fmtPct(m.savingsRate)));
-      tbody.appendChild(tr);
+      const trEl = el('tr');
+      trEl.appendChild(el('td', {}, fmtMonthShort(m.month)));
+      trEl.appendChild(el('td', {}, fmtMoney(m.income, cur)));
+      trEl.appendChild(el('td', {}, fmtMoney(m.expense, cur)));
+      trEl.appendChild(el('td', { className: m.net >= 0 ? 'pos' : 'neg' }, fmtMoney(m.net, cur, true)));
+      trEl.appendChild(el('td', { className: m.savingsRate >= 0 ? 'pos' : 'neg' }, fmtPct(m.savingsRate)));
+      tbody.appendChild(trEl);
     });
 
     const accList = $('accList');
@@ -1085,21 +1122,113 @@
       const left = el('div', { className: 'acc-left' });
       left.appendChild(el('div', { className: 'acc-name' }, a.name));
       const meta = el('div', { className: 'acc-meta' });
-      if (a.depot) meta.appendChild(el('span', { className: 'badge' }, 'Depot'));
-      else if (a.household) meta.appendChild(el('span', { className: 'badge' }, 'Haushalt'));
-      meta.appendChild(el('span', {}, `${a.txCount} Buchungen` + (a.lastDate ? ` · bis ${a.lastDate}` : '')));
+      if (a.depot) meta.appendChild(el('span', { className: 'badge' }, tr('badgeDepot')));
+      else if (a.household) meta.appendChild(el('span', { className: 'badge' }, tr('badgeHousehold')));
+      meta.appendChild(el('span', {}, a.lastDate
+        ? tr('accTxUntil', { n: a.txCount, date: a.lastDate })
+        : tr('accTx', { n: a.txCount })));
       left.appendChild(meta);
       row.appendChild(left);
       row.appendChild(el('div', { className: 'acc-bal' + (a.balance < 0 ? ' neg' : '') }, fmtMoney(a.balance, a.currency || cur)));
       accList.appendChild(row);
     });
 
-    $('chipMonth').textContent = latest ? `Ausg. ${fmtMonthShort(latest.month)}` : 'Ausg. Monat';
+    $('chipMonth').textContent = latest ? tr('chipExpMonth', { month: fmtMonthShort(latest.month) }) : tr('chipMonth');
     renderCategories(data);
     renderKpis(data);
   }
 
   board.onData((data) => render(data));
+</script>
+<script type="application/json" data-board-strings>
+{
+  "en": {
+    "tabOverview": "Overview",
+    "tabCashflow": "Cash flow",
+    "tabAccounts": "Accounts & cat.",
+    "tabKpis": "KPIs",
+    "emptyTitle": "No bank data yet",
+    "emptyBody": "Connect your bank account and run the history import to see balances, cash flow, categories and KPIs.",
+    "savingsRate": "Saved share",
+    "netCashflow": "Net cash flow",
+    "totalBalance": "Total balance",
+    "chartOverviewTitle": "Income vs. expenses (recent months)",
+    "legIn": "In",
+    "legOut": "Out",
+    "chartRateTitle": "Saved share over time (%)",
+    "colMonth": "Month",
+    "colIncome": "Income",
+    "colExpense": "Expenses",
+    "colNet": "Net",
+    "secAccounts": "Accounts",
+    "secCategories": "Categories",
+    "chipMonth": "Exp. month",
+    "chipExpMonth": "Exp. {month}",
+    "chip90d": "Exp. 90d",
+    "noMonthlyData": "No monthly totals yet",
+    "noData": "No data",
+    "noCategories": "No categories in this period.",
+    "noKpis": "No KPI snapshots calculated yet — they appear after the next sync.",
+    "updatedAt": "As of {time}",
+    "rateMonth": "Saved ({month})",
+    "netMonth": "Net ({month})",
+    "avg6m": "6m avg: {val}",
+    "balHousehold": "Household {val}",
+    "balDepot": "Depot {val}",
+    "accountOne": "{n} account",
+    "accountMany": "{n} accounts",
+    "oneLine": "{rateLabel} {rate} · Balance {bal}",
+    "txTotalLabel": "Transactions:",
+    "lastTxLabel": "Latest booking:",
+    "badgeDepot": "Depot",
+    "badgeHousehold": "Household",
+    "accTx": "{n} transactions",
+    "accTxUntil": "{n} transactions · until {date}"
+  },
+  "de": {
+    "tabOverview": "Übersicht",
+    "tabCashflow": "Cashflow",
+    "tabAccounts": "Konten & Kat.",
+    "tabKpis": "KPIs",
+    "emptyTitle": "Noch keine Bankdaten vorhanden",
+    "emptyBody": "Verbinde dein Bankkonto und starte den Umsatz-Import, um Kontostände, Cashflow, Kategorien und KPIs zu sehen.",
+    "savingsRate": "Sparquote",
+    "netCashflow": "Netto-Cashflow",
+    "totalBalance": "Gesamtsaldo",
+    "chartOverviewTitle": "Einnahmen vs. Ausgaben (letzte Monate)",
+    "legIn": "Ein",
+    "legOut": "Aus",
+    "chartRateTitle": "Sparquote im Verlauf (%)",
+    "colMonth": "Monat",
+    "colIncome": "Einnahmen",
+    "colExpense": "Ausgaben",
+    "colNet": "Netto",
+    "secAccounts": "Konten",
+    "secCategories": "Kategorien",
+    "chipMonth": "Ausg. Monat",
+    "chipExpMonth": "Ausg. {month}",
+    "chip90d": "Ausg. 90T",
+    "noMonthlyData": "Noch keine Monatswerte vorhanden",
+    "noData": "Keine Daten",
+    "noCategories": "Keine Kategorien in diesem Zeitraum.",
+    "noKpis": "Noch keine KPI-Snapshots berechnet – erscheinen nach dem nächsten Sync.",
+    "updatedAt": "Stand {time}",
+    "rateMonth": "Sparquote ({month})",
+    "netMonth": "Netto ({month})",
+    "avg6m": "Ø 6 Mon.: {val}",
+    "balHousehold": "Haushalt {val}",
+    "balDepot": "Depot {val}",
+    "accountOne": "{n} Konto",
+    "accountMany": "{n} Konten",
+    "oneLine": "{rateLabel} {rate} · Saldo {bal}",
+    "txTotalLabel": "Buchungen:",
+    "lastTxLabel": "Letzte Buchung:",
+    "badgeDepot": "Depot",
+    "badgeHousehold": "Haushalt",
+    "accTx": "{n} Buchungen",
+    "accTxUntil": "{n} Buchungen · bis {date}"
+  }
+}
 </script>
 </body>
 </html>

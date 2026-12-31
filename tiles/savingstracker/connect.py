@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Connect-Skript für das SavingsTracker-Widget (manual/package-tiles.md, savingstracker 0.2.0):
-# Führt die FinTS-Bankanmeldung in 1–2 Schritten durch (inkl. TAN oder Decoupled App-Freigabe).
-# Übergibt TAN bzw. „OK“ sicher über stdin (`--code -`), niemals als Prozess-Argument.
+# Connect script for SavingsTracker (project: "savingstracker"):
+# Performs 1-2 step FinTS bank sign-in and initial sync (including TAN or decoupled app approval).
+# Passes TAN / "OK" safely via stdin (`--code -`), never as a process argument.
 
 import json
 import os
@@ -9,12 +9,10 @@ import re
 import sys
 
 sys.dont_write_bytecode = True
-from refresh import (  # noqa: E402
-    CODE_LABEL,
+from job import (  # noqa: E402
     CODE_NEEDED,
     CODE_PATTERN,
     LOGIN_CODE,
-    LOGIN_START,
     OK,
     RATE_LIMITED,
     SIGNIN_ENV,
@@ -22,7 +20,9 @@ from refresh import (  # noqa: E402
     STEP_SIGNIN,
     Failed,
     Run,
+    code_label,
     mark,
+    tr,
     write_shown,
 )
 
@@ -41,15 +41,21 @@ def finish(ok, message):
 
 
 def ask_code():
-    say({'step': 'need-code', 'label': CODE_LABEL})
+    say({'step': 'need-code', 'label': code_label()})
     raw = sys.stdin.readline()
     if not raw:
-        finish(False, 'Der Anmelde-Dialog wurde abgebrochen oder ist abgelaufen. Bitte Schritt 4 neu starten.')
+        finish(False, tr(
+            'Sign-in dialog was cancelled or timed out. Please start the sign-in step again.',
+            'Der Anmelde-Dialog wurde abgebrochen oder ist abgelaufen. Bitte die Anmeldung neu starten.',
+        ))
     code = raw.strip().strip('"\' ')
     if code.upper() in CONFIRM_WORDS:
         code = 'OK'
     if not CODE.match(code) or (CODE_PATTERN and not re.search(CODE_PATTERN, code)):
-        finish(False, 'Ungültige Eingabe (erwartet „OK“ nach App-Freigabe oder eine 4–12-stellige TAN). Bitte erneut starten.')
+        finish(False, tr(
+            'Invalid input (expected "OK" after app approval or a 4-12 digit TAN). Please try again.',
+            'Ungültige Eingabe (erwartet „OK“ nach App-Freigabe oder eine 4–12-stellige TAN). Bitte erneut starten.',
+        ))
     return code
 
 
@@ -61,33 +67,52 @@ def send_code(run, code):
 
 def main():
     if not all(os.environ.get(name) for name in SIGNIN_ENV):
-        finish(False, 'Bitte zuerst BLZ, Online-Banking-Login und PIN in den Schritten darüber hinterlegen.')
+        finish(False, tr(
+            'Please enter your sort code (BLZ), online banking login and PIN in the steps above first.',
+            'Bitte zuerst BLZ, Online-Banking-Login und PIN in den Schritten darüber hinterlegen.',
+        ))
     with Run(signin=True) as run:
         run.migrate()
-        answer = run.command(LOGIN_START, 120)
+        answer = run.command(['savingstracker', 'sync', 'once', '--json'], 180)
         tries = 0
         while answer == CODE_NEEDED and tries < CODE_TRIES:
             tries += 1
             answer = send_code(run, ask_code())
         if answer == RATE_LIMITED:
-            finish(False, 'Die Bank limitiert Anmeldungen gerade. Bitte später erneut versuchen.')
+            finish(False, tr(
+                'The bank is currently rate-limiting sign-ins. Please try again later.',
+                'Die Bank limitiert Anmeldungen gerade. Bitte später erneut versuchen.',
+            ))
         if answer == SIGNIN_NEEDED:
-            finish(False, 'Zugangsdaten wurden von der Bank abgelehnt. Bitte BLZ, Login und PIN prüfen.')
+            finish(False, tr(
+                'Credentials were rejected by the bank. Please check your BLZ, login and PIN.',
+                'Zugangsdaten wurden von der Bank abgelehnt. Bitte BLZ, Login und PIN prüfen.',
+            ))
         if answer == CODE_NEEDED:
-            finish(False, 'Freigabe bzw. TAN wurde noch nicht bestätigt. Bitte Anmeldung erneut starten.')
+            finish(False, tr(
+                'Approval or TAN has not been confirmed yet. Please start sign-in again.',
+                'Freigabe bzw. TAN wurde noch nicht bestätigt. Bitte Anmeldung erneut starten.',
+            ))
         if answer != OK and tries:
-            finish(False, f'Schritt 2 (App-Freigabe/TAN) fehlgeschlagen (Code {answer}). Bitte erneut starten.')
+            finish(False, tr(
+                f'Step 2 (app approval / TAN) failed (code {answer}). Please try again.',
+                f'Schritt 2 (App-Freigabe/TAN) fehlgeschlagen (Code {answer}). Bitte erneut starten.',
+            ))
         if answer != OK:
-            finish(False, f'Schritt 1 (Bank-Verbindung) fehlgeschlagen (Code {answer}). Bitte BLZ, Login und PIN prüfen.')
-        kept = run.keep(strict=False)
+            finish(False, tr(
+                f'Step 1 (bank connection) failed (code {answer}). Please check your BLZ, login and PIN.',
+                f'Schritt 1 (Bank-Verbindung) fehlgeschlagen (Code {answer}). Bitte BLZ, Login und PIN prüfen.',
+            ))
+        run.keep(strict=False)
         mark(STEP_SIGNIN)
         try:
             write_shown()
         except Failed:
             pass
-    if kept:
-        finish(True, 'Bank erfolgreich verbunden. Als Nächstes kannst du den Umsatzverlauf importieren.')
-    finish(True, 'Bank erfolgreich verbunden (FinTS-State war >8 KB und bleibt ungespeichert). Du kannst jetzt den Import starten.')
+    finish(True, tr(
+        'Bank connected and latest balances/transactions synced.',
+        'Bank verbunden & aktuelle Kontostände/Umsätze synchronisiert.',
+    ))
 
 
 if __name__ == '__main__':
@@ -95,4 +120,7 @@ if __name__ == '__main__':
         main()
     except Failed as failure:
         print(f'connect failed: {failure}', file=sys.stderr)
-        finish(False, f'Bank-Anmeldung abgebrochen: {failure}')
+        finish(False, tr(
+            f'Bank sign-in cancelled: {failure}',
+            f'Bank-Anmeldung abgebrochen: {failure}',
+        ))

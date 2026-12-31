@@ -1,27 +1,16 @@
 {
   "version": 1,
   "title": "SavingsTracker",
-  "description": "FinTS-Bank-Sync und Haushalts-Sparquoten-Cockpit über savingstracker: Kontostände, monatlicher Cashflow, Sparquote und Ausgabenkategorien.",
+  "description": "Manual FinTS bank sync and household finance cockpit powered by savingstracker: account balances, monthly cash flow, saved share and spending categories.",
   "size": {
     "w": 4,
-    "h": 3
+    "h": 2
   },
   "dataVersion": 1,
   "project": "savingstracker",
-  "refresh": {
-    "command": "./refresh.py",
-    "every": "6h",
-    "secrets": [
-      "SAVINGSTRACKER_BANK_BLZ",
-      "SAVINGSTRACKER_BANK_LOGIN",
-      "SAVINGSTRACKER_BANK_PIN",
-      "SAVINGSTRACKER_SESSION"
-    ],
-    "database": true
-  },
   "connect": {
     "command": "./connect.py",
-    "title": "Mit Bank anmelden (FinTS)",
+    "title": "Connect and sync your bank (FinTS)",
     "secrets": [
       "SAVINGSTRACKER_BANK_BLZ",
       "SAVINGSTRACKER_BANK_LOGIN",
@@ -33,7 +22,7 @@
   "jobs": {
     "import": {
       "command": "./job.py import",
-      "title": "Umsatzverlauf importieren",
+      "title": "Import transaction history",
       "secrets": [
         "SAVINGSTRACKER_BANK_BLZ",
         "SAVINGSTRACKER_BANK_LOGIN",
@@ -43,20 +32,20 @@
       "limit": "2h",
       "database": true,
       "ask": {
-        "label": "Wie weit zurück importieren?",
+        "label": "How far back to import?",
         "type": "choice",
         "default": "365",
         "choices": [
-          { "value": "90", "label": "Letzte 3 Monate" },
-          { "value": "180", "label": "Letzte 6 Monate" },
-          { "value": "365", "label": "Letztes Jahr" },
-          { "value": "730", "label": "Letzte 2 Jahre" }
+          { "value": "90", "label": "Last 3 months" },
+          { "value": "180", "label": "Last 6 months" },
+          { "value": "365", "label": "Last year" },
+          { "value": "730", "label": "Last 2 years" }
         ]
       }
     },
     "sync": {
       "command": "./job.py sync",
-      "title": "Bank jetzt synchronisieren",
+      "title": "Sync bank now",
       "secrets": [
         "SAVINGSTRACKER_BANK_BLZ",
         "SAVINGSTRACKER_BANK_LOGIN",
@@ -68,10 +57,34 @@
     }
   },
   "setup": [
-    { "id": "blz", "title": "8-stellige Bankleitzahl (BLZ) deiner Bank eingeben", "does": "secret:SAVINGSTRACKER_BANK_BLZ" },
-    { "id": "login", "title": "Online-Banking-Anmeldenamen eingeben", "does": "secret:SAVINGSTRACKER_BANK_LOGIN" },
-    { "id": "pin", "title": "Online-Banking-PIN eingeben", "does": "secret:SAVINGSTRACKER_BANK_PIN" },
-    { "id": "signin", "title": "Mit Bank anmelden (App-Freigabe / TAN)", "does": "connect" },
-    { "id": "import", "title": "Umsatzverlauf importieren", "does": "job:import" }
-  ]
+    { "id": "blz", "title": "Enter your bank's 8-digit sort code (BLZ)", "does": "secret:SAVINGSTRACKER_BANK_BLZ" },
+    { "id": "login", "title": "Enter your online banking login name", "does": "secret:SAVINGSTRACKER_BANK_LOGIN" },
+    { "id": "pin", "title": "Enter your online banking PIN", "does": "secret:SAVINGSTRACKER_BANK_PIN" },
+    { "id": "signin", "title": "Sign in with your bank (app approval / TAN)", "does": "connect" },
+    { "id": "import", "title": "Import your transaction history", "does": "job:import" }
+  ],
+  "en": {
+    "title": "SavingsTracker",
+    "description": "Manual FinTS bank sync and household finance cockpit powered by savingstracker: account balances, monthly cash flow, saved share and spending categories.",
+    "connect": "Connect and sync your bank (FinTS)",
+    "steps": {
+      "blz": "Enter your bank's 8-digit sort code (BLZ)",
+      "login": "Enter your online banking login name",
+      "pin": "Enter your online banking PIN",
+      "signin": "Sign in with your bank (app approval / TAN)",
+      "import": "Import your transaction history"
+    }
+  },
+  "de": {
+    "title": "SavingsTracker",
+    "description": "Manueller FinTS-Bank-Abruf und Haushalts-Sparquoten-Cockpit über savingstracker: Kontostände, monatlicher Cashflow, Sparquote und Ausgabenkategorien.",
+    "connect": "Bank verbinden & synchronisieren (FinTS)",
+    "steps": {
+      "blz": "8-stellige Bankleitzahl (BLZ) deiner Bank eingeben",
+      "login": "Online-Banking-Anmeldenamen eingeben",
+      "pin": "Online-Banking-PIN eingeben",
+      "signin": "Mit Bank anmelden (App-Freigabe / TAN)",
+      "import": "Umsatzverlauf importieren"
+    }
+  }
 }
