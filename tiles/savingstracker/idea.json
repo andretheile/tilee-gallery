@@ -1,13 +1,14 @@
 {
-  "version": 3,
+  "version": 4,
   "size": {
     "w": 4,
-    "h": 3
+    "h": 2
   },
   "tags": [],
+  "credit": "Andre Theile",
   "licence": "Apache-2.0",
   "en": {
     "title": "SavingsTracker",
-    "description": "FinTS-Bank-Sync und Haushalts-Sparquoten-Cockpit über savingstracker: Kontostände, monatlicher Cashflow, Sparquote und Ausgabenkategorien."
+    "description": "Manual FinTS bank sync and household finance cockpit powered by savingstracker: account balances, monthly cash flow, saved share and spending categories."
   }
 }
