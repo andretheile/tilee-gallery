@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 3 },
+  "tags": ["family", "genealogy", "ancestors", "birthdays", "history", "stories", "tree", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Family tree",
+    "description": "Your family as a tree to walk around in: from any person to parents, brothers, sisters, children and partners, the ancestors as a fan, and all who come from one couple. Every person has a page with a life, a family, stories and how they are related to anybody else. With birthdays and anniversaries, lives side by side, places and numbers. Dates may be only a year. Reads and writes GEDCOM, so it can take over a tree from another programme. Look around in a made-up family first."
+  },
+  "de": {
+    "title": "Stammbaum",
+    "description": "Deine Familie als Baum zum Herumgehen: von jeder Person zu Eltern, Geschwistern, Kindern und Partnern, die Vorfahren als Fächer und alle, die von einem Paar abstammen. Jede Person hat eine Seite mit Leben, Familie, Geschichten und der Antwort, wie sie mit jemand anderem verwandt ist. Mit Geburts- und Hochzeitstagen, Orten und Zahlen. Ein Jahr allein genügt als Datum. Liest und schreibt GEDCOM, das Format anderer Stammbaumprogramme. Sieh dich zuerst in einer erfundenen Familie um."
+  }
+}
