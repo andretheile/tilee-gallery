@@ -31,6 +31,7 @@ tiles/<name>/
   refresh.*      optional, and only when widget.json names it: a script that fetches the tile's data
   connect.*      optional, and only when widget.json names it: a script that connects a service
   job.*          optional, and only for a tile that names a project: the one script every job of it runs
+  playbook.md    optional: instructions for the assistant of whoever takes the tile
 ```
 
 A script is in Node (`.mjs`) or Python (`.py`), as a workspace runs it. `widget.json` may have set-up steps, as a hub's own library takes them. A tile that names a project in `widget.json` (`"project": "<name>"`) may also have jobs: each runs `job.*` with its own arguments, and may ask the person one thing when it is started.
@@ -102,12 +103,11 @@ The check is the product's own code, the same that a hub runs before it lists an
 
 ## Checking your idea yourself
 
-With a checkout of the product (the version the workflow in `.github/workflows/check.yml` names) and Node 24:
+With a checkout of the product (the version the workflow in `.github/workflows/check.yml` names) and Rust (`rustup` takes the version the product names):
 
 ```sh
 cd <the product>
-pnpm install
-pnpm gallery:check --dir <your checkout of this repository>
+cargo run --release --locked -p tilee-gallery -- check --dir <your checkout of this repository>
 ```
 
 It prints each fault with its file and line, and `no faults` when there are none.
@@ -122,7 +122,7 @@ One tile per pull request, and nothing outside its folder `tiles/<name>/` but, f
 
 1. Press "Propose it". The hub keeps the folder exactly as you saw it; nothing leaves the hub yet. Its card says where your proposal stands, and you can take it back while it waits.
 2. The hub's administrator looks at it, with its preview and its files, and sends it here, or declines it with a sentence for you. A send judges it again with the gallery's rules of that moment and makes one branch, one commit and one pull request for it, by the hub's App (`<its name>[bot]`), with exactly the folder at `tiles/<name>/`, the project's at `projects/<name>/` when it goes along, and nothing else. The pull request says whether it adds or changes a project, from which version to which, and which other tiles name it; what the project is for is in its files only. Its text says "Proposed by <your handle> on <the hub's host>", the handle as plain text; your consent said so.
-3. The check runs on the pull request, and a maintainer reads the idea, the page and every script, and merges it or closes it. Your card shows the link, and whether it was merged or not taken.
+3. The check runs on the pull request, and a maintainer reads the idea, the page, every script and the instructions for the assistant, and merges it or closes it. Your card shows the link, and whether it was merged or not taken.
 
 **From another hub, or by hand:**
 
