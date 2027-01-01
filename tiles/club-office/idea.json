@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 3 },
+  "tags": ["club", "members", "minutes", "cash-book", "fees", "association", "volunteers", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Club office",
+    "description": "Everything a small club has to keep in order, in one tile: members and groups, dates with answers and tasks, minutes with votes and a list of all decisions, a cash book with several accounts, fees that tick themselves off when they are booked, a yearly report, and who has borrowed the marquee. It writes reminders and letters for you to copy. Look around in a made-up sports club first."
+  },
+  "de": {
+    "title": "Vereinsbüro",
+    "description": "Alles, was ein kleiner Verein in Ordnung halten muss, in einer Kachel: Mitglieder und Gruppen, Termine mit Zusagen und Aufgaben, Protokolle mit Abstimmungen und einer Liste aller Beschlüsse, ein Kassenbuch mit mehreren Konten, Beiträge, die sich beim Buchen selbst abhaken, ein Jahresbericht und wer das Festzelt geliehen hat. Erinnerungen und Briefe schreibt es zum Kopieren vor. Sieh dich zuerst in einem erfundenen Sportverein um."
+  }
+}

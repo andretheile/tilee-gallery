@@ -1,0 +1,4615 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      /* ---- the frame every page of this app stands in: a side menu, a head with tabs, and one page */
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      ul,
+      ol,
+      dl,
+      dd,
+      figure {
+        margin: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+        padding: 0;
+      }
+      :root[data-view='cover'] body {
+        padding: var(--board-gap, 16px);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      :root[data-view='open'] body {
+        overflow: hidden;
+      }
+      .cover {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .cover ul {
+        min-height: 0;
+        overflow: hidden;
+      } /* cut, so that board.fitRows sees when a row no longer fits */
+      .cut {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .s {
+        font-size: var(--t-s);
+      }
+      .xs {
+        font-size: var(--t-xs);
+      }
+      .line {
+        display: none;
+        flex: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @media (max-height: 100px) {
+        :root[data-view='cover'] body {
+          justify-content: center;
+          padding-top: 0;
+          padding-bottom: 0;
+        }
+        .line {
+          display: block;
+        }
+        .cover {
+          display: none;
+        }
+      }
+
+      .app {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        grid-template: minmax(0, 1fr) / 184px minmax(0, 1fr);
+      }
+      .side {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 12px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        background: color-mix(in srgb, var(--board-muted) 7%, var(--board-surface));
+      }
+      .side button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 32px;
+        padding: 5px 9px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .side button:hover,
+      .drawer button:hover {
+        background: color-mix(in srgb, var(--board-muted) 14%, transparent);
+      }
+      .side .area {
+        font-weight: 600;
+      }
+      .side .sub {
+        min-height: 28px;
+        padding-left: 34px;
+        color: var(--board-muted);
+      }
+      .side [aria-current='page'] {
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+        color: var(--board-fg);
+        font-weight: 600;
+      }
+      .side .n {
+        margin-left: auto;
+        font-size: var(--t-xs);
+        font-weight: 500;
+        color: var(--board-muted);
+      }
+      .side .finder {
+        margin-bottom: 8px;
+        border: 1px solid var(--board-border);
+        background: var(--board-surface);
+        color: var(--board-muted);
+      }
+      .side .finder kbd {
+        margin-left: auto;
+        font: inherit;
+        font-size: var(--t-xs);
+      }
+      .side .last {
+        margin-top: auto;
+        padding-top: 8px;
+      }
+      .icon {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .side .area .icon {
+        color: var(--board-accent);
+      }
+
+      .pane {
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .top {
+        flex: none;
+        padding: 12px 18px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .headline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 34px;
+      }
+      .trying {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 6px 6px 6px 12px;
+        border-radius: var(--t-radius);
+        background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+      }
+      .headline h1 {
+        font-size: 19px;
+        line-height: 1.2;
+        font-weight: 660;
+      }
+      .choose {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        max-width: 100%;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        text-align: left;
+      }
+      .choose .icon {
+        width: 16px;
+        height: 16px;
+        color: var(--board-muted);
+      }
+      .crumb {
+        border: 0;
+        padding: 4px 0;
+        background: none;
+        cursor: pointer;
+        color: var(--board-muted);
+        white-space: nowrap;
+        font-size: 15px;
+      }
+      .crumb:hover {
+        color: var(--board-fg);
+      }
+      .crumb + .sep {
+        color: var(--board-muted);
+      }
+      .round {
+        flex: none;
+        position: relative;
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--t-pill);
+        background: none;
+        cursor: pointer;
+      }
+      .round:hover {
+        background: color-mix(in srgb, var(--board-muted) 14%, transparent);
+      }
+      .round:disabled {
+        opacity: 0.35;
+        cursor: default;
+        background: none;
+      }
+      .narrow {
+        display: none;
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        border-bottom: 1px solid var(--board-border);
+        margin: 0 -18px;
+        padding: 0 18px;
+      }
+      .tabs button {
+        flex: none;
+        padding: 7px 11px 8px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        background: none;
+        cursor: pointer;
+        color: var(--board-muted);
+        white-space: nowrap;
+        font-weight: 600;
+      }
+      .tabs button:hover {
+        color: var(--board-fg);
+      }
+      .tabs [aria-selected='true'] {
+        color: var(--board-fg);
+        border-color: var(--board-accent);
+      }
+      .subtabs {
+        align-self: flex-start;
+        max-width: 100%;
+        display: flex;
+        gap: 2px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 3px;
+        border-radius: var(--t-pill);
+        background: color-mix(in srgb, var(--board-muted) 12%, var(--board-surface));
+      }
+      .subtabs button {
+        flex: none;
+        padding: 4px 12px;
+        border: 0;
+        border-radius: var(--t-pill);
+        background: none;
+        cursor: pointer;
+        white-space: nowrap;
+        font-weight: 600;
+        font-size: var(--t-s);
+      }
+      .subtabs [aria-selected='true'] {
+        background: var(--board-surface);
+        box-shadow: 0 1px 3px color-mix(in srgb, var(--board-fg) 22%, transparent);
+      }
+      .main {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: 14px 18px 28px;
+        outline: none;
+      }
+      .page {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        max-width: 1080px;
+      }
+      .foot {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 18px;
+        border-top: 1px solid var(--board-border);
+      }
+      .main.whole {
+        padding: 0;
+        overflow: hidden;
+      }
+      .main.whole .page {
+        height: 100%;
+        max-width: none;
+        gap: 0;
+      }
+
+      /* ---- parts */
+      h2 {
+        font-size: 14px;
+        font-weight: 660;
+      }
+      .sect {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .sect > .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 28px;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .t-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .t-button .icon {
+        width: 16px;
+        height: 16px;
+        margin-left: -3px;
+      }
+      .link {
+        border: 0;
+        padding: 2px 0;
+        background: none;
+        cursor: pointer;
+        color: var(--board-accent);
+        font-weight: 600;
+        text-align: left;
+      }
+      .rows {
+        display: flex;
+        flex-direction: column;
+      }
+      .rows > li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 42px;
+      }
+      .rows > li + li {
+        border-top: 1px solid var(--board-border);
+      }
+      .rows .hit {
+        flex: 1;
+        min-width: 0;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+        border: 0;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .rows .hit:hover .name {
+        color: var(--board-accent);
+      }
+      .rows .two {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .name {
+        font-weight: 560;
+      }
+      .end {
+        flex: none;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        padding: 3px 10px;
+        border: 1px solid var(--board-border);
+        border-radius: var(--t-pill);
+        background: var(--board-surface);
+        cursor: pointer;
+        font-size: var(--t-s);
+        font-weight: 560;
+        white-space: nowrap;
+      }
+      .chip:hover {
+        border-color: var(--board-accent);
+      }
+      .chip[aria-pressed='true'] {
+        border-color: var(--board-accent);
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+      }
+      .figs {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+        gap: 12px 18px;
+      }
+      .figs div {
+        display: flex;
+        flex-direction: column;
+      }
+      .figs b {
+        font-size: 24px;
+        line-height: 1.15;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .figs span {
+        color: var(--board-muted);
+        font-size: var(--t-s);
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
+        gap: 7px 16px;
+      }
+      .facts dt {
+        color: var(--board-muted);
+      }
+      .none {
+        color: var(--board-muted);
+        padding: 4px 0;
+      }
+      .prose {
+        max-width: 62ch;
+        line-height: 1.55;
+        overflow-wrap: break-word;
+        white-space: pre-line;
+      }
+
+      /* ---- menus, with submenus */
+      .menu {
+        position: fixed;
+        z-index: 30;
+        min-width: 178px;
+        max-width: 290px;
+        max-height: calc(100vh - 16px);
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid var(--board-border);
+        border-radius: calc(var(--board-radius, 14px) * 0.7);
+        background: var(--board-surface);
+        box-shadow: var(--board-shadow);
+      }
+      .menu [role^='menuitem'] {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 32px;
+        padding: 5px 9px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .menu [role^='menuitem']:is(:focus, [aria-expanded='true']) {
+        outline: none;
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+      }
+      .menu [role^='menuitem']:focus-visible {
+        outline: 2px solid var(--board-accent);
+        outline-offset: -2px;
+      }
+      .menu .danger {
+        color: var(--board-danger);
+      }
+      .menu .hint {
+        margin-left: auto;
+        padding-left: 12px;
+        color: var(--board-muted);
+        font-size: var(--t-s);
+        white-space: nowrap;
+      }
+      .menu .into {
+        margin-left: auto;
+        color: var(--board-muted);
+      }
+      .menu .into .icon,
+      .menu .up .icon {
+        width: 14px;
+        height: 14px;
+        display: block;
+      }
+      .menu hr {
+        height: 1px;
+        margin: 5px 9px;
+        border: 0;
+        background: var(--board-border);
+      }
+      .menu .title {
+        padding: 5px 9px;
+        color: var(--board-muted);
+        font-size: var(--t-s);
+      }
+      .menu .tick {
+        flex: none;
+        width: 16px;
+        color: var(--board-accent);
+      }
+      .menu .tick .icon {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+      .menu .emoji {
+        flex: none;
+        width: 20px;
+        text-align: center;
+      }
+      .menu [aria-disabled='true'] {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .veil {
+        position: fixed;
+        inset: 0;
+        z-index: 29;
+      }
+
+      /* ---- windows */
+      dialog {
+        width: min(480px, calc(100vw - 24px));
+        max-width: none;
+        max-height: calc(100dvh - 24px);
+        padding: 0;
+        border: 1px solid var(--board-border);
+        border-radius: var(--board-radius, 14px);
+        background: var(--board-surface);
+        color: var(--board-fg);
+        box-shadow: var(--board-shadow);
+      }
+      dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      dialog.wide {
+        width: min(720px, calc(100vw - 24px));
+      }
+      dialog::backdrop {
+        background: color-mix(in srgb, var(--board-muted) 45%, transparent);
+      }
+      dialog > header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 10px 4px 18px;
+      }
+      dialog > header h2 {
+        font-size: 16px;
+      }
+      dialog > .body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 8px 18px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      dialog > footer {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 10px 18px 14px;
+      }
+      dialog > footer .left {
+        margin-right: auto;
+        color: var(--board-danger);
+      }
+      .form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px 12px;
+      }
+      .form label,
+      .form .field {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .form .half {
+        grid-column: span 1;
+      }
+      .form .lab {
+        font-size: var(--t-s);
+        color: var(--board-muted);
+        font-weight: 560;
+      }
+      .form textarea {
+        min-height: 78px;
+        resize: vertical;
+      }
+      .form .check {
+        flex-direction: row;
+        align-items: center;
+        gap: 9px;
+      }
+      .form input[type='checkbox'] {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: var(--board-accent);
+      }
+      .t-field[aria-invalid='true'] {
+        border-color: var(--board-danger);
+      }
+      .drawer {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .hits {
+        display: flex;
+        flex-direction: column;
+      }
+      .hits button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        padding: 5px 8px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .hits button:is(:hover, [aria-selected='true']) {
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+      }
+
+      .toast {
+        position: fixed;
+        z-index: 40;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        max-width: calc(100vw - 24px);
+        padding: 9px 16px;
+        border-radius: var(--t-pill);
+        background: var(--board-fg);
+        color: var(--board-surface);
+        box-shadow: var(--board-shadow);
+      }
+      .toast button {
+        border: 0;
+        padding: 4px 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        white-space: nowrap;
+      }
+
+      /* ---- a narrow frame, such as a phone: the side menu becomes a row of areas and a row of what is in one */
+      @media (max-width: 599px) {
+        .app {
+          grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+        }
+        .side {
+          flex-direction: row;
+          overflow: hidden;
+          padding: 4px 6px;
+          gap: 2px;
+          border-bottom: 1px solid var(--board-border);
+        }
+        .side .sub,
+        .side .finder,
+        .side .last,
+        .side .n {
+          display: none;
+        }
+        .side .area {
+          flex: 1 1 0;
+          min-width: 0;
+          flex-direction: column;
+          justify-content: center;
+          gap: 2px;
+          min-height: 48px;
+          padding: 4px 2px;
+          font-size: var(--t-xs);
+          text-align: center;
+        }
+        .side .area span {
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .side .area[data-on='true'] {
+          background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+        }
+        .top {
+          padding: 8px 14px 0;
+        }
+        .narrow {
+          display: inline-grid;
+        }
+        .tabs {
+          margin: 0 -14px;
+          padding: 0 14px;
+        }
+        .main {
+          padding: 12px 14px 24px;
+        }
+        .headline h1 {
+          font-size: 18px;
+        }
+        .menu.low {
+          left: 8px !important;
+          right: 8px;
+          bottom: 8px;
+          top: auto !important;
+          max-width: none;
+          max-height: 72vh;
+        }
+        .veil.dim {
+          background: color-mix(in srgb, var(--board-muted) 45%, transparent);
+        }
+        dialog {
+          margin-top: 12px;
+        }
+      }
+      @media (max-width: 599px) and (max-height: 430px) {
+        .side {
+          display: none;
+        }
+      }
+      @media (min-width: 1000px) {
+        .app {
+          grid-template-columns: 220px minmax(0, 1fr);
+        }
+        .top {
+          padding: 16px 28px 0;
+        }
+        .tabs {
+          margin: 0 -28px;
+          padding: 0 28px;
+        }
+        .main {
+          padding: 18px 28px 40px;
+        }
+      }
+      @media (pointer: coarse) {
+        .side button,
+        .menu [role^='menuitem'],
+        .side .sub,
+        .drawer button {
+          min-height: 44px;
+        }
+        .round {
+          width: 44px;
+          height: 44px;
+          margin: -4px;
+        }
+        .tabs button {
+          min-height: 44px;
+        }
+        .subtabs button {
+          min-height: 38px;
+          position: relative;
+        }
+        .subtabs button::after {
+          content: '';
+          position: absolute;
+          inset: -3px 0;
+        }
+        .chip,
+        .crumb,
+        .link,
+        .toast button {
+          min-height: 44px;
+        }
+        .chip {
+          padding: 3px 14px;
+        }
+        .rows > li,
+        .hits button {
+          min-height: 48px;
+        }
+        .form .check {
+          min-height: 44px;
+        }
+      }
+
+      /* ---- what only this app has */
+      .face {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: var(--t-pill);
+        background: color-mix(in srgb, var(--tint, var(--board-accent)) 18%, var(--board-surface));
+        font-size: var(--t-s);
+        font-weight: 650;
+      }
+      .g0 {
+        --tint: var(--board-accent);
+      }
+      .g1 {
+        --tint: var(--board-success);
+      }
+      .g2 {
+        --tint: var(--board-warning);
+      }
+      .g3 {
+        --tint: var(--board-danger);
+      }
+      .g4 {
+        --tint: color-mix(in srgb, var(--board-success) 50%, var(--board-warning));
+      }
+      .g5 {
+        --tint: var(--board-muted);
+      }
+      .when {
+        flex: none;
+        width: 44px;
+        padding: 5px 0 4px;
+        border-radius: var(--t-radius);
+        background: color-mix(in srgb, var(--tint, var(--board-accent)) 15%, var(--board-surface));
+        text-align: center;
+        line-height: 1.1;
+      }
+      .when b {
+        display: block;
+        font-size: 17px;
+      }
+      .plus {
+        color: var(--board-success);
+        font-weight: 650;
+      }
+      .minus {
+        font-weight: 650;
+      }
+      .money {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px 28px;
+        align-items: start;
+      }
+      .month {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .month .wd {
+        text-align: center;
+        color: var(--board-muted);
+        font-size: var(--t-xs);
+      }
+      .month .d {
+        min-height: 58px;
+        padding: 4px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: color-mix(in srgb, var(--board-muted) 7%, var(--board-surface));
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: var(--t-xs);
+        cursor: pointer;
+        overflow: hidden;
+      }
+      .month .d.out {
+        background: none;
+        color: var(--board-muted);
+      }
+      .month .d.now {
+        box-shadow: inset 0 0 0 2px var(--board-accent);
+      }
+      .month .ev {
+        padding: 1px 4px;
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--tint) 24%, var(--board-surface));
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .bars {
+        display: grid;
+        grid-template-columns: minmax(84px, auto) minmax(0, 1fr) auto;
+        gap: 8px 12px;
+        align-items: center;
+      }
+      .bars .good i {
+        background: var(--board-success);
+      }
+      .t-meter.two {
+        display: flex;
+      }
+      .answers {
+        display: flex;
+        gap: 4px;
+      }
+      .answers button {
+        width: 34px;
+        height: 32px;
+        padding: 0;
+        border: 1px solid var(--board-border);
+        border-radius: var(--t-radius);
+        background: none;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+      }
+      .answers .icon {
+        width: 16px;
+        height: 16px;
+      }
+      .answers [aria-pressed='true'] {
+        border-color: transparent;
+        background: color-mix(in srgb, var(--tint) 30%, var(--board-surface));
+      }
+      .answers .yes {
+        --tint: var(--board-success);
+      }
+      .answers .maybe {
+        --tint: var(--board-warning);
+      }
+      .answers .no {
+        --tint: var(--board-danger);
+      }
+      .point {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 0;
+      }
+      .point + .point {
+        border-top: 1px solid var(--board-border);
+      }
+      .point .t-field {
+        width: 100%;
+      }
+      .point textarea {
+        min-height: 62px;
+        resize: vertical;
+        field-sizing: content;
+      }
+      .decided {
+        padding: 8px 12px;
+        border-radius: var(--t-radius);
+        background: color-mix(in srgb, var(--board-success) 15%, var(--board-surface));
+        font-weight: 560;
+      }
+      .vote {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 14px;
+        font-size: var(--t-s);
+      }
+      .point .vote input {
+        width: 58px;
+        text-align: center;
+        margin-left: 6px;
+      }
+      .paper {
+        max-width: 66ch;
+        line-height: 1.55;
+      }
+      .paper h3 {
+        margin: 14px 0 2px;
+        font-size: 15px;
+      }
+      .paper p {
+        white-space: pre-line;
+      }
+      .paper .decided {
+        margin-top: 8px;
+      }
+      .key {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .key i {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--board-success) 72%, var(--board-surface));
+      }
+      .key .gone {
+        margin-left: 12px;
+        background: color-mix(in srgb, var(--board-danger) 55%, var(--board-surface));
+      }
+      .joins {
+        display: block;
+        width: 100%;
+        max-width: 760px;
+      }
+      .joins text {
+        fill: var(--board-muted);
+        font-size: 11px;
+      }
+      .joins .in {
+        fill: color-mix(in srgb, var(--board-success) 72%, var(--board-surface));
+      }
+      .joins .gone {
+        fill: color-mix(in srgb, var(--board-danger) 55%, var(--board-surface));
+      }
+      .joins .rule {
+        stroke: var(--board-border);
+      }
+      .cover .four {
+        flex: none;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+        gap: 8px;
+      }
+      .cover .four b {
+        display: block;
+        font-size: 19px;
+        line-height: 1.15;
+      }
+      .cover .four span {
+        font-size: var(--t-xs);
+        color: var(--board-muted);
+      }
+      @media (max-width: 599px) {
+        .month .d {
+          min-height: 46px;
+        }
+        .month .ev {
+          font-size: 0;
+          min-height: 8px;
+          padding: 0;
+        }
+        .joins.wide text {
+          font-size: 19px;
+        }
+        .joins.wide .odd {
+          display: none;
+        }
+      }
+      @media (pointer: coarse) {
+        .answers button {
+          width: 44px;
+          height: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <p class="line" id="line"></p>
+    <div class="cover t-cover" id="cover"></div>
+    <div class="app t-detail">
+      <nav class="side" id="side"></nav>
+      <div class="pane">
+        <header class="top" id="top"></header>
+        <main class="main" id="main" tabindex="-1"></main>
+        <footer class="foot" id="foot" hidden></footer>
+      </div>
+    </div>
+
+    <script>
+      // A club's office: members and groups, dates with tasks and minutes, the cash book with fees and a report, and the club's things.
+      //
+      // Data (dataVersion 1):
+      // { "name"?: string,
+      //   "members": [ { "id", "first", "last", "born"?: YYYY-MM-DD, "joined"?: YYYY-MM-DD, "left"?: YYYY-MM-DD, "groups": [group ids], "role"?: "chair" | "deputy" | "treasurer" | "secretary" | "coach",
+      //                    "fee"?: fee id, "paid": { "2026": YYYY-MM-DD the fee of that year came }, "phone"?, "street"?, "note"? } ],
+      //   "groups":  [ { "id", "name", "lead"?: member id, "when"?: string, "place"?: string } ],
+      //   "fees":    [ { "id", "name", "amount": number (a year) } ],
+      //   "dates":   [ { "id", "title", "day": YYYY-MM-DD, "time"?: "HH:MM", "place"?, "kind": "meeting" | "party" | "sport" | "work", "group"?: group id, "note"?,
+      //                  "answers": { member id: "yes" | "no" | "maybe" }, "tasks": [ { "id", "text", "who"?: member id, "due"?: YYYY-MM-DD, "done"?: true } ],
+      //                  "points": [ { "id", "title", "text"?: string, "vote"?: [yes, no, abstained], "decided"?: string } ], "writer"?: member id, "from"?: "HH:MM", "to"?: "HH:MM" } ],
+      //   "accounts": [ { "id", "name", "start": number } ],
+      //   "book":    [ { "id", "day": YYYY-MM-DD, "text", "amount": number (below zero is spent), "cat": as in CATS, "account": account id, "member"?: member id, "year"?: number (a fee's year) } ],
+      //   "things":  [ { "id", "name", "count": number, "place"?, "note"?, "out"?: { "who": string, "since": YYYY-MM-DD, "until"?: YYYY-MM-DD }, "log"?: [ { "who", "since", "back" } ] } ] }
+      // { "example": true } alone shows a made-up club, which the page makes itself.
+      //
+      // For the assistant: from a photo of a receipt, add to "book"; from notes of a meeting, fill the "points" of its date and add "tasks". A new entry gets a new "id".
+
+      // ================================================================ the frame: areas, pages, menus, windows
+      // Nothing below knows what this app is about; the app itself begins at "THE APP".
+      if (!document.documentElement.dataset.view) document.documentElement.dataset.view = innerHeight < 420 ? 'cover' : 'open';
+      const COVER = document.documentElement.dataset.view === 'cover';
+      const lang = /^de\b/i.test(board.lang || navigator.language || '') ? 'de' : 'en';
+      const LOCALE = board.locale || (/^(de|en)\b/i.test(navigator.language || '') ? navigator.language : lang);
+      document.documentElement.lang = lang;
+      const FRAME_WORDS = {
+        en: {
+          back: 'Back',
+          more: 'More',
+          find: 'Search',
+          findIn: 'Search in everything',
+          noHit: 'Nothing found',
+          undo: 'Undo',
+          save: 'Save',
+          cancel: 'Cancel',
+          close: 'Close',
+          remove: 'Delete',
+          add: 'Add',
+          menu: 'Menu',
+          needed: 'Please fill this in',
+          failed: 'Could not save: {reason}',
+          off: 'You can look here, but not change anything.',
+          today: 'today',
+          tomorrow: 'tomorrow',
+          yesterday: 'yesterday',
+          inDays: 'in {n} days',
+          daysAgo: '{n} days ago',
+          example: 'Made-up data',
+          trying: 'Made-up data to look around in. Nothing here is kept.',
+          begin: 'Begin your own',
+        },
+        de: {
+          back: 'Zurück',
+          more: 'Mehr',
+          find: 'Suchen',
+          findIn: 'Alles durchsuchen',
+          noHit: 'Nichts gefunden',
+          undo: 'Rückgängig',
+          save: 'Speichern',
+          cancel: 'Abbrechen',
+          close: 'Schließen',
+          remove: 'Löschen',
+          add: 'Hinzufügen',
+          menu: 'Menü',
+          needed: 'Bitte ausfüllen',
+          failed: 'Nicht gespeichert: {reason}',
+          off: 'Hier kannst du schauen, aber nichts ändern.',
+          today: 'heute',
+          tomorrow: 'morgen',
+          yesterday: 'gestern',
+          inDays: 'in {n} Tagen',
+          daysAgo: 'vor {n} Tagen',
+          example: 'Erfundene Daten',
+          trying: 'Erfundene Daten zum Umsehen. Nichts davon wird gespeichert.',
+          begin: 'Eigenes beginnen',
+        },
+      };
+      const F = FRAME_WORDS[lang];
+      const $ = (id) => document.getElementById(id);
+      const fill = (text, values = {}) => String(text).replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+      const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const asList = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
+      const num = (v, or = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
+      const str = (v) => (typeof v === 'string' ? v : '');
+      const low = (v) => str(v).toLocaleLowerCase(LOCALE).normalize('NFD').replace(/\p{M}/gu, '');
+      const sum = (list, of) => list.reduce((all, x) => all + of(x), 0);
+      const byKey = (list, of) => list.reduce((map, x) => map.set(of(x), [...(map.get(of(x)) ?? []), x]), new Map());
+
+      /** An element with its properties and children; text always as text, never as HTML. */
+      function el(tag, props, ...kids) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(props || {})) {
+          if (v === undefined || v === null) continue;
+          if (/^on[a-z]+$/.test(k)) node.addEventListener(k.slice(2), v);
+          else if (k === 'style') node.style.cssText = v;
+          else if (k in node && k !== 'list') node[k] = v;
+          else node.setAttribute(k, v);
+        }
+        node.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false && x !== ''));
+        return node;
+      }
+      function svg(tag, props, ...kids) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(props || {})) {
+          if (v === undefined || v === null) continue;
+          if (/^on[a-z]+$/.test(k)) node.addEventListener(k.slice(2), v);
+          else node.setAttribute(k, v);
+        }
+        node.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false));
+        return node;
+      }
+      const ICONS = {
+        back: 'M15 5l-7 7 7 7',
+        down: 'M6 9l6 6 6-6',
+        into: 'M9 5l7 7-7 7',
+        more: 'M5 12h.01M12 12h.01M19 12h.01',
+        plus: 'M12 5v14M5 12h14',
+        find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5',
+        check: 'M5 12.5l4.5 4.5L19 7',
+        x: 'M6 6l12 12M18 6L6 18',
+        trash: 'M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13',
+        edit: 'M4 20l1-4L16 5l3 3L8 19z',
+        undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+        redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+        gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+        home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+        cal: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4',
+        list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+        chart: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
+      };
+      const icon = (name) =>
+        svg(
+          'svg',
+          { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+          svg('path', { d: ICONS[name] || '', ...(name === 'more' ? { 'stroke-width': 3 } : {}) }),
+        );
+      const button = (text, onclick, { ico, primary, key, ...more } = {}) =>
+        el('button', { type: 'button', className: `t-button${primary ? ' t-primary' : ''}`, 'data-k': key ?? `b:${text}`, onclick, ...more }, ico && icon(ico), text);
+      const round = (ico, label, onclick, more = {}) =>
+        el('button', { type: 'button', className: 'round', title: label, 'aria-label': label, 'data-k': `r:${label}`, onclick, ...more }, icon(ico));
+      const link = (text, onclick, more = {}) => el('button', { type: 'button', className: 'link', 'data-k': `l:${text}`, onclick, ...more }, text);
+      const chip = (text, on, onclick, more = {}) =>
+        el('button', { type: 'button', className: 'chip', 'aria-pressed': String(Boolean(on)), 'data-k': `c:${text}`, onclick, ...more }, text);
+      const sect = (title, kids, ...tools) =>
+        el(
+          'section',
+          { className: 'sect' },
+          (title || tools.length > 0) && el('div', { className: 'head' }, title && el('h2', { className: 'grow' }, title), tools),
+          kids,
+        );
+      const none = (text, ...more) => el('div', { className: 'none' }, el('p', {}, text), more);
+      const figs = (list) =>
+        el(
+          'div',
+          { className: 'figs' },
+          list.filter(Boolean).map(([value, words]) => el('div', {}, el('b', {}, value), el('span', {}, words))),
+        );
+      const facts = (list) =>
+        el(
+          'dl',
+          { className: 'facts' },
+          list.filter((f) => f && f[1]).map(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]),
+        );
+      /** A row that opens something: a sign, a name with a second line, and what stands at its end. */
+      const row = ({ sign, name, sub, end, on, key, before, after }) =>
+        el(
+          'li',
+          {},
+          before,
+          el(
+            'button',
+            { type: 'button', className: 'hit', onclick: on, 'data-k': `row:${key ?? name}`, disabled: !on },
+            sign,
+            el('span', { className: 'two' }, el('span', { className: 'name cut' }, name), sub && el('span', { className: 's t-muted cut' }, sub)),
+            end && el('span', { className: 'end' }, end),
+          ),
+          after,
+        );
+      const tick = (on, label, onclick) =>
+        el('button', {
+          type: 'button',
+          className: 't-check',
+          role: 'checkbox',
+          'aria-checked': String(Boolean(on)),
+          'aria-label': label,
+          'data-k': `t:${label}`,
+          disabled: board.readOnly,
+          onclick,
+        });
+
+      // ---- days: YYYY-MM-DD of the person looking
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = () => iso(new Date());
+      const dateOf = (day) => {
+        const [y, m, d] = day.split('-').map(Number);
+        return new Date(y, m - 1, d || 1);
+      };
+      const plus = (day, n) => {
+        const d = dateOf(day);
+        d.setDate(d.getDate() + n);
+        return iso(d);
+      };
+      const between = (a, b) => Math.round((dateOf(b) - dateOf(a)) / 864e5);
+      const monthOf = (day) => Number(day.slice(5, 7));
+      const isDay = (v) => /^\d{4}-\d\d-\d\d$/.test(str(v)) && iso(dateOf(v)) === v;
+      const fmtDay = (day, form = { day: 'numeric', month: 'short' }) => new Intl.DateTimeFormat(LOCALE, form).format(dateOf(day));
+      const fmtFull = (day) => fmtDay(day, { day: 'numeric', month: 'long', year: 'numeric' });
+      const fmtNum = (n, digits = 1) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: digits }).format(n);
+      const monthName = (m, form = 'long') => new Intl.DateTimeFormat(LOCALE, { month: form }).format(new Date(2026, m - 1, 1));
+      function near(day) {
+        const n = between(today(), day);
+        return n === 0
+          ? F.today
+          : n === 1
+            ? F.tomorrow
+            : n === -1
+              ? F.yesterday
+              : n > 0 && n < 15
+                ? fill(F.inDays, { n })
+                : n < 0 && n > -15
+                  ? fill(F.daysAgo, { n: -n })
+                  : fmtDay(day, dateOf(day).getFullYear() === new Date().getFullYear() ? undefined : { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      // ---- where the person is. The board's address knows only the tile, so the way back is kept here.
+      let at = { area: '' };
+      const trail = [];
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      function go(to, { replace } = {}) {
+        closeMenus();
+        if (same(to, at)) return render();
+        if (!replace) trail.push({ at, y: $('main').scrollTop });
+        if (trail.length > 60) trail.shift();
+        at = to;
+        render();
+        $('main').scrollTop = 0;
+      }
+      function back() {
+        const last = trail.pop();
+        if (!last) return;
+        at = last.at;
+        render();
+        $('main').scrollTop = last.y;
+      }
+      /** Another tab of the same page: no step of its own on the way back. */
+      const turn = (more) => {
+        closeMenus();
+        at = { ...at, ...more };
+        render();
+      };
+
+      // ---- drawing: the page is made anew, and the keyboard and the place in the page stay where they were
+      let AREAS = () => [];
+      let VIEW = () => ({ title: '', body: [] });
+      function tabList(list, on, pick, className, label) {
+        const box = el('div', { className, role: 'tablist', 'aria-label': label });
+        list.forEach((t, i) =>
+          box.append(
+            el(
+              'button',
+              {
+                type: 'button',
+                role: 'tab',
+                'aria-selected': String(t.id === on),
+                tabIndex: t.id === on ? 0 : -1,
+                'data-k': `${className}:${t.id}`,
+                onclick: () => pick(t.id),
+                onkeydown: (e) => {
+                  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+                  if (!step) return;
+                  e.preventDefault();
+                  const next = list[(i + step + list.length) % list.length];
+                  pick(next.id);
+                  document.querySelector(`[data-k="${CSS.escape(`${className}:${next.id}`)}"]`)?.focus();
+                },
+              },
+              t.label,
+              t.n ? el('span', { className: 't-muted xs' }, ` ${t.n}`) : null,
+            ),
+          ),
+        );
+        return box;
+      }
+      function drawSide() {
+        const side = $('side');
+        const y = side.scrollTop;
+        side.replaceChildren(
+          el('button', { type: 'button', className: 'finder', 'data-k': 'find', onclick: openFinder }, icon('find'), F.find, el('kbd', {}, '/')),
+          ...AREAS().flatMap((a) => {
+            const on = at.area === a.id;
+            const subs = on ? (a.subs?.() ?? []) : [];
+            const here = on && !subs.some((s) => s.id === at.sub);
+            return [
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'area',
+                  'data-k': `a:${a.id}`,
+                  'data-on': String(on),
+                  'aria-current': here ? 'page' : null,
+                  'aria-expanded': a.subs ? String(on) : null,
+                  onclick: () => go({ area: a.id, ...(a.first?.() ?? {}) }),
+                },
+                icon(a.icon),
+                el('span', {}, a.label),
+                a.n ? el('span', { className: 'n' }, String(a.n)) : null,
+              ),
+              ...subs.map((s) =>
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'sub',
+                    'data-k': `s:${a.id}:${s.id}`,
+                    'aria-current': s.id === at.sub ? 'page' : null,
+                    onclick: () => (s.on ? s.on() : go({ area: a.id, sub: s.id })),
+                  },
+                  el('span', { className: 'cut' }, s.label),
+                  s.n ? el('span', { className: 'n' }, String(s.n)) : null,
+                ),
+              ),
+            ];
+          }),
+          ...(shared.example ? [el('p', { className: 'last xs t-muted' }, F.example)] : []),
+        );
+        side.scrollTop = y;
+      }
+      function render() {
+        if (COVER) return;
+        const kept = document.activeElement?.closest?.('.app') ? document.activeElement : null;
+        const keptKey = kept?.dataset.k;
+        const typed =
+          kept && /^(INPUT|TEXTAREA)$/.test(kept.tagName) && kept.type !== 'checkbox' && kept.type !== 'range'
+            ? { v: kept.value, a: kept.selectionStart, b: kept.selectionEnd }
+            : null;
+        const y = $('main').scrollTop;
+        const view = VIEW(at) ?? { title: '', body: [] };
+        drawSide();
+        const area = AREAS().find((a) => a.id === at.area);
+        const subs = area?.subs?.() ?? [];
+        const narrow = innerWidth < 600;
+        // On a narrow frame the second level is a row of tabs, unless the page is deeper than that.
+        // A page with tabs of its own has its title for that: pressed, it lists what stands beside it.
+        const beside = narrow && subs.length > 1 && subs.some((s) => s.id === at.sub) && !view.deep;
+        const toSub = (s) => (s.on ? s.on() : go({ area: area.id, sub: s.id }, { replace: true }));
+        const subRow = beside && !view.tabs ? tabList(subs, at.sub, (id) => toSub(subs.find((x) => x.id === id)), 'tabs', area.label) : null;
+        const title =
+          beside && view.tabs
+            ? el(
+                'h1',
+                { className: 'grow' },
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'choose',
+                    'aria-haspopup': 'menu',
+                    'data-k': 'choose',
+                    onclick: (e) =>
+                      openMenu(
+                        e.currentTarget,
+                        subs.map((s) => ({ label: s.label, checked: s.id === at.sub, on: () => toSub(s) })),
+                      ),
+                  },
+                  el('span', { className: 'cut' }, view.title),
+                  icon('down'),
+                ),
+              )
+            : el('h1', { className: 'grow cut' }, view.title);
+        $('top').replaceChildren(
+          ...[
+            trying && el('div', { className: 'trying' }, el('span', { className: 'grow s' }, F.trying), button(F.begin, beginOwn)),
+            el(
+              'div',
+              { className: 'headline' },
+              trail.length > 0 && (view.deep || view.crumbs) ? round('back', F.back, back) : null,
+              !narrow &&
+                view.crumbs?.map((c) => [
+                  el('button', { type: 'button', className: 'crumb', 'data-k': `cr:${c.label}`, onclick: () => go(c.to) }, c.label),
+                  el('span', { className: 'sep', 'aria-hidden': 'true' }, '/'),
+                ]),
+              title,
+              view.actions,
+              view.menu && !board.readOnly && round('more', F.more, (e) => openMenu(e.currentTarget, view.menu())),
+              el('button', { type: 'button', className: 'round narrow', title: F.find, 'aria-label': F.find, 'data-k': 'find2', onclick: openFinder }, icon('find')),
+            ),
+            subRow,
+            view.tabs && tabList(view.tabs, view.tab, (id) => turn({ tab: id, part: undefined }), 'tabs', view.title),
+            view.parts && tabList(view.parts, view.part, (id) => turn({ part: id }), 'subtabs', view.tabs?.find((t) => t.id === view.tab)?.label ?? view.title),
+          ].filter(Boolean),
+        );
+        $('main').classList.toggle('whole', Boolean(view.whole));
+        $('main').replaceChildren(el('div', { className: 'page' }, view.body));
+        $('foot').hidden = !view.foot;
+        $('foot').replaceChildren(...[view.foot].flat(9).filter(Boolean));
+        $('main').scrollTop = y;
+        view.drawn?.();
+        for (const on of document.querySelectorAll('.top [aria-selected="true"]')) {
+          const box = on.parentElement;
+          if (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = on.offsetLeft - 24;
+        }
+        if (keptKey && document.activeElement === document.body) {
+          const again = document.querySelector(`.app [data-k="${CSS.escape(keptKey)}"]`);
+          if (again) {
+            if (typed && 'value' in again) {
+              again.value = typed.v;
+              try {
+                again.setSelectionRange(typed.a, typed.b);
+              } catch {
+                /* a number field has no place in its text */
+              }
+            }
+            again.focus({ preventScroll: true });
+          }
+        }
+      }
+      let drawnWidth = innerWidth;
+      addEventListener('resize', () => {
+        if (innerWidth !== drawnWidth) {
+          drawnWidth = innerWidth;
+          requestAnimationFrame(render);
+        }
+      });
+
+      // ---- menus. An item: { label, on, ico | emoji, hint, checked, danger, off, items: a submenu (or a function that makes it) }, '-' a line, { title } a heading.
+      const host = () => document.querySelector('dialog[open]') ?? document.body;
+      let menus = [];
+      let menuFrom = null;
+      function closeMenus(from = 0) {
+        for (const m of menus.splice(from)) {
+          m.parent?.setAttribute('aria-expanded', 'false');
+          m.node.remove();
+        }
+        if (menus.length === 0) {
+          document.querySelector('.veil')?.remove();
+          const f = menuFrom;
+          menuFrom = null;
+          if (f?.isConnected) {
+            f.setAttribute('aria-expanded', 'false');
+            return f;
+          }
+        }
+        return null;
+      }
+      function openMenu(anchor, items, { x, y } = {}) {
+        closeMenus();
+        menuFrom = anchor;
+        anchor?.setAttribute?.('aria-expanded', 'true');
+        const narrow = innerWidth < 600;
+        host().append(
+          el('div', {
+            className: `veil${narrow ? ' dim' : ''}`,
+            onpointerdown: (e) => {
+              e.preventDefault();
+              closeMenus()?.focus();
+            },
+          }),
+        );
+        const box = x === undefined ? anchor.getBoundingClientRect() : { left: x, right: x, top: y, bottom: y };
+        addMenu(items, { box, narrow });
+      }
+      function addMenu(items, { box, parent, narrow, title }) {
+        const depth = menus.length;
+        const node = el('div', { className: `menu${narrow ? ' low' : ''}`, role: 'menu', 'aria-label': title ?? F.menu });
+        let hover;
+        const openSub = (button, item, focus) => {
+          closeMenus(depth + 1);
+          button.setAttribute('aria-expanded', 'true');
+          const list = typeof item.items === 'function' ? item.items() : item.items;
+          addMenu(list, { box: button.getBoundingClientRect(), parent: button, narrow, title: item.label });
+          if (focus) focusItem(menus.at(-1).node, 0);
+        };
+        if (narrow && depth > 0)
+          node.append(
+            el(
+              'button',
+              {
+                type: 'button',
+                role: 'menuitem',
+                className: 'up',
+                onclick: () => {
+                  const p = menus[depth].parent;
+                  closeMenus(depth);
+                  menus[depth - 1].node.hidden = false;
+                  p?.focus();
+                },
+              },
+              icon('back'),
+              el('b', {}, title),
+            ),
+            el('hr'),
+          );
+        for (const item of items.filter(Boolean)) {
+          if (item === '-') {
+            node.append(el('hr'));
+            continue;
+          }
+          if (item.title) {
+            node.append(el('p', { className: 'title' }, item.title));
+            continue;
+          }
+          const b = el(
+            'button',
+            {
+              type: 'button',
+              role: item.checked === undefined ? 'menuitem' : 'menuitemcheckbox',
+              'aria-checked': item.checked === undefined ? null : String(item.checked),
+              'aria-disabled': item.off ? 'true' : null,
+              'aria-haspopup': item.items ? 'menu' : null,
+              'aria-expanded': item.items ? 'false' : null,
+              tabIndex: -1,
+              className: item.danger ? 'danger' : '',
+              onclick: () => {
+                if (item.off) return;
+                if (item.items) {
+                  openSub(b, item, true);
+                  if (narrow) node.hidden = true;
+                  return;
+                }
+                closeMenus()?.focus();
+                item.on?.();
+              },
+              onpointerenter: (e) => {
+                if (e.pointerType !== 'mouse' || narrow) return;
+                clearTimeout(hover);
+                b.focus({ preventScroll: true });
+                hover = setTimeout(() => {
+                  if (!node.isConnected) return;
+                  if (item.items && !item.off) openSub(b, item);
+                  else closeMenus(depth + 1);
+                }, 130);
+              },
+            },
+            item.checked !== undefined && el('span', { className: 'tick' }, item.checked && icon('check')),
+            item.emoji && el('span', { className: 'emoji', 'aria-hidden': 'true' }, item.emoji),
+            item.ico && icon(item.ico),
+            el('span', { className: 'cut' }, item.label),
+            item.hint && el('span', { className: 'hint' }, item.hint),
+            item.items && el('span', { className: 'into' }, icon('into')),
+          );
+          if (item.items) b.openIt = () => openSub(b, item, true);
+          node.append(b);
+        }
+        host().append(node);
+        menus.push({ node, parent });
+        if (!narrow) {
+          const { offsetWidth: w, offsetHeight: h } = node;
+          const left = parent ? (box.right + w - 4 > innerWidth - 8 ? box.left - w + 4 : box.right - 4) : Math.min(box.left, innerWidth - w - 8);
+          const top = parent ? box.top - 6 : box.bottom + 4 + h > innerHeight - 8 && box.top - h - 4 > 8 ? box.top - h - 4 : box.bottom + 4;
+          node.style.left = `${Math.max(8, left)}px`;
+          node.style.top = `${Math.max(8, Math.min(top, innerHeight - h - 8))}px`;
+        }
+        if (!parent) focusItem(node, 0);
+      }
+      const itemsOf = (node) => [...node.querySelectorAll('[role^="menuitem"]')];
+      const focusItem = (node, i) => {
+        const list = itemsOf(node);
+        list.at(i % list.length)?.focus();
+      };
+      document.addEventListener('keydown', (e) => {
+        const menu = document.activeElement?.closest?.('.menu');
+        if (menu) {
+          const depth = menus.findIndex((m) => m.node === menu);
+          const list = itemsOf(menu);
+          const i = list.indexOf(document.activeElement);
+          const step = { ArrowDown: i + 1, ArrowUp: i - 1 + list.length, Home: 0, End: list.length - 1 }[e.key];
+          if (step !== undefined) {
+            e.preventDefault();
+            list[step % list.length].focus();
+          } else if (e.key === 'ArrowRight' && list[i]?.openIt) {
+            e.preventDefault();
+            list[i].openIt();
+          } else if ((e.key === 'ArrowLeft' || e.key === 'Escape') && depth > 0) {
+            e.preventDefault();
+            const p = menus[depth].parent;
+            closeMenus(depth);
+            menus[depth - 1].node.hidden = false;
+            p?.focus();
+          } else if (e.key === 'Escape' || e.key === 'Tab') {
+            e.preventDefault();
+            closeMenus()?.focus();
+          } else if (e.key.length === 1 && /\p{L}|\d/u.test(e.key)) {
+            const after = [...list.slice(i + 1), ...list.slice(0, i + 1)];
+            after.find((b) => low(b.querySelector('.cut')?.textContent).startsWith(low(e.key)))?.focus();
+          }
+          return;
+        }
+        if (e.key === 'Escape' && menus.length > 0) {
+          e.preventDefault();
+          closeMenus()?.focus();
+          return;
+        }
+        const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+        if (COVER || inField || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === '/') {
+          e.preventDefault();
+          openFinder();
+        } else if (e.key === 'Escape' && trail.length > 0 && VIEW(at)?.deep) {
+          e.preventDefault();
+          back();
+        }
+      });
+
+      // ---- windows
+      function openWindow({ title, body, foot = [], wide, onclose }) {
+        closeMenus();
+        const from = document.activeElement;
+        const fromKey = from?.dataset?.k;
+        const node = el('dialog', { className: wide ? 'wide' : '', 'aria-label': title });
+        const close = () => {
+          closeMenus();
+          if (!node.isConnected) return;
+          const said = node.querySelector('.toast');
+          if (said) document.body.append(said);
+          node.close();
+          node.remove();
+          onclose?.();
+          (from?.isConnected ? from : fromKey && document.querySelector(`[data-k="${CSS.escape(fromKey)}"]`))?.focus?.();
+        };
+        node.append(
+          el('header', {}, el('h2', { className: 'grow cut' }, title), round('x', F.close, close)),
+          el('div', { className: 'body' }, body),
+          ...(foot.length > 0 ? [el('footer', {}, foot)] : []),
+        );
+        node.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && menus.length === 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+          }
+        });
+        node.addEventListener('cancel', (e) => {
+          e.preventDefault();
+          if (menus.length === 0) close();
+        });
+        node.addEventListener('pointerdown', (e) => {
+          if (e.target === node) {
+            const r = node.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) node.dataset.out = '1';
+          }
+        });
+        node.addEventListener('click', (e) => {
+          if (e.target === node && node.dataset.out) close();
+          delete node.dataset.out;
+        });
+        document.body.append(node);
+        node.showModal();
+        return { node, close };
+      }
+      /**
+       * A form in a window. fields: { k, label, type: text | number | date | month | area | select | check, options: [[value, label]], needed, half, step, min, max, hint, list }.
+       * onsave gets the values (numbers as numbers or null) and may return a sentence that says what is wrong.
+       */
+      function openForm({ title, fields, value = {}, onsave, ondelete, saveLabel = F.save, extra }) {
+        const inputs = {};
+        const draw = (f) => {
+          const v = value[f.k];
+          const common = { className: 't-field', name: f.k, id: `f-${f.k}`, 'data-k': `f:${f.k}` };
+          if (f.type === 'check') {
+            inputs[f.k] = el('input', { type: 'checkbox', name: f.k, checked: Boolean(v) });
+            return el('label', { className: 'check' }, inputs[f.k], f.label);
+          }
+          const input =
+            f.type === 'select'
+              ? el(
+                  'select',
+                  common,
+                  f.options.map(([o, words]) => el('option', { value: o, selected: String(o) === String(v ?? f.options[0]?.[0]) }, words)),
+                )
+              : f.type === 'area'
+                ? el('textarea', { ...common, value: v ?? '', maxLength: f.max ?? 4000, placeholder: f.hint })
+                : el('input', {
+                    ...common,
+                    type: f.type === 'number' ? 'text' : (f.type ?? 'text'),
+                    inputMode: f.type === 'number' ? 'decimal' : null,
+                    value: f.type === 'number' && typeof v === 'number' ? fmtNum(v, 3).replace(/[\s.’'](?=\d{3}(\D|$))/g, lang === 'de' ? '' : '$&') : (v ?? ''),
+                    maxLength: f.type === 'date' || f.type === 'month' ? null : (f.max ?? 120),
+                    placeholder: f.hint,
+                    autocomplete: 'off',
+                  });
+          inputs[f.k] = input;
+          if (f.list) {
+            const id = `list-${f.k}`;
+            input.setAttribute('list', id);
+            return el(
+              'label',
+              { className: f.half ? 'half' : '' },
+              el('span', { className: 'lab' }, f.label),
+              input,
+              el(
+                'datalist',
+                { id },
+                f.list.map((o) => el('option', { value: o })),
+              ),
+            );
+          }
+          return el('label', { className: f.half ? 'half' : '' }, el('span', { className: 'lab' }, f.label), input);
+        };
+        const wrong = el('p', { className: 's', style: 'color: var(--board-danger)', role: 'alert', hidden: true });
+        const form = el(
+          'form',
+          {
+            className: 'form',
+            id: 'the-form',
+            onsubmit: (e) => {
+              e.preventDefault();
+              const out = {};
+              for (const f of fields) {
+                const i = inputs[f.k];
+                const text = f.type === 'check' ? '' : i.value.trim();
+                out[f.k] = f.type === 'check' ? i.checked : f.type === 'number' ? readNum(text) : text;
+                const bad = (f.needed && (text === '' || out[f.k] === null)) || (f.type === 'number' && text !== '' && out[f.k] === null);
+                i.setAttribute('aria-invalid', String(bad));
+                if (bad) {
+                  wrong.textContent = `${f.label}: ${F.needed}`;
+                  wrong.hidden = false;
+                  i.focus();
+                  return;
+                }
+              }
+              const says = onsave(out);
+              if (typeof says === 'string') {
+                wrong.textContent = says;
+                wrong.hidden = false;
+                return;
+              }
+              win.close();
+            },
+          },
+          fields.filter(Boolean).map(draw),
+        );
+        const win = openWindow({
+          title,
+          body: [form, extra, wrong],
+          foot: [
+            ondelete &&
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 't-button left',
+                  onclick: () => {
+                    win.close();
+                    ondelete();
+                  },
+                },
+                F.remove,
+              ),
+            button(F.cancel, () => win.close()),
+            el('button', { type: 'submit', className: 't-button t-primary', 'aria-label': saveLabel }, saveLabel),
+          ].filter(Boolean),
+        });
+        win.node.querySelector('footer [type="submit"]').setAttribute('form', 'the-form');
+        const first = fields.find((f) => f && f.type !== 'check' && f.type !== 'select');
+        if (first && matchMedia('(pointer: fine)').matches) {
+          inputs[first.k].focus();
+          inputs[first.k].select?.();
+        }
+        return win;
+      }
+      /** "1,5" and "1.5" are both one and a half. */
+      function readNum(text) {
+        const t = text.replace(/[\s’']/g, '');
+        if (!t) return null;
+        const n = Number(/,\d*$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''));
+        return Number.isFinite(n) ? n : null;
+      }
+      let FIND = () => [];
+      function openFinder() {
+        const hits = el('div', { className: 'hits', role: 'listbox', 'aria-label': F.find });
+        let on = 0;
+        let found = [];
+        const input = el('input', {
+          className: 't-field',
+          type: 'search',
+          placeholder: F.findIn,
+          'aria-label': F.findIn,
+          maxLength: 60,
+          autocomplete: 'off',
+          oninput: () => {
+            on = 0;
+            draw();
+          },
+          onkeydown: (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              on = (on + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % Math.max(1, found.length);
+              draw();
+            } else if (e.key === 'Enter' && found[on]) {
+              e.preventDefault();
+              pick(found[on]);
+            }
+          },
+        });
+        const win = openWindow({ title: F.find, body: [input, hits] });
+        const pick = (hit) => {
+          win.close();
+          hit.on ? hit.on() : go(hit.to);
+        };
+        const draw = () => {
+          const words = low(input.value).split(/\s+/).filter(Boolean);
+          const areas = AREAS().flatMap((a) => [
+            { name: a.label, sub: '', to: { area: a.id, ...(a.first?.() ?? {}) }, ico: a.icon },
+            ...(a.subs?.() ?? []).filter((s) => !s.on).map((s) => ({ name: s.label, sub: a.label, to: { area: a.id, sub: s.id }, ico: a.icon })),
+          ]);
+          found = [...areas, ...(words.length > 0 ? FIND() : [])]
+            .filter((h) => words.every((w) => low(`${h.name} ${h.sub} ${h.words ?? ''}`).includes(w)))
+            .sort((a, b) => Number(low(b.name).startsWith(words[0] ?? '')) - Number(low(a.name).startsWith(words[0] ?? '')))
+            .slice(0, 40);
+          hits.replaceChildren(
+            ...(found.length > 0
+              ? found.map((h, i) =>
+                  el(
+                    'button',
+                    { type: 'button', role: 'option', tabIndex: -1, 'aria-selected': String(i === on), onclick: () => pick(h) },
+                    h.emoji ? el('span', { 'aria-hidden': 'true' }, h.emoji) : icon(h.ico ?? 'into'),
+                    el('span', { className: 'grow cut' }, h.name),
+                    el('span', { className: 's t-muted cut' }, h.sub),
+                  ),
+                )
+              : [none(F.noHit)]),
+          );
+          hits.children[on]?.scrollIntoView?.({ block: 'nearest' });
+        };
+        draw();
+        input.focus();
+      }
+
+      // ---- a short word at the foot, with a way back from what was just done
+      let toastEnds;
+      function toast(text, undo) {
+        document.querySelector('.toast')?.remove();
+        clearTimeout(toastEnds);
+        const node = el(
+          'div',
+          { className: 'toast', role: 'status' },
+          el('span', { className: 'cut' }, text),
+          undo &&
+            el(
+              'button',
+              {
+                type: 'button',
+                onclick: () => {
+                  node.remove();
+                  undo();
+                },
+              },
+              F.undo,
+            ),
+        );
+        host().append(node);
+        toastEnds = setTimeout(() => node.remove(), undo ? 7000 : 3500);
+      }
+
+      // ---- the data. `shared` is what is stored, made whole; every change goes through change().
+      let shared = {};
+      let SHAPE = (raw) => raw;
+      let HOME = {};
+      const DRAWN = [];
+      let trying = false; // made-up data is looked around in: it can be changed like one's own, and nothing of it is stored
+      function lookAround() {
+        trying = true;
+        shared = SHAPE({ example: true });
+        drawAll();
+      }
+      function beginOwn() {
+        trying = false;
+        trail.length = 0;
+        at = HOME;
+        shared = SHAPE(board.data);
+        drawAll();
+        $('main').scrollTop = 0;
+        $('main').focus({ preventScroll: true });
+      }
+      /**
+       * Shows a change at once and stores it. fn(data) returns the changed data and may run again on somebody else's newer one.
+       * With words, a toast says them; with undo (a change of the same kind), it offers the way back.
+       */
+      function change(fn, { say, undo } = {}) {
+        if (board.readOnly) {
+          toast(F.off);
+          return;
+        }
+        const own = (data) => {
+          const { example: _, ...rest } = data;
+          return rest;
+        }; // from the first change on, it is the person's own data
+        shared = SHAPE(own(fn(shared)));
+        drawAll();
+        if (say) toast(say, undo && (() => change(undo)));
+        if (trying) return;
+        board
+          .update((raw) => {
+            return own(fn(SHAPE(raw)));
+          })
+          .catch((error) => {
+            shared = SHAPE(board.data);
+            drawAll();
+            toast(fill(F.failed, { reason: error.message }));
+          });
+      }
+      const put = (list, item) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [...list, item]);
+      const without = (list, id) => list.filter((x) => x.id !== id);
+      /** Adds, changes or removes one item of a list of the data, each with its way back. */
+      const save = (key, item, say) => {
+        const old = shared[key].find((x) => x.id === item.id);
+        change((d) => ({ ...d, [key]: put(d[key], item) }), { say, undo: (d) => ({ ...d, [key]: old ? put(d[key], old) : without(d[key], item.id) }) });
+      };
+      const drop = (key, id, say) => {
+        const at = shared[key].findIndex((x) => x.id === id);
+        const old = shared[key][at];
+        if (!old) return;
+        change((d) => ({ ...d, [key]: without(d[key], id) }), {
+          say,
+          undo: (d) => ({ ...d, [key]: d[key].some((x) => x.id === id) ? d[key] : [...d[key].slice(0, at), old, ...d[key].slice(at)] }),
+        });
+      };
+      function drawAll() {
+        for (const draw of DRAWN) draw();
+        render();
+      }
+      /**
+       * shape(raw) makes any stored data whole; sample() makes the example in the language of the person looking, with
+       * days that fit today: the gallery's example is only { "example": true }, and a new tile offers it with lookAround().
+       */
+      function start({ shape, sample, areas, view, find, cover, first }) {
+        SHAPE = (raw) => shape(raw?.example ? sample() : raw);
+        AREAS = areas;
+        VIEW = view;
+        FIND = find;
+        at = HOME = first;
+        DRAWN.push(cover);
+        board.onData((raw) => {
+          if (trying) return;
+          shared = SHAPE(raw);
+          shared.example = raw?.example === true || undefined;
+          drawAll();
+        });
+        // At midnight the day changes, also on a board that nobody touches.
+        let day = today();
+        setInterval(() => {
+          if (day !== today()) {
+            day = today();
+            drawAll();
+          }
+        }, 60000);
+      }
+
+      // ================================================================ THE APP
+      const T = {
+        en: {
+          home: 'Overview',
+          members: 'Members',
+          dates: 'Dates',
+          money: 'Money',
+          things: 'Things',
+          all: 'Everybody',
+          board: 'Board',
+          former: 'Former',
+          figures: 'Figures',
+          next: 'Next',
+          month: 'Calendar',
+          past: 'Past',
+          decisions: 'Decisions',
+          tasks: 'Tasks',
+          book: 'Cash book',
+          feesOf: 'Fees',
+          report: 'Report',
+          accounts: 'Accounts',
+          lent: 'Lent out',
+          allThings: 'All',
+          nMembers: 'members',
+          moneyNow: 'in the accounts',
+          openFees: 'fees to come',
+          nTasks: 'tasks open',
+          soon: 'Coming up',
+          toDo: 'To do',
+          honours: 'To honour',
+          turns: 'turns {n}',
+          since: '{n} years a member',
+          nothing: 'Nothing right now.',
+          overdue: 'Should be back',
+          member: 'Member',
+          newMember: 'New member',
+          first: 'First name',
+          last: 'Family name',
+          born: 'Born',
+          joined: 'Member since',
+          left: 'Left on',
+          phone: 'Phone',
+          street: 'Address',
+          note: 'Note',
+          fee: 'Fee',
+          noFee: 'No fee',
+          role: 'Office',
+          noRole: 'None',
+          roles: { chair: 'Chair', deputy: 'Deputy chair', treasurer: 'Treasurer', secretary: 'Secretary', coach: 'Coach' },
+          groups: 'Groups',
+          details: 'Details',
+          letters: 'Letters',
+          history: 'History',
+          years: '{n} years old',
+          leaves: 'Leaves the club',
+          returns: 'Comes back',
+          hasLeft: '{n} has left',
+          isBack: '{n} is back',
+          gone: '{n} deleted',
+          saved: 'Saved',
+          edit: 'Edit',
+          noMembers: 'No one yet.',
+          letter: 'Write a letter',
+          letterKinds: { remind: 'Reminder of the fee', welcome: 'Welcome', confirm: 'Confirmation of membership', birthday: 'Birthday', gift: 'Thanks for a donation' },
+          letterHint: 'Change it as you like. Then mark all and copy it.',
+          dear: 'Dear {n},',
+          yours: 'Kind regards\n{w}\n{c}',
+          texts: {
+            remind:
+              'we have not received your fee of {fee} for {y} yet. It may simply have slipped through. Please transfer it in the next two weeks.\n\nIf something stands in the way, have a word with us. We always find a solution.',
+            welcome:
+              'welcome to {c}! We are glad that you are with us.\n\nYour yearly fee is {fee}. All dates are on the board, and if you have questions, just ask at training.',
+            confirm: 'we confirm that you have been a member of {c} since {since}.',
+            birthday: 'all of us at {c} wish you a happy birthday, good health and many more hours with us!',
+            gift: 'thank you very much for your donation. It goes straight into our work with the young ones.',
+          },
+          newGroup: 'New group',
+          group: 'Group',
+          name: 'Name',
+          lead: 'Led by',
+          when: 'When',
+          place: 'Place',
+          inGroup: '{n} in it',
+          chooseLead: 'Nobody',
+          editGroup: 'Edit the group',
+          ages: 'By age',
+          joins: 'Came and left',
+          byGroup: 'By group',
+          ageBands: ['up to 9', '10 to 17', '18 to 29', '30 to 49', '50 to 64', '65 and over'],
+          came: 'came',
+          went: 'left',
+          avgAge: 'years old on average',
+          date: 'Date',
+          newDate: 'New date',
+          title: 'Title',
+          time: 'Time',
+          kind: 'Kind',
+          kinds: { meeting: 'Meeting', party: 'Celebration', sport: 'Sport', work: 'Work' },
+          forWhom: 'For',
+          everybody: 'Everybody',
+          about: 'About',
+          who: 'Who comes',
+          minutes: 'Minutes',
+          noDates: 'No date yet.',
+          comes: '{n} come',
+          comeNot: '{n} cannot',
+          maybe: '{n} not sure',
+          open: '{n} have not said',
+          yes: 'Comes',
+          no: 'Cannot come',
+          unsure: 'Not sure',
+          askRest: 'All others: comes',
+          copyNext: 'Copy to another day',
+          inWeek: 'A week later',
+          in2Weeks: 'Two weeks later',
+          in4Weeks: 'Four weeks later',
+          inYear: 'A year later',
+          copied: 'Copied to {d}',
+          newTask: 'New task',
+          task: 'Task',
+          due: 'Until',
+          by: 'Who',
+          nobody: 'Nobody yet',
+          noTasks: 'No tasks.',
+          point: 'Item',
+          newPoint: 'New item',
+          agenda: 'Agenda',
+          present: 'Present',
+          readIt: 'Read',
+          noPoints: 'Nothing on the agenda yet.',
+          standard: 'The usual agenda',
+          usual: ['Welcome and who is present', 'Minutes of the last meeting', 'Report of the board', 'Cash report', 'Requests', 'Anything else'],
+          whatWasSaid: 'What was said',
+          vote: 'Vote',
+          voteYes: 'For',
+          voteNo: 'Against',
+          voteOut: 'Abstained',
+          decision: 'Decided',
+          withdraw: 'No decision',
+          addVote: 'Take a vote',
+          from: 'Begins',
+          to: 'Ends',
+          writer: 'Written by',
+          isDecided: 'Decided: {t}',
+          votes: '{a} for, {b} against, {c} abstained',
+          noDecisions: 'No decision yet.',
+          minutesOf: 'Minutes: {t}',
+          up: 'Up',
+          down: 'Down',
+          taskFrom: 'Make it a task',
+          asText: 'As text to copy',
+          atPlace: 'at {t}',
+          booking: 'Booking',
+          newIn: 'Money in',
+          newOut: 'Money out',
+          amount: 'Amount',
+          day: 'Day',
+          text: 'What for',
+          cat: 'Kind',
+          account: 'Account',
+          bookings: 'No booking yet.',
+          inYear0: 'Year {y}',
+          income: 'In',
+          spent: 'Out',
+          result: 'Left over',
+          balance: 'Balance',
+          cats: {
+            fees: 'Fees',
+            gifts: 'Donations',
+            grants: 'Grants',
+            partyIn: 'Celebrations',
+            otherIn: 'Other money in',
+            rent: 'Rent and energy',
+            gear: 'Equipment',
+            coaches: 'Coaches',
+            insurance: 'Insurance and dues',
+            partyOut: 'Costs of celebrations',
+            otherOut: 'Other costs',
+          },
+          move: 'Move money',
+          fromAcc: 'From',
+          toAcc: 'To',
+          moved: 'Moved',
+          transfer: 'Between accounts',
+          newAccount: 'New account',
+          start: 'There at the start',
+          againstLast: 'against {y}',
+          overview: 'Overview',
+          perMonth: 'Month by month',
+          byCat: 'By kind',
+          paid: 'Paid',
+          notPaid: 'Open',
+          payNow: 'Has paid',
+          payTo: 'Paid into {a}',
+          unpay: 'Not paid after all',
+          paidOn: 'paid on {d}',
+          feeSum: '{a} of {b}',
+          feeKinds: 'Kinds of fees',
+          newFee: 'New fee',
+          perYear: 'a year',
+          allPaid: 'Everybody has paid.',
+          feeOf: 'Fee {y}: {n}',
+          onlyOpen: 'Open',
+          onlyPaid: 'Paid',
+          thing: 'Thing',
+          newThing: 'New thing',
+          count: 'How many',
+          lend: 'Lend',
+          lendTo: 'To whom',
+          until: 'Back by',
+          back: 'Is back',
+          isOut: 'with {n}',
+          isHere: 'here',
+          noThings: 'Nothing yet.',
+          wasWith: 'Was with',
+          outSince: 'since {d}',
+          another: 'Somebody else…',
+          broken: 'Note',
+          settings: 'Name of the club',
+          welcome: 'Your club’s office',
+          welcomeText: 'Members, dates, minutes, money and things in one place. Begin with the first members.',
+          look: 'Look around in a made-up club',
+          emptyTitle: 'Club office',
+          emptyText: 'Open it and add the first members.',
+          clubName: 'Our club',
+          coverNext: 'Next',
+          manyMore: 'and {n} more',
+        },
+        de: {
+          home: 'Überblick',
+          members: 'Mitglieder',
+          dates: 'Termine',
+          money: 'Kasse',
+          things: 'Inventar',
+          all: 'Alle',
+          board: 'Vorstand',
+          former: 'Ehemalige',
+          figures: 'Zahlen',
+          next: 'Als Nächstes',
+          month: 'Kalender',
+          past: 'Vergangene',
+          decisions: 'Beschlüsse',
+          tasks: 'Aufgaben',
+          book: 'Kassenbuch',
+          feesOf: 'Beiträge',
+          report: 'Bericht',
+          accounts: 'Konten',
+          lent: 'Verliehen',
+          allThings: 'Alles',
+          nMembers: 'Mitglieder',
+          moneyNow: 'auf den Konten',
+          openFees: 'Beiträge offen',
+          nTasks: 'Aufgaben offen',
+          soon: 'Bald',
+          toDo: 'Zu tun',
+          honours: 'Zu ehren',
+          turns: 'wird {n}',
+          since: '{n} Jahre dabei',
+          nothing: 'Gerade nichts.',
+          overdue: 'Sollte zurück sein',
+          member: 'Mitglied',
+          newMember: 'Neues Mitglied',
+          first: 'Vorname',
+          last: 'Nachname',
+          born: 'Geboren',
+          joined: 'Dabei seit',
+          left: 'Ausgetreten am',
+          phone: 'Telefon',
+          street: 'Anschrift',
+          note: 'Notiz',
+          fee: 'Beitrag',
+          noFee: 'Kein Beitrag',
+          role: 'Amt',
+          noRole: 'Keines',
+          roles: { chair: 'Vorsitz', deputy: 'Stellvertretender Vorsitz', treasurer: 'Kasse', secretary: 'Schriftführung', coach: 'Training' },
+          groups: 'Gruppen',
+          details: 'Angaben',
+          letters: 'Briefe',
+          history: 'Verlauf',
+          years: '{n} Jahre alt',
+          leaves: 'Tritt aus',
+          returns: 'Kommt zurück',
+          hasLeft: '{n} ist ausgetreten',
+          isBack: '{n} ist wieder dabei',
+          gone: '{n} gelöscht',
+          saved: 'Gespeichert',
+          edit: 'Bearbeiten',
+          noMembers: 'Noch niemand.',
+          letter: 'Brief schreiben',
+          letterKinds: {
+            remind: 'Erinnerung an den Beitrag',
+            welcome: 'Willkommen',
+            confirm: 'Bestätigung der Mitgliedschaft',
+            birthday: 'Geburtstag',
+            gift: 'Dank für eine Spende',
+          },
+          letterHint: 'Ändere ihn, wie du magst. Dann alles markieren und kopieren.',
+          dear: 'Hallo {n},',
+          yours: 'Viele Grüße\n{w}\n{c}',
+          texts: {
+            remind:
+              'dein Beitrag von {fee} für {y} ist noch nicht bei uns angekommen. Vielleicht ist er einfach untergegangen. Bitte überweise ihn in den nächsten zwei Wochen.\n\nWenn etwas im Weg steht, sprich uns an. Wir finden immer eine Lösung.',
+            welcome:
+              'willkommen bei {c}! Schön, dass du dabei bist.\n\nDein Jahresbeitrag ist {fee}. Alle Termine stehen auf dem Board, und wenn du Fragen hast, frag einfach beim Training.',
+            confirm: 'wir bestätigen, dass du seit {since} Mitglied bei {c} bist.',
+            birthday: 'alle von {c} gratulieren dir herzlich zum Geburtstag und wünschen dir Gesundheit und noch viele schöne Stunden bei uns!',
+            gift: 'vielen Dank für deine Spende. Sie fließt direkt in unsere Arbeit mit den Jüngsten.',
+          },
+          newGroup: 'Neue Gruppe',
+          group: 'Gruppe',
+          name: 'Name',
+          lead: 'Leitung',
+          when: 'Wann',
+          place: 'Ort',
+          inGroup: '{n} dabei',
+          chooseLead: 'Niemand',
+          editGroup: 'Gruppe bearbeiten',
+          ages: 'Nach Alter',
+          joins: 'Gekommen und gegangen',
+          byGroup: 'Nach Gruppe',
+          ageBands: ['bis 9', '10 bis 17', '18 bis 29', '30 bis 49', '50 bis 64', 'ab 65'],
+          came: 'gekommen',
+          went: 'gegangen',
+          avgAge: 'Jahre alt im Schnitt',
+          date: 'Termin',
+          newDate: 'Neuer Termin',
+          title: 'Titel',
+          time: 'Uhrzeit',
+          kind: 'Art',
+          kinds: { meeting: 'Sitzung', party: 'Feier', sport: 'Sport', work: 'Arbeit' },
+          forWhom: 'Für',
+          everybody: 'Alle',
+          about: 'Worum es geht',
+          who: 'Wer kommt',
+          minutes: 'Protokoll',
+          noDates: 'Noch kein Termin.',
+          comes: '{n} kommen',
+          comeNot: '{n} können nicht',
+          maybe: '{n} unsicher',
+          open: '{n} haben nichts gesagt',
+          yes: 'Kommt',
+          no: 'Kann nicht',
+          unsure: 'Unsicher',
+          askRest: 'Alle anderen: kommen',
+          copyNext: 'Auf einen anderen Tag kopieren',
+          inWeek: 'Eine Woche später',
+          in2Weeks: 'Zwei Wochen später',
+          in4Weeks: 'Vier Wochen später',
+          inYear: 'Ein Jahr später',
+          copied: 'Kopiert auf {d}',
+          newTask: 'Neue Aufgabe',
+          task: 'Aufgabe',
+          due: 'Bis',
+          by: 'Wer',
+          nobody: 'Noch niemand',
+          noTasks: 'Keine Aufgaben.',
+          point: 'Punkt',
+          newPoint: 'Neuer Punkt',
+          agenda: 'Tagesordnung',
+          present: 'Anwesend',
+          readIt: 'Lesen',
+          noPoints: 'Noch nichts auf der Tagesordnung.',
+          standard: 'Die übliche Tagesordnung',
+          usual: ['Begrüßung und Anwesenheit', 'Protokoll der letzten Sitzung', 'Bericht des Vorstands', 'Kassenbericht', 'Anträge', 'Verschiedenes'],
+          whatWasSaid: 'Was besprochen wurde',
+          vote: 'Abstimmung',
+          voteYes: 'Ja',
+          voteNo: 'Nein',
+          voteOut: 'Enthaltung',
+          decision: 'Beschlossen',
+          withdraw: 'Kein Beschluss',
+          addVote: 'Abstimmen',
+          from: 'Beginn',
+          to: 'Ende',
+          writer: 'Protokoll von',
+          isDecided: 'Beschlossen: {t}',
+          votes: '{a} Ja, {b} Nein, {c} Enthaltung',
+          noDecisions: 'Noch kein Beschluss.',
+          minutesOf: 'Protokoll: {t}',
+          up: 'Nach oben',
+          down: 'Nach unten',
+          taskFrom: 'Aufgabe daraus machen',
+          asText: 'Als Text zum Kopieren',
+          atPlace: 'um {t}',
+          booking: 'Buchung',
+          newIn: 'Einnahme',
+          newOut: 'Ausgabe',
+          amount: 'Betrag',
+          day: 'Tag',
+          text: 'Wofür',
+          cat: 'Art',
+          account: 'Konto',
+          bookings: 'Noch keine Buchung.',
+          inYear0: 'Jahr {y}',
+          income: 'Einnahmen',
+          spent: 'Ausgaben',
+          result: 'Übrig',
+          balance: 'Stand',
+          cats: {
+            fees: 'Beiträge',
+            gifts: 'Spenden',
+            grants: 'Zuschüsse',
+            partyIn: 'Feste',
+            otherIn: 'Sonstige Einnahmen',
+            rent: 'Miete und Energie',
+            gear: 'Geräte',
+            coaches: 'Trainer',
+            insurance: 'Versicherung und Verband',
+            partyOut: 'Kosten für Feste',
+            otherOut: 'Sonstige Ausgaben',
+          },
+          move: 'Geld umbuchen',
+          fromAcc: 'Von',
+          toAcc: 'Nach',
+          moved: 'Umgebucht',
+          transfer: 'Umbuchung',
+          newAccount: 'Neues Konto',
+          start: 'Zu Beginn darauf',
+          againstLast: 'gegenüber {y}',
+          overview: 'Überblick',
+          perMonth: 'Monat für Monat',
+          byCat: 'Nach Art',
+          paid: 'Bezahlt',
+          notPaid: 'Offen',
+          payNow: 'Hat bezahlt',
+          payTo: 'Bezahlt auf {a}',
+          unpay: 'Doch nicht bezahlt',
+          paidOn: 'bezahlt am {d}',
+          feeSum: '{a} von {b}',
+          feeKinds: 'Beitragsarten',
+          newFee: 'Neuer Beitrag',
+          perYear: 'im Jahr',
+          allPaid: 'Alle haben bezahlt.',
+          feeOf: 'Beitrag {y}: {n}',
+          onlyOpen: 'Offen',
+          onlyPaid: 'Bezahlt',
+          thing: 'Gegenstand',
+          newThing: 'Neuer Gegenstand',
+          count: 'Wie viele',
+          lend: 'Verleihen',
+          lendTo: 'An wen',
+          until: 'Zurück bis',
+          back: 'Ist zurück',
+          isOut: 'bei {n}',
+          isHere: 'hier',
+          noThings: 'Noch nichts.',
+          wasWith: 'War bei',
+          outSince: 'seit {d}',
+          another: 'Jemand anders…',
+          broken: 'Notiz',
+          settings: 'Name des Vereins',
+          welcome: 'Das Büro für euren Verein',
+          welcomeText: 'Mitglieder, Termine, Protokolle, Kasse und Inventar an einem Ort. Fang mit den ersten Mitgliedern an.',
+          look: 'Dich in einem erfundenen Verein umsehen',
+          emptyTitle: 'Vereinsbüro',
+          emptyText: 'Öffne es und trag die ersten Mitglieder ein.',
+          clubName: 'Unser Verein',
+          coverNext: 'Als Nächstes',
+          manyMore: 'und {n} weitere',
+        },
+      }[lang];
+
+      // ---------------------------------------------------------------- the data made whole
+      const CATS = { fees: 1, gifts: 1, grants: 1, partyIn: 1, otherIn: 1, rent: -1, gear: -1, coaches: -1, insurance: -1, partyOut: -1, otherOut: -1 };
+      const ROLES = ['chair', 'deputy', 'treasurer', 'secretary', 'coach'];
+      const KINDS = ['meeting', 'party', 'sport', 'work'];
+      const words = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+      const withId = (list) =>
+        asList(list)
+          .filter((x) => x.id !== undefined)
+          .map((x) => ({ ...x, id: String(x.id) }));
+      const shape = (raw) => ({
+        ...words(raw),
+        members: withId(raw?.members).map((m) => ({
+          ...m,
+          first: str(m.first),
+          last: str(m.last),
+          groups: Array.isArray(m.groups) ? m.groups.map(String) : [],
+          paid: words(m.paid),
+        })),
+        groups: withId(raw?.groups).map((g) => ({ ...g, name: str(g.name) || '?' })),
+        fees: withId(raw?.fees).map((f) => ({ ...f, name: str(f.name) || '?', amount: num(f.amount) })),
+        dates: withId(raw?.dates)
+          .filter((d) => isDay(d.day))
+          .map((d) => ({
+            ...d,
+            title: str(d.title) || '?',
+            kind: KINDS.includes(d.kind) ? d.kind : 'meeting',
+            answers: words(d.answers),
+            tasks: withId(d.tasks),
+            points: withId(d.points),
+          }))
+          .sort((a, b) => (`${a.day}${a.time ?? ''}` < `${b.day}${b.time ?? ''}` ? -1 : 1)),
+        accounts:
+          asList(raw?.accounts).length > 0
+            ? withId(raw.accounts).map((a) => ({ ...a, name: str(a.name) || '?', start: num(a.start) }))
+            : [{ id: 'main', name: lang === 'de' ? 'Konto' : 'Bank', start: 0 }],
+        book: withId(raw?.book)
+          .filter((b) => isDay(b.day))
+          .map((b) => ({ ...b, text: str(b.text), amount: num(b.amount), cat: CATS[b.cat] || b.cat === 'transfer' ? b.cat : num(b.amount) < 0 ? 'otherOut' : 'otherIn' }))
+          .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)),
+        things: withId(raw?.things).map((t) => ({
+          ...t,
+          name: str(t.name) || '?',
+          count: num(t.count, 1),
+          out: t.out && t.out.who ? t.out : undefined,
+          log: asList(t.log),
+        })),
+      });
+
+      const M = (id) => shared.members.find((m) => m.id === id);
+      const nameOf = (m) => (m ? `${m.first} ${m.last}`.trim() || '?' : '?');
+      const byName = (a, b) => a.last.localeCompare(b.last, LOCALE) || a.first.localeCompare(b.first, LOCALE);
+      const isIn = (m, day = today()) => (!m.left || m.left > day) && (!m.joined || m.joined <= day);
+      const active = () => shared.members.filter((m) => isIn(m)).sort(byName);
+      const ageOf = (m, day = today()) => (isDay(m.born) ? Number(day.slice(0, 4)) - Number(m.born.slice(0, 4)) - (day.slice(5) < m.born.slice(5) ? 1 : 0) : null);
+      const thisYear = () => new Date().getFullYear();
+      const euro = (n, digits = 2) =>
+        new Intl.NumberFormat(LOCALE, {
+          style: 'currency',
+          currency: str(shared.currency) || 'EUR',
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits,
+        }).format(n);
+      const money = (n, sign) => el('span', { className: `money ${n < 0 ? 'minus' : 'plus'}` }, `${sign && n > 0 ? '+' : ''}${euro(n).replace('-', '−')}`);
+      const feeOf = (m) => shared.fees.find((f) => f.id === m.fee);
+      const paidFor = (m, y) => isDay(m.paid[y]);
+      const owes = (y) => active().filter((m) => feeOf(m)?.amount > 0 && !paidFor(m, y) && (!m.joined || m.joined.slice(0, 4) <= String(y)));
+      const balanceOf = (a, day = '9999') =>
+        a.start +
+        sum(
+          shared.book.filter((b) => b.account === a.id && b.day <= day),
+          (b) => b.amount,
+        );
+      const total = (day) => sum(shared.accounts, (a) => balanceOf(a, day));
+      const tintOf = (id) =>
+        `g${
+          Math.max(
+            0,
+            shared.groups.findIndex((g) => g.id === id),
+          ) % 6
+        }`;
+      const face = (m) => el('span', { className: `face ${m.groups[0] ? tintOf(m.groups[0]) : 'g5'}`, 'aria-hidden': 'true' }, `${m.first[0] ?? ''}${m.last[0] ?? ''}`);
+      const club = () => str(shared.name) || T.clubName;
+      const dayBox = (day, tint = 'g0') =>
+        el('span', { className: `when ${tint}` }, el('b', {}, String(dateOf(day).getDate())), el('span', { className: 'xs' }, fmtDay(day, { month: 'short' })));
+      const kindTint = { meeting: 'g0', party: 'g2', sport: 'g1', work: 'g3' };
+      const memberPage = (id, tab = 'details') => ({ area: 'members', sub: at.area === 'members' ? at.sub : 'all', member: id, tab });
+      const datePage = (id, tab = 'about') => ({ area: 'dates', sub: at.area === 'dates' ? at.sub : 'next', date: id, tab });
+      const bar = (n) => el('div', { className: 't-meter' }, el('i', { style: `width:${Math.min(100, Math.max(0, n * 100))}%` }));
+      const setMember = (m, more, say) => save('members', { ...m, ...more }, say);
+      const setDate = (d, more, say) => save('dates', { ...d, ...more }, say);
+
+      // ---------------------------------------------------------------- overview
+      /** Birthdays that are round, and years in the club, in the next days. */
+      function honours(days = 31) {
+        const now = today();
+        const next = (day) => {
+          for (const y of [thisYear(), thisYear() + 1]) {
+            const d = `${y}-${day.slice(5) === '02-29' ? '02-28' : day.slice(5)}`;
+            if (d >= now) return d;
+          }
+          return now;
+        };
+        return active()
+          .flatMap((m) => {
+            const out = [];
+            if (isDay(m.born)) {
+              const d = next(m.born),
+                n = Number(d.slice(0, 4)) - Number(m.born.slice(0, 4));
+              if (n % 10 === 0 || n === 18 || n >= 75) out.push({ m, d, text: fill(T.turns, { n }), kind: 'birthday' });
+            }
+            if (isDay(m.joined)) {
+              const d = next(m.joined),
+                n = Number(d.slice(0, 4)) - Number(m.joined.slice(0, 4));
+              if ([10, 25, 40, 50, 60].includes(n)) out.push({ m, d, text: fill(T.since, { n }), kind: 'joined' });
+            }
+            return out;
+          })
+          .filter((h) => between(now, h.d) <= days)
+          .sort((a, b) => (a.d < b.d ? -1 : 1));
+      }
+      const openTasks = () =>
+        shared.dates
+          .flatMap((d) => d.tasks.filter((t) => !t.done).map((t) => ({ ...t, date: d })))
+          .sort((a, b) => ((a.due ?? a.date.day) < (b.due ?? b.date.day) ? -1 : 1));
+      const upcoming = () => shared.dates.filter((d) => d.day >= today());
+      const taskRow = (d, t) =>
+        row({
+          before: tick(t.done, t.text, () => setDate(d, { tasks: put(d.tasks, { id: t.id, done: t.done ? undefined : true }) })),
+          name: t.text,
+          sub: [t.who && nameOf(M(t.who)), at.date ? null : d.title].filter(Boolean).join(', '),
+          key: `t${t.id}`,
+          on: at.date ? (board.readOnly ? null : () => taskForm(d, t)) : () => go(datePage(d.id, 'tasks')),
+          end: t.due && !t.done && el('span', { className: t.due < today() ? 't-chip t-urgent' : 's t-muted' }, near(t.due)),
+        });
+      const dateRow = (d) =>
+        row({
+          sign: dayBox(d.day, kindTint[d.kind]),
+          name: d.title,
+          sub: [fmtDay(d.day, { weekday: 'short' }), d.time && fill(T.atPlace, { t: d.time }), d.place].filter(Boolean).join(', '),
+          key: d.id,
+          on: () => go(datePage(d.id)),
+          end: el('span', { className: 's t-muted' }, near(d.day)),
+        });
+      const back4 = () => shared.things.filter((t) => t.out?.until && t.out.until < today());
+      function homePage() {
+        const y = thisYear(),
+          due = owes(y),
+          tasks = openTasks(),
+          hon = honours();
+        return {
+          title: club(),
+          menu: () => [
+            {
+              label: T.settings,
+              ico: 'edit',
+              on: () =>
+                openForm({
+                  title: T.settings,
+                  value: { name: shared.name },
+                  fields: [{ k: 'name', label: T.name, max: 60 }],
+                  onsave: (v) => change((d) => ({ ...d, name: v.name || undefined })),
+                }),
+            },
+          ],
+          body: [
+            figs([
+              [active().length, T.nMembers],
+              [euro(total(today()), 0), T.moneyNow],
+              [
+                euro(
+                  sum(due, (m) => feeOf(m).amount),
+                  0,
+                ),
+                T.openFees,
+              ],
+              [tasks.length, T.nTasks],
+            ]),
+            el(
+              'div',
+              { className: 'cols' },
+              sect(
+                T.soon,
+                upcoming().length > 0 ? el('ul', { className: 'rows' }, upcoming().slice(0, 4).map(dateRow)) : none(T.noDates),
+                !board.readOnly && round('plus', T.newDate, () => dateForm()),
+              ),
+              sect(
+                T.toDo,
+                tasks.length > 0
+                  ? el(
+                      'ul',
+                      { className: 'rows' },
+                      tasks.slice(0, 5).map((t) => taskRow(t.date, t)),
+                    )
+                  : none(T.nothing),
+              ),
+              sect(
+                T.honours,
+                hon.length > 0
+                  ? el(
+                      'ul',
+                      { className: 'rows' },
+                      hon
+                        .slice(0, 5)
+                        .map((h) =>
+                          row({
+                            sign: h.kind === 'birthday' ? '🎂' : '🏅',
+                            name: nameOf(h.m),
+                            sub: h.text,
+                            key: `h${h.m.id}${h.kind}`,
+                            on: () => go(memberPage(h.m.id)),
+                            end: el('span', { className: 's t-muted' }, near(h.d)),
+                          }),
+                        ),
+                    )
+                  : none(T.nothing),
+              ),
+              back4().length > 0 && sect(T.overdue, el('ul', { className: 'rows' }, back4().map(thingRow))),
+            ),
+          ],
+        };
+      }
+
+      // ---------------------------------------------------------------- members
+      function memberForm(m) {
+        openForm({
+          title: m.id ? T.edit : T.newMember,
+          value: { joined: today(), ...m, fee: m.fee ?? (m.id ? '' : (shared.fees[0]?.id ?? '')) },
+          fields: [
+            { k: 'first', label: T.first, needed: true, half: true, max: 60 },
+            { k: 'last', label: T.last, half: true, max: 60 },
+            { k: 'born', label: T.born, type: 'date', half: true },
+            { k: 'joined', label: T.joined, type: 'date', half: true },
+            { k: 'phone', label: T.phone, half: true, max: 40 },
+            { k: 'fee', label: T.fee, type: 'select', half: true, options: [['', T.noFee], ...shared.fees.map((f) => [f.id, `${f.name}, ${euro(f.amount, 0)}`])] },
+            { k: 'street', label: T.street, max: 120 },
+            { k: 'note', label: T.note, type: 'area' },
+          ],
+          ondelete:
+            m.id &&
+            (() => {
+              go({ area: 'members', sub: 'all' }, { replace: true });
+              drop('members', m.id, fill(T.gone, { n: nameOf(m) }));
+            }),
+          onsave: (v) => {
+            const one = { groups: [], paid: {}, ...m, ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x || undefined])), last: v.last, id: m.id ?? newId() };
+            save('members', one, T.saved);
+            if (!m.id) go(memberPage(one.id));
+          },
+        });
+      }
+      function groupForm(g = {}) {
+        openForm({
+          title: g.id ? T.editGroup : T.newGroup,
+          value: g,
+          fields: [
+            { k: 'name', label: T.name, needed: true, max: 40 },
+            { k: 'lead', label: T.lead, type: 'select', options: [['', T.chooseLead], ...active().map((m) => [m.id, nameOf(m)])] },
+            { k: 'when', label: T.when, half: true, max: 60 },
+            { k: 'place', label: T.place, half: true, max: 60 },
+          ],
+          ondelete:
+            g.id &&
+            (() => {
+              go({ area: 'members', sub: 'all' }, { replace: true });
+              drop('groups', g.id, fill(T.gone, { n: g.name }));
+            }),
+          onsave: (v) => {
+            const one = { ...g, name: v.name, lead: v.lead || undefined, when: v.when || undefined, place: v.place || undefined, id: g.id ?? newId() };
+            save('groups', one);
+            if (!g.id) go({ area: 'members', sub: `g:${one.id}` });
+          },
+        });
+      }
+      const memberMenu = (m) => {
+        const y = thisYear();
+        return [
+          { label: T.edit, ico: 'edit', on: () => memberForm(m) },
+          {
+            label: T.groups,
+            items: [
+              ...shared.groups.map((g) => ({
+                label: g.name,
+                checked: m.groups.includes(g.id),
+                on: () => setMember(m, { groups: m.groups.includes(g.id) ? m.groups.filter((x) => x !== g.id) : [...m.groups, g.id] }),
+              })),
+              '-',
+              { label: T.newGroup, ico: 'plus', on: () => groupForm() },
+            ],
+          },
+          {
+            label: T.role,
+            items: [
+              { label: T.noRole, checked: !m.role, on: () => setMember(m, { role: undefined }) },
+              ...ROLES.map((r) => ({ label: T.roles[r], checked: m.role === r, on: () => setMember(m, { role: r }) })),
+            ],
+          },
+          {
+            label: T.fee,
+            hint: feeOf(m)?.name,
+            items: [
+              ...payItems(m, y),
+              '-',
+              ...shared.fees.map((f) => ({ label: f.name, hint: euro(f.amount, 0), checked: m.fee === f.id, on: () => setMember(m, { fee: f.id }) })),
+              { label: T.noFee, checked: !m.fee, on: () => setMember(m, { fee: undefined }) },
+            ],
+          },
+          { label: T.letter, ico: 'letter', items: Object.keys(T.letterKinds).map((k) => ({ label: T.letterKinds[k], on: () => letter(m, k) })) },
+          '-',
+          isIn(m)
+            ? { label: T.leaves, danger: true, on: () => setMember(m, { left: today() }, fill(T.hasLeft, { n: nameOf(m) })) }
+            : { label: T.returns, on: () => setMember(m, { left: undefined }, fill(T.isBack, { n: nameOf(m) })) },
+        ];
+      };
+      const memberRow = (m) =>
+        row({
+          sign: face(m),
+          name: nameOf(m),
+          sub: [
+            m.role && T.roles[m.role],
+            m.groups
+              .map((g) => shared.groups.find((x) => x.id === g)?.name)
+              .filter(Boolean)
+              .join(', '),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          key: m.id,
+          on: () => go(memberPage(m.id)),
+          end: el('span', { className: 's t-muted' }, m.left ? fmtDay(m.left, { year: 'numeric' }) : ageOf(m) === null ? '' : String(ageOf(m))),
+        });
+      function letter(m, kind) {
+        const board1 = shared.members.find((x) => x.role === (kind === 'remind' ? 'treasurer' : 'chair') && isIn(x));
+        const text = [
+          fill(T.dear, { n: m.first }),
+          '',
+          fill(T.texts[kind], { c: club(), y: thisYear(), fee: euro(feeOf(m)?.amount ?? 0), since: isDay(m.joined) ? fmtFull(m.joined) : '…' }),
+          '',
+          fill(T.yours, { w: board1 ? nameOf(board1) : '', c: club() }),
+        ].join('\n');
+        const area = el('textarea', { className: 't-field', rows: 14, style: 'width:100%; line-height:1.5', value: text, 'aria-label': T.letterKinds[kind] });
+        openWindow({ title: T.letterKinds[kind], wide: true, body: [el('p', { className: 's t-muted' }, T.letterHint), area] });
+        area.focus();
+        area.setSelectionRange(0, 0);
+      }
+      function membersPage() {
+        if (at.member) return memberView();
+        const add = !board.readOnly && button(T.member, () => memberForm({ groups: at.sub?.startsWith('g:') ? [at.sub.slice(2)] : [] }), { ico: 'plus', primary: true });
+        if (at.sub === 'figures') return memberFigures();
+        if (at.sub === 'board')
+          return { title: T.board, body: el('ul', { className: 'rows' }, ROLES.flatMap((r) => active().filter((m) => m.role === r)).map(memberRow)) };
+        if (at.sub === 'former')
+          return {
+            title: T.former,
+            body: el(
+              'ul',
+              { className: 'rows' },
+              shared.members
+                .filter((m) => !isIn(m))
+                .sort(byName)
+                .map(memberRow),
+            ),
+          };
+        const g = shared.groups.find((x) => `g:${x.id}` === at.sub);
+        if (g) {
+          const list = active().filter((m) => m.groups.includes(g.id));
+          return {
+            title: g.name,
+            actions: add,
+            menu: () => [
+              { label: T.editGroup, ico: 'edit', on: () => groupForm(g) },
+              {
+                label: T.member,
+                ico: 'plus',
+                items: [
+                  ...byKey(
+                    active().filter((m) => !m.groups.includes(g.id)),
+                    (m) => (m.last[0] ?? '?').toUpperCase(),
+                  ),
+                ].map(([l, ms]) => ({ label: l, items: ms.map((m) => ({ label: nameOf(m), on: () => setMember(m, { groups: [...m.groups, g.id] }, T.saved) })) })),
+              },
+              { label: T.newGroup, on: () => groupForm() },
+            ],
+            body: [
+              facts([
+                [T.lead, g.lead && nameOf(M(g.lead))],
+                [T.when, g.when],
+                [T.place, g.place],
+                [T.members, String(list.length)],
+              ]),
+              el('ul', { className: 'rows' }, list.map(memberRow)),
+            ],
+          };
+        }
+        return {
+          title: T.members,
+          actions: add,
+          menu: () => [{ label: T.newGroup, ico: 'plus', on: () => groupForm() }],
+          body:
+            active().length === 0
+              ? none(T.noMembers)
+              : [...byKey(active(), (m) => (m.last[0] ?? '?').toUpperCase())].map(([l, list]) => sect(l, el('ul', { className: 'rows' }, list.map(memberRow)))),
+        };
+      }
+      function memberView() {
+        const m = M(at.member);
+        if (!m) {
+          at = { area: 'members', sub: 'all' };
+          return membersPage();
+        }
+        const tab = ['details', 'fees', 'history'].includes(at.tab) ? at.tab : 'details';
+        const page = {
+          title: nameOf(m),
+          deep: true,
+          crumbs: [{ label: T.members, to: { area: 'members', sub: at.sub ?? 'all' } }],
+          tab,
+          tabs: [
+            { id: 'details', label: T.details },
+            { id: 'fees', label: T.feesOf },
+            { id: 'history', label: T.history },
+          ],
+          menu: () => memberMenu(m),
+        };
+        if (tab === 'details')
+          page.body = [
+            facts([
+              [T.role, m.role && T.roles[m.role]],
+              [T.born, isDay(m.born) && `${fmtFull(m.born)}, ${fill(T.years, { n: ageOf(m) })}`],
+              [T.joined, isDay(m.joined) && fmtFull(m.joined)],
+              [T.left, isDay(m.left) && fmtFull(m.left)],
+              [T.phone, m.phone],
+              [T.street, m.street],
+              [T.fee, feeOf(m) && `${feeOf(m).name}, ${euro(feeOf(m).amount, 0)} ${T.perYear}`],
+              [T.note, m.note],
+            ]),
+            sect(
+              T.groups,
+              el(
+                'div',
+                { className: 'chips' },
+                shared.groups.map((g) =>
+                  chip(
+                    g.name,
+                    m.groups.includes(g.id),
+                    () => setMember(m, { groups: m.groups.includes(g.id) ? m.groups.filter((x) => x !== g.id) : [...m.groups, g.id] }),
+                    { disabled: board.readOnly },
+                  ),
+                ),
+              ),
+            ),
+          ];
+        else if (tab === 'fees') {
+          const y = thisYear(),
+            first = Math.max(y - 9, Math.min(y, ...yearsOf()), Number(str(m.joined).slice(0, 4)) || 0);
+          page.body = el(
+            'ul',
+            { className: 'rows' },
+            Array.from({ length: y - first + 1 }, (_, i) => y - i).map((year) =>
+              row({
+                name: String(year),
+                sub: paidFor(m, year) ? fill(T.paidOn, { d: fmtDay(m.paid[year]) }) : feeOf(m) ? euro(feeOf(m).amount) : T.noFee,
+                key: `y${year}`,
+                end: el('span', { className: paidFor(m, year) ? 't-chip' : 't-chip t-warn' }, paidFor(m, year) ? T.paid : T.notPaid),
+                after: !board.readOnly && feeOf(m) && round('more', T.fee, (e) => openMenu(e.currentTarget, payItems(m, year)), { 'data-k': `pay${year}` }),
+              }),
+            ),
+          );
+        } else {
+          const events = [
+            ...(isDay(m.joined) ? [[m.joined, T.joined, null]] : []),
+            ...(isDay(m.left) ? [[m.left, T.left, null]] : []),
+            ...shared.dates.filter((d) => d.answers[m.id] === 'yes' && d.day <= today()).map((d) => [d.day, d.title, () => go(datePage(d.id))]),
+            ...shared.dates.flatMap((d) =>
+              d.tasks.filter((t) => t.who === m.id).map((t) => [t.due ?? d.day, `${t.done ? '✓ ' : ''}${t.text}`, () => go(datePage(d.id, 'tasks'))]),
+            ),
+            ...shared.things.flatMap((t) => [
+              ...(t.out?.who === nameOf(m) ? [[t.out.since, `${T.lent}: ${t.name}`, null]] : []),
+              ...t.log.filter((l) => l.who === nameOf(m)).map((l) => [l.since, `${T.lent}: ${t.name}`, null]),
+            ]),
+          ].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+          page.body = el(
+            'ul',
+            { className: 'rows' },
+            events.map(([d, text, on], i) => row({ sign: dayBox(d, 'g5'), name: text, sub: fmtDay(d, { year: 'numeric' }), key: `e${i}`, on })),
+          );
+        }
+        return page;
+      }
+      function memberFigures() {
+        const list = active(),
+          ages = list.map((m) => ageOf(m)).filter((n) => n !== null);
+        const edges = [10, 18, 30, 50, 65, 200],
+          bands = edges.map((e, i) => ages.filter((a) => a < e && a >= (edges[i - 1] ?? 0)).length);
+        const top = Math.max(1, ...bands);
+        const y = thisYear(),
+          ys = Array.from({ length: 8 }, (_, i) => y - 7 + i);
+        const inn = ys.map((x) => shared.members.filter((m) => str(m.joined).startsWith(String(x))).length),
+          out = ys.map((x) => shared.members.filter((m) => str(m.left).startsWith(String(x))).length);
+        const big = Math.max(1, ...inn, ...out),
+          H = 60;
+        const groups = shared.groups.map((g) => [g, list.filter((m) => m.groups.includes(g.id)).length]);
+        return {
+          title: T.figures,
+          body: [
+            figs([
+              [list.length, T.nMembers],
+              ages.length > 0 && [Math.round(sum(ages, (n) => n) / ages.length), T.avgAge],
+              [inn.at(-1), `${T.came}, ${y}`],
+              [out.at(-1), `${T.went}, ${y}`],
+            ]),
+            el(
+              'div',
+              { className: 'cols' },
+              sect(
+                T.ages,
+                el(
+                  'div',
+                  { className: 'bars' },
+                  bands.map((n, i) => [el('span', {}, T.ageBands[i]), bar(n / top), el('b', {}, String(n))]),
+                ),
+              ),
+              sect(
+                T.byGroup,
+                el(
+                  'div',
+                  { className: 'bars' },
+                  groups.map(([g, n]) => [
+                    link(g.name, () => go({ area: 'members', sub: `g:${g.id}` }), { style: 'color:inherit; font-weight:500' }),
+                    bar(n / Math.max(1, ...groups.map((x) => x[1]))),
+                    el('b', {}, String(n)),
+                  ]),
+                ),
+              ),
+            ),
+            sect(
+              T.joins,
+              svg(
+                'svg',
+                { class: 'joins', viewBox: '0 0 480 160', role: 'img', 'aria-label': T.joins },
+                svg('line', { class: 'rule', x1: 0, x2: 480, y1: 72, y2: 72 }),
+                ys.map((x, i) => [
+                  svg('rect', { class: 'in', x: i * 60 + 12, width: 36, y: 72 - (inn[i] / big) * H, height: (inn[i] / big) * H, rx: 3 }),
+                  svg('rect', { class: 'gone', x: i * 60 + 12, width: 36, y: 72, height: (out[i] / big) * H, rx: 3 }),
+                  inn[i] > 0 && svg('text', { x: i * 60 + 30, y: 68 - (inn[i] / big) * H, 'text-anchor': 'middle' }, `+${inn[i]}`),
+                  out[i] > 0 && svg('text', { x: i * 60 + 30, y: 84 + (out[i] / big) * H, 'text-anchor': 'middle' }, `−${out[i]}`),
+                  svg('text', { x: i * 60 + 30, y: 156, 'text-anchor': 'middle' }, x),
+                ]),
+              ),
+            ),
+          ],
+        };
+      }
+
+      // ---------------------------------------------------------------- dates, tasks and minutes
+      function dateForm(d = { day: today() }) {
+        openForm({
+          title: d.id ? T.edit : T.newDate,
+          value: { ...d, group: d.group ?? '' },
+          fields: [
+            { k: 'title', label: T.title, needed: true, max: 100 },
+            { k: 'day', label: T.day, type: 'date', needed: true, half: true },
+            { k: 'time', label: T.time, type: 'time', half: true },
+            { k: 'place', label: T.place, max: 80, list: [...new Set(shared.dates.map((x) => x.place).filter(Boolean))] },
+            { k: 'kind', label: T.kind, type: 'select', half: true, options: KINDS.map((k) => [k, T.kinds[k]]) },
+            { k: 'group', label: T.forWhom, type: 'select', half: true, options: [['', T.everybody], ['board', T.board], ...shared.groups.map((g) => [g.id, g.name])] },
+            { k: 'note', label: T.about, type: 'area' },
+          ],
+          ondelete:
+            d.id &&
+            (() => {
+              go({ area: 'dates', sub: 'next' }, { replace: true });
+              drop('dates', d.id, fill(T.gone, { n: d.title }));
+            }),
+          onsave: (v) => {
+            if (!isDay(v.day)) return `${T.day}: ${F.needed}`;
+            const one = {
+              answers: {},
+              tasks: [],
+              points: [],
+              ...d,
+              ...v,
+              time: v.time || undefined,
+              place: v.place || undefined,
+              group: v.group || undefined,
+              note: v.note || undefined,
+              id: d.id ?? newId(),
+            };
+            save('dates', one, T.saved);
+            if (!d.id) go(datePage(one.id));
+            return undefined;
+          },
+        });
+      }
+      function taskForm(d, t = {}) {
+        openForm({
+          title: t.id ? T.task : T.newTask,
+          value: { ...t, who: t.who ?? '' },
+          fields: [
+            { k: 'text', label: T.task, needed: true, max: 200 },
+            { k: 'who', label: T.by, type: 'select', half: true, options: [['', T.nobody], ...active().map((m) => [m.id, nameOf(m)])] },
+            { k: 'due', label: T.due, type: 'date', half: true },
+          ],
+          ondelete: t.id && (() => setDate(d, { tasks: without(d.tasks, t.id) }, fill(T.gone, { n: t.text }))),
+          onsave: (v) => {
+            const now = shared.dates.find((x) => x.id === d.id) ?? d;
+            setDate(now, { tasks: put(now.tasks, { ...t, text: v.text, who: v.who || undefined, due: v.due || undefined, id: t.id ?? newId() }) });
+          },
+        });
+      }
+      const invited = (d) => active().filter((m) => (!d.group ? true : d.group === 'board' ? m.role && m.role !== 'coach' : m.groups.includes(d.group)));
+      const kindMenu = [
+        [7, 'inWeek'],
+        [14, 'in2Weeks'],
+        [28, 'in4Weeks'],
+        [364, 'inYear'],
+      ];
+      const dateMenu = (d) => [
+        { label: T.edit, ico: 'edit', on: () => dateForm(d) },
+        { label: T.newTask, ico: 'check', on: () => taskForm(d) },
+        {
+          label: T.copyNext,
+          ico: 'cal',
+          items: kindMenu.map(([n, k]) => ({
+            label: T[k],
+            hint: fmtDay(plus(d.day, n)),
+            on: () => {
+              const c = {
+                ...d,
+                id: newId(),
+                day: plus(d.day, n),
+                answers: {},
+                tasks: [],
+                points: d.points.map((p) => ({ id: newId(), title: p.title })),
+                writer: undefined,
+              };
+              save('dates', c, fill(T.copied, { d: fmtDay(c.day) }));
+              go(datePage(c.id));
+            },
+          })),
+        },
+        '-',
+        {
+          label: F.remove,
+          ico: 'trash',
+          danger: true,
+          on: () => {
+            go({ area: 'dates', sub: 'next' }, { replace: true });
+            drop('dates', d.id, fill(T.gone, { n: d.title }));
+          },
+        },
+      ];
+      let monthShown = null;
+      function datesPage() {
+        if (at.date) return dateView();
+        const add = !board.readOnly && button(T.date, () => dateForm(), { ico: 'plus', primary: true });
+        if (at.sub === 'month') {
+          const m = monthShown ?? today().slice(0, 7),
+            first = `${m}-01`,
+            start = plus(first, -((dateOf(first).getDay() + 6) % 7));
+          const move = (n) => {
+            const d = dateOf(first);
+            d.setMonth(d.getMonth() + n);
+            monthShown = iso(d).slice(0, 7);
+            render();
+          };
+          return {
+            title: fmtDay(first, { month: 'long', year: 'numeric' }),
+            actions: [round('back', T.past, () => move(-1), { 'data-k': 'm-' }), round('into', T.next, () => move(1), { 'data-k': 'm+' }), add],
+            body: el(
+              'div',
+              { className: 'month' },
+              Array.from({ length: 7 }, (_, i) => el('span', { className: 'wd' }, fmtDay(plus(start, i), { weekday: 'short' }))),
+              Array.from({ length: plus(start, 35).slice(0, 7) === m ? 42 : 35 }, (_, i) => plus(start, i)).map((day) => {
+                const list = shared.dates.filter((d) => d.day === day);
+                return el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: `d${day.slice(0, 7) !== m ? ' out' : ''}${day === today() ? ' now' : ''}`,
+                    'data-k': `d${day}`,
+                    'aria-label': [fmtDay(day, { day: 'numeric', month: 'long' }), ...list.map((d) => d.title)].join(', '),
+                    onclick: (e) => {
+                      if (list.length === 1) go(datePage(list[0].id));
+                      else if (list.length > 1)
+                        openMenu(
+                          e.currentTarget,
+                          list.map((d) => ({ label: d.title, hint: d.time, on: () => go(datePage(d.id)) })),
+                        );
+                      else if (!board.readOnly) dateForm({ day });
+                    },
+                  },
+                  el('span', {}, String(dateOf(day).getDate())),
+                  list.slice(0, 3).map((d) => el('span', { className: `ev ${kindTint[d.kind]}` }, d.title)),
+                );
+              }),
+            ),
+          };
+        }
+        if (at.sub === 'past') {
+          const list = shared.dates.filter((d) => d.day < today()).reverse();
+          return {
+            title: T.past,
+            body:
+              list.length === 0 ? none(T.noDates) : [...byKey(list, (d) => d.day.slice(0, 4))].map(([y, l]) => sect(y, el('ul', { className: 'rows' }, l.map(dateRow)))),
+          };
+        }
+        if (at.sub === 'decisions') {
+          const list = [...shared.dates].reverse().flatMap((d) => d.points.filter((p) => p.decided).map((p) => ({ d, p })));
+          return {
+            title: T.decisions,
+            body:
+              list.length === 0
+                ? none(T.noDecisions)
+                : el(
+                    'ul',
+                    { className: 'rows' },
+                    list.map(({ d, p }) =>
+                      row({
+                        sign: dayBox(d.day),
+                        name: p.decided,
+                        sub: [d.title, p.title, p.vote && fill(T.votes, { a: p.vote[0], b: p.vote[1], c: p.vote[2] })].filter(Boolean).join(' · '),
+                        key: p.id,
+                        on: () => go({ ...datePage(d.id, 'minutes'), part: 'read' }),
+                      }),
+                    ),
+                  ),
+          };
+        }
+        if (at.sub === 'tasks') {
+          const list = openTasks();
+          return {
+            title: T.tasks,
+            body:
+              list.length === 0
+                ? none(T.noTasks)
+                : [...byKey(list, (t) => t.who ?? '')].map(([who, l]) =>
+                    sect(
+                      who ? nameOf(M(who)) : T.nobody,
+                      el(
+                        'ul',
+                        { className: 'rows' },
+                        l.map((t) => taskRow(t.date, t)),
+                      ),
+                    ),
+                  ),
+          };
+        }
+        return {
+          title: T.dates,
+          actions: add,
+          body:
+            upcoming().length === 0
+              ? none(T.noDates)
+              : [...byKey(upcoming(), (d) => d.day.slice(0, 7))].map(([m, l]) =>
+                  sect(fmtDay(`${m}-01`, { month: 'long', year: 'numeric' }), el('ul', { className: 'rows' }, l.map(dateRow))),
+                ),
+        };
+      }
+      function dateView() {
+        const d = shared.dates.find((x) => x.id === at.date);
+        if (!d) {
+          at = { area: 'dates', sub: 'next' };
+          return datesPage();
+        }
+        const list = invited(d),
+          says = (v) => list.filter((m) => d.answers[m.id] === v);
+        const tab = ['about', 'who', 'tasks', 'minutes'].includes(at.tab) ? at.tab : 'about';
+        const page = {
+          title: d.title,
+          deep: true,
+          crumbs: [{ label: T.dates, to: { area: 'dates', sub: at.sub ?? 'next' } }],
+          tab,
+          tabs: [
+            { id: 'about', label: T.about },
+            { id: 'who', label: T.who, n: says('yes').length || null },
+            { id: 'tasks', label: T.tasks, n: d.tasks.filter((t) => !t.done).length || null },
+            { id: 'minutes', label: T.minutes },
+          ],
+          menu: () => dateMenu(d),
+        };
+        if (tab === 'about')
+          page.body = [
+            facts([
+              [T.when, `${fmtDay(d.day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${d.time ? `, ${d.time}` : ''}`],
+              [T.place, d.place],
+              [T.kind, T.kinds[d.kind]],
+              [T.forWhom, !d.group ? T.everybody : d.group === 'board' ? T.board : shared.groups.find((g) => g.id === d.group)?.name],
+            ]),
+            d.note && el('p', { className: 'prose' }, d.note),
+            figs([
+              [says('yes').length, fill(T.comes, { n: '' }).trim()],
+              [says('no').length, fill(T.comeNot, { n: '' }).trim()],
+              [list.length - Object.keys(d.answers).filter((id) => list.some((m) => m.id === id)).length, fill(T.open, { n: '' }).trim()],
+            ]),
+            d.tasks.some((t) => !t.done) &&
+              sect(
+                T.toDo,
+                el(
+                  'ul',
+                  { className: 'rows' },
+                  d.tasks.filter((t) => !t.done).map((t) => taskRow(d, t)),
+                ),
+              ),
+          ];
+        else if (tab === 'who') {
+          const set = (m, v) => setDate(d, { answers: { ...d.answers, [m.id]: d.answers[m.id] === v ? undefined : v } });
+          page.body = [
+            el(
+              'p',
+              { className: 's t-muted' },
+              [
+                fill(T.comes, { n: says('yes').length }),
+                fill(T.comeNot, { n: says('no').length }),
+                says('maybe').length > 0 && fill(T.maybe, { n: says('maybe').length }),
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            ),
+            !board.readOnly &&
+              list.some((m) => !d.answers[m.id]) &&
+              el(
+                'div',
+                { className: 'bar' },
+                button(T.askRest, () =>
+                  setDate(
+                    d,
+                    { answers: { ...Object.fromEntries(list.map((m) => [m.id, 'yes'])), ...Object.fromEntries(Object.entries(d.answers).filter(([, v]) => v)) } },
+                    T.saved,
+                  ),
+                ),
+              ),
+            el(
+              'ul',
+              { className: 'rows' },
+              list.map((m) =>
+                row({
+                  sign: face(m),
+                  name: nameOf(m),
+                  key: m.id,
+                  on: () => go(memberPage(m.id)),
+                  after: el(
+                    'div',
+                    { className: 'answers', role: 'group', 'aria-label': nameOf(m) },
+                    [
+                      ['yes', 'check', T.yes],
+                      ['maybe', null, T.unsure],
+                      ['no', 'x', T.no],
+                    ].map(([v, ico, label]) =>
+                      el(
+                        'button',
+                        {
+                          type: 'button',
+                          className: v,
+                          'aria-pressed': String(d.answers[m.id] === v),
+                          'aria-label': label,
+                          title: label,
+                          'data-k': `${v}${m.id}`,
+                          disabled: board.readOnly,
+                          onclick: () => set(m, v),
+                        },
+                        ico ? icon(ico) : '?',
+                      ),
+                    ),
+                  ),
+                }),
+              ),
+            ),
+          ];
+        } else if (tab === 'tasks')
+          page.body = [
+            d.tasks.length === 0
+              ? none(T.noTasks)
+              : el(
+                  'ul',
+                  { className: 'rows' },
+                  [...d.tasks].sort((a, b) => Number(a.done ?? 0) - Number(b.done ?? 0)).map((t) => taskRow(d, t)),
+                ),
+            !board.readOnly &&
+              el(
+                'div',
+                { className: 'bar' },
+                button(T.newTask, () => taskForm(d), { ico: 'plus' }),
+              ),
+          ];
+        else minutes(d, page);
+        return page;
+      }
+      function minutes(d, page) {
+        const part = at.part === 'read' || board.readOnly ? 'read' : at.part === 'present' ? 'present' : 'agenda';
+        page.parts = [
+          { id: 'agenda', label: T.agenda },
+          { id: 'present', label: T.present },
+          { id: 'read', label: T.readIt },
+        ];
+        page.part = part;
+        const setPoint = (p, more) => {
+          const now = shared.dates.find((x) => x.id === d.id);
+          setDate(now, { points: put(now.points, { id: p.id, ...more }) });
+        };
+        const pointForm = (p = {}) =>
+          openForm({
+            title: p.id ? T.point : T.newPoint,
+            value: p,
+            fields: [{ k: 'title', label: T.title, needed: true, max: 160 }],
+            onsave: (v) => {
+              const now = shared.dates.find((x) => x.id === d.id);
+              setDate(now, { points: put(now.points, { ...p, id: p.id ?? newId(), title: v.title }) });
+            },
+          });
+        const usual = () => setDate(d, { points: [...d.points, ...T.usual.map((title) => ({ id: newId(), title }))] });
+        if (part === 'agenda') {
+          const shift = (i, by) => {
+            const l = [...d.points];
+            [l[i], l[i + by]] = [l[i + by], l[i]];
+            setDate(d, { points: l });
+          };
+          page.body = [
+            d.points.length === 0
+              ? none(T.noPoints, el('div', { className: 'bar', style: 'margin-top:10px' }, button(T.standard, usual, { primary: true })))
+              : el(
+                  'div',
+                  {},
+                  d.points.map((p, i) =>
+                    el(
+                      'div',
+                      { className: 'point' },
+                      el(
+                        'div',
+                        { className: 'bar', style: 'flex-wrap:nowrap' },
+                        el('b', { className: 't-muted' }, `${i + 1}`),
+                        el('b', { className: 'grow' }, p.title),
+                        round(
+                          'more',
+                          F.more,
+                          (e) =>
+                            openMenu(e.currentTarget, [
+                              { label: T.edit, ico: 'edit', on: () => pointForm(p) },
+                              {
+                                label: T.vote,
+                                items: [
+                                  {
+                                    label: T.addVote,
+                                    checked: Boolean(p.vote),
+                                    on: () =>
+                                      setPoint(p, {
+                                        vote: p.vote ? undefined : [Object.values(d.answers).filter((v) => v === 'yes').length, 0, 0],
+                                        decided: p.decided ?? p.title,
+                                      }),
+                                  },
+                                  { label: T.withdraw, off: !p.decided, on: () => setPoint(p, { vote: undefined, decided: undefined }) },
+                                ],
+                              },
+                              { label: T.taskFrom, ico: 'check', on: () => taskForm(d, { text: p.title }) },
+                              '-',
+                              { label: T.up, off: i === 0, on: () => shift(i, -1) },
+                              { label: T.down, off: i === d.points.length - 1, on: () => shift(i, 1) },
+                              '-',
+                              { label: F.remove, ico: 'trash', danger: true, on: () => setDate(d, { points: without(d.points, p.id) }, fill(T.gone, { n: p.title })) },
+                            ]),
+                          { 'data-k': `p${p.id}` },
+                        ),
+                      ),
+                      el('textarea', {
+                        className: 't-field',
+                        placeholder: T.whatWasSaid,
+                        'aria-label': `${p.title}: ${T.whatWasSaid}`,
+                        'data-k': `text${p.id}`,
+                        value: p.text ?? '',
+                        maxLength: 6000,
+                        onchange: (e) => setPoint(p, { text: e.currentTarget.value.trim() || undefined }),
+                      }),
+                      p.decided !== undefined &&
+                        el('input', {
+                          className: 't-field',
+                          'aria-label': T.decision,
+                          'data-k': `dec${p.id}`,
+                          value: p.decided,
+                          maxLength: 300,
+                          onchange: (e) => setPoint(p, { decided: e.currentTarget.value.trim() || p.title }),
+                        }),
+                      p.vote &&
+                        el(
+                          'div',
+                          { className: 'vote' },
+                          [T.voteYes, T.voteNo, T.voteOut].map((label, k) =>
+                            el(
+                              'label',
+                              {},
+                              label,
+                              el('input', {
+                                className: 't-field',
+                                inputMode: 'numeric',
+                                'data-k': `v${k}${p.id}`,
+                                value: String(p.vote[k] ?? 0),
+                                onchange: (e) => {
+                                  const v = [...p.vote];
+                                  v[k] = Math.max(0, Math.round(readNum(e.currentTarget.value) ?? 0));
+                                  setPoint(p, { vote: v });
+                                },
+                              }),
+                            ),
+                          ),
+                        ),
+                    ),
+                  ),
+                ),
+            el(
+              'div',
+              { className: 'bar' },
+              button(T.newPoint, () => pointForm(), { ico: 'plus' }),
+            ),
+          ];
+        } else if (part === 'present') {
+          const here = invited(d);
+          page.body = [
+            el(
+              'div',
+              { className: 'chips' },
+              here.map((m) =>
+                chip(nameOf(m), d.answers[m.id] === 'yes', () => setDate(d, { answers: { ...d.answers, [m.id]: d.answers[m.id] === 'yes' ? 'no' : 'yes' } }), {
+                  'data-k': `h${m.id}`,
+                }),
+              ),
+            ),
+            el(
+              'div',
+              { className: 'form', style: 'max-width:420px' },
+              el(
+                'label',
+                { className: 'half' },
+                el('span', { className: 'lab' }, T.from),
+                el('input', {
+                  type: 'time',
+                  className: 't-field',
+                  'data-k': 'from',
+                  value: d.from ?? d.time ?? '',
+                  onchange: (e) => setDate(d, { from: e.currentTarget.value || undefined }),
+                }),
+              ),
+              el(
+                'label',
+                { className: 'half' },
+                el('span', { className: 'lab' }, T.to),
+                el('input', {
+                  type: 'time',
+                  className: 't-field',
+                  'data-k': 'to',
+                  value: d.to ?? '',
+                  onchange: (e) => setDate(d, { to: e.currentTarget.value || undefined }),
+                }),
+              ),
+              el(
+                'label',
+                {},
+                el('span', { className: 'lab' }, T.writer),
+                el(
+                  'select',
+                  { className: 't-field', 'data-k': 'writer', onchange: (e) => setDate(d, { writer: e.currentTarget.value || undefined }) },
+                  el('option', { value: '' }, '–'),
+                  here.map((m) => el('option', { value: m.id, selected: d.writer === m.id }, nameOf(m))),
+                ),
+              ),
+            ),
+          ];
+        } else {
+          const lines = asText(d);
+          const copy =
+            d.points.length > 0 &&
+            button(T.asText, () => {
+              const area = el('textarea', { className: 't-field', readOnly: true, rows: 18, style: 'width:100%', value: lines, 'aria-label': T.minutes });
+              openWindow({ title: fill(T.minutesOf, { t: d.title }), wide: true, body: area });
+              area.focus();
+              area.select();
+            });
+          page.body =
+            d.points.length === 0
+              ? none(T.noPoints)
+              : el(
+                  'div',
+                  { className: 'paper' },
+                  el('p', { className: 't-lead' }, fill(T.minutesOf, { t: d.title })),
+                  el('p', { className: 't-muted' }, headOf(d)),
+                  d.points.map((p, i) => [
+                    el('h3', {}, `${i + 1}. ${p.title}`),
+                    p.text && el('p', {}, p.text),
+                    p.decided &&
+                      el(
+                        'p',
+                        { className: 'decided' },
+                        fill(T.isDecided, { t: p.decided }),
+                        p.vote && el('span', { className: 's t-muted', style: 'display:block' }, fill(T.votes, { a: p.vote[0], b: p.vote[1], c: p.vote[2] })),
+                      ),
+                  ]),
+                  d.tasks.length > 0 && [
+                    el('h3', {}, T.tasks),
+                    el(
+                      'ul',
+                      { className: 'rows' },
+                      d.tasks.map((t) => taskRow(d, t)),
+                    ),
+                  ],
+                  el('div', { className: 'bar', style: 'margin-top:14px' }, copy),
+                );
+        }
+      }
+      const headOf = (d) =>
+        [
+          `${fmtDay(d.day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${(d.from ?? d.time) ? `, ${d.from ?? d.time}${d.to ? `–${d.to}` : ''}` : ''}${d.place ? `, ${d.place}` : ''}`,
+          `${T.present}: ${
+            invited(d)
+              .filter((m) => d.answers[m.id] === 'yes')
+              .map(nameOf)
+              .join(', ') || '–'
+          }`,
+          d.writer && `${T.writer}: ${nameOf(M(d.writer))}`,
+        ]
+          .filter(Boolean)
+          .join('\n');
+      const asText = (d) =>
+        [
+          fill(T.minutesOf, { t: d.title }),
+          headOf(d),
+          '',
+          ...d.points.flatMap((p, i) => [
+            `${i + 1}. ${p.title}`,
+            ...(p.text ? [p.text] : []),
+            ...(p.decided ? [`${fill(T.isDecided, { t: p.decided })}${p.vote ? ` (${fill(T.votes, { a: p.vote[0], b: p.vote[1], c: p.vote[2] })})` : ''}`] : []),
+            '',
+          ]),
+          ...(d.tasks.length > 0 ? [T.tasks, ...d.tasks.map((t) => `– ${t.text}${t.who ? ` (${nameOf(M(t.who))}${t.due ? `, ${fmtDay(t.due)}` : ''})` : ''}`)] : []),
+        ].join('\n');
+
+      // ---------------------------------------------------------------- money
+      function payItems(m, y) {
+        const f = feeOf(m);
+        if (!f) return [];
+        return paidFor(m, y)
+          ? [
+              {
+                label: T.unpay,
+                on: () => {
+                  const old = shared;
+                  change(
+                    (d) => ({
+                      ...d,
+                      members: d.members.map((x) => (x.id === m.id ? { ...x, paid: { ...x.paid, [y]: undefined } } : x)),
+                      book: d.book.filter((b) => !(b.member === m.id && b.year === y && b.cat === 'fees')),
+                    }),
+                    { say: T.saved, undo: (d) => ({ ...d, members: old.members, book: old.book }) },
+                  );
+                },
+              },
+            ]
+          : shared.accounts.map((a) => ({ label: fill(T.payTo, { a: a.name }), hint: euro(f.amount, 0), on: () => pay(m, y, a) }));
+      }
+      /** A fee that came is a tick at the member and a booking in the cash book, as one change. */
+      function pay(m, y, a) {
+        const id = newId();
+        change(
+          (d) => ({
+            ...d,
+            members: d.members.map((x) => (x.id === m.id ? { ...x, paid: { ...x.paid, [y]: today() } } : x)),
+            book: [...d.book, { id, day: today(), text: fill(T.feeOf, { y, n: nameOf(m) }), amount: feeOf(m).amount, cat: 'fees', account: a.id, member: m.id, year: y }],
+          }),
+          {
+            say: `${nameOf(m)}: ${T.paid}`,
+            undo: (d) => ({ ...d, members: d.members.map((x) => (x.id === m.id ? { ...x, paid: { ...x.paid, [y]: undefined } } : x)), book: without(d.book, id) }),
+          },
+        );
+      }
+      function bookForm(b) {
+        const out = b.amount < 0 || b.out;
+        openForm({
+          title: b.id ? T.booking : out ? T.newOut : T.newIn,
+          value: { day: today(), account: shared.accounts[0].id, ...b, amount: b.amount === undefined ? undefined : Math.abs(b.amount) },
+          fields: [
+            { k: 'amount', label: `${T.amount} (€)`, type: 'number', needed: true, half: true },
+            { k: 'day', label: T.day, type: 'date', needed: true, half: true },
+            { k: 'text', label: T.text, needed: true, max: 160, list: [...new Set(shared.book.filter((x) => x.cat !== 'fees').map((x) => x.text))].slice(-60) },
+            {
+              k: 'cat',
+              label: T.cat,
+              type: 'select',
+              half: true,
+              options: Object.keys(CATS)
+                .filter((c) => CATS[c] === (out ? -1 : 1))
+                .map((c) => [c, T.cats[c]]),
+            },
+            { k: 'account', label: T.account, type: 'select', half: true, options: shared.accounts.map((a) => [a.id, a.name]) },
+          ],
+          ondelete: b.id && (() => drop('book', b.id, fill(T.gone, { n: b.text }))),
+          onsave: (v) => {
+            if (!isDay(v.day)) return `${T.day}: ${F.needed}`;
+            save('book', { ...b, out: undefined, ...v, amount: (Math.round(Math.abs(v.amount) * 100) / 100) * (out ? -1 : 1), id: b.id ?? newId() }, T.saved);
+            return undefined;
+          },
+        });
+      }
+      function moveForm() {
+        const o = shared.accounts.map((a) => [a.id, `${a.name}, ${euro(balanceOf(a))}`]);
+        openForm({
+          title: T.move,
+          value: { a: o[0][0], b: o[1]?.[0], day: today() },
+          fields: [
+            { k: 'a', label: T.fromAcc, type: 'select', half: true, options: o },
+            { k: 'b', label: T.toAcc, type: 'select', half: true, options: o },
+            { k: 'amount', label: T.amount, type: 'number', needed: true, half: true },
+            { k: 'day', label: T.day, type: 'date', needed: true, half: true },
+          ],
+          onsave: (v) => {
+            if (v.a === v.b || !(v.amount > 0)) return `${T.toAcc}: ${F.needed}`;
+            const base = { day: v.day, text: T.transfer, cat: 'transfer' };
+            const [x, y] = [newId(), newId()];
+            change((d) => ({ ...d, book: [...d.book, { ...base, id: x, account: v.a, amount: -v.amount }, { ...base, id: y, account: v.b, amount: v.amount }] }), {
+              say: T.moved,
+              undo: (d) => ({ ...d, book: d.book.filter((b) => b.id !== x && b.id !== y) }),
+            });
+            return undefined;
+          },
+        });
+      }
+      function accountForm(a = {}) {
+        openForm({
+          title: a.id ? T.account : T.newAccount,
+          value: a,
+          fields: [
+            { k: 'name', label: T.name, needed: true, max: 40 },
+            { k: 'start', label: T.start, type: 'number' },
+          ],
+          ondelete:
+            a.id && shared.accounts.length > 1 && !shared.book.some((b) => b.account === a.id) ? () => drop('accounts', a.id, fill(T.gone, { n: a.name })) : undefined,
+          onsave: (v) => save('accounts', { ...a, name: v.name, start: v.start ?? 0, id: a.id ?? newId() }),
+        });
+      }
+      function feeForm(f = {}) {
+        openForm({
+          title: f.id ? T.fee : T.newFee,
+          value: f,
+          fields: [
+            { k: 'name', label: T.name, needed: true, half: true, max: 40 },
+            { k: 'amount', label: `${T.amount} (€)`, type: 'number', needed: true, half: true },
+          ],
+          ondelete: f.id && (() => drop('fees', f.id, fill(T.gone, { n: f.name }))),
+          onsave: (v) => save('fees', { ...f, ...v, id: f.id ?? newId() }),
+        });
+      }
+      const moneyMenu = () => [
+        {
+          label: T.booking,
+          ico: 'plus',
+          items: [1, -1].map((s) => ({
+            label: s > 0 ? T.newIn : T.newOut,
+            items: Object.keys(CATS)
+              .filter((c) => CATS[c] === s)
+              .map((c) => ({ label: T.cats[c], on: () => bookForm({ cat: c, out: s < 0 }) })),
+          })),
+        },
+        { label: T.move, off: shared.accounts.length < 2, on: moveForm },
+        '-',
+        {
+          label: T.accounts,
+          items: [
+            ...shared.accounts.map((a) => ({ label: a.name, hint: euro(balanceOf(a), 0), on: () => accountForm(a) })),
+            '-',
+            { label: T.newAccount, ico: 'plus', on: () => accountForm() },
+          ],
+        },
+        {
+          label: T.feeKinds,
+          items: [
+            ...shared.fees.map((f) => ({ label: f.name, hint: euro(f.amount, 0), on: () => feeForm(f) })),
+            '-',
+            { label: T.newFee, ico: 'plus', on: () => feeForm() },
+          ],
+        },
+      ];
+      const yearsOf = () => [...new Set([thisYear(), ...shared.book.map((b) => Number(b.day.slice(0, 4)))])].sort((a, b) => b - a);
+      function moneyPage() {
+        const y = Number(at.tab) || thisYear();
+        const yearTabs = yearsOf()
+          .slice(0, 5)
+          .map((v) => ({ id: String(v), label: String(v) }));
+        if (at.sub === 'fees') {
+          const list = active().filter((m) => feeOf(m)?.amount > 0 && (!m.joined || m.joined.slice(0, 4) <= String(y))),
+            open = list.filter((m) => !paidFor(m, y)),
+            only = at.part === 'paid' ? 'paid' : 'open';
+          const show = only === 'paid' ? list.filter((m) => paidFor(m, y)) : open;
+          const sumOf = (l) => sum(l, (m) => feeOf(m).amount);
+          return {
+            title: T.feesOf,
+            tabs: yearTabs,
+            tab: String(y),
+            parts: [
+              { id: 'open', label: T.onlyOpen, n: open.length },
+              { id: 'paid', label: T.onlyPaid, n: list.length - open.length },
+            ],
+            part: only,
+            menu: moneyMenu,
+            body: [
+              el(
+                'div',
+                { className: 'bars' },
+                el('span', {}, T.paid),
+                bar((sumOf(list) - sumOf(open)) / Math.max(1, sumOf(list))),
+                el('b', { className: 'money' }, fill(T.feeSum, { a: euro(sumOf(list) - sumOf(open), 0), b: euro(sumOf(list), 0) })),
+              ),
+              show.length === 0
+                ? none(only === 'open' ? T.allPaid : T.nothing)
+                : el(
+                    'ul',
+                    { className: 'rows' },
+                    show.map((m) =>
+                      row({
+                        before: tick(paidFor(m, y), `${nameOf(m)}: ${T.paid}`, () => {
+                          const p = payItems(m, y)[0];
+                          p.on();
+                        }),
+                        name: nameOf(m),
+                        sub: `${feeOf(m).name}${paidFor(m, y) ? `, ${fill(T.paidOn, { d: fmtDay(m.paid[y]) })}` : ''}`,
+                        key: m.id,
+                        on: () => go(memberPage(m.id, 'fees')),
+                        end: el('span', { className: 'money' }, euro(feeOf(m).amount, 0)),
+                        after:
+                          !board.readOnly &&
+                          round(
+                            'more',
+                            F.more,
+                            (e) =>
+                              openMenu(e.currentTarget, [
+                                ...payItems(m, y),
+                                { label: T.letterKinds.remind, ico: 'letter', off: paidFor(m, y), on: () => letter(m, 'remind') },
+                              ]),
+                            { 'data-k': `f${m.id}` },
+                          ),
+                      }),
+                    ),
+                  ),
+            ],
+          };
+        }
+        if (at.sub === 'report') {
+          const part = ['cat', 'months'].includes(at.part) ? at.part : 'all';
+          const inYear = (v) => shared.book.filter((b) => b.day.startsWith(String(v)) && b.cat !== 'transfer');
+          const list = inYear(y),
+            last = inYear(y - 1),
+            inn = (l) =>
+              sum(
+                l.filter((b) => b.amount > 0),
+                (b) => b.amount,
+              ),
+            out = (l) =>
+              sum(
+                l.filter((b) => b.amount < 0),
+                (b) => b.amount,
+              );
+          const page = {
+            title: T.report,
+            tabs: yearTabs,
+            tab: String(y),
+            parts: [
+              { id: 'all', label: T.overview },
+              { id: 'cat', label: T.byCat },
+              { id: 'months', label: T.perMonth },
+            ],
+            part,
+            menu: moneyMenu,
+          };
+          const cats = (s, l) =>
+            Object.keys(CATS)
+              .filter((c) => CATS[c] === s)
+              .map((c) => [
+                c,
+                Math.abs(
+                  sum(
+                    l.filter((b) => b.cat === c),
+                    (b) => b.amount,
+                  ),
+                ),
+              ]);
+          const catBars = (s) => {
+            const now = cats(s, list)
+              .filter(([, n]) => n > 0)
+              .sort((a, b) => b[1] - a[1]);
+            const top = Math.max(1, ...now.map(([, n]) => n));
+            const before = new Map(cats(s, last));
+            return el(
+              'div',
+              { className: `bars${s > 0 ? ' good' : ''}` },
+              now.map(([c, n]) => [
+                el('span', {}, T.cats[c]),
+                bar(n / top),
+                el(
+                  'span',
+                  { className: 'money end' },
+                  el('b', {}, euro(n, 0)),
+                  last.length > 0 && el('span', { className: 'xs t-muted', style: 'display:block' }, fill('{a} {y}', { a: euro(before.get(c) ?? 0, 0), y: y - 1 })),
+                ),
+              ]),
+            );
+          };
+          if (part === 'cat') page.body = el('div', { className: 'cols' }, sect(T.income, catBars(1)), sect(T.spent, catBars(-1)));
+          else if (part === 'months') {
+            const ms = Array.from({ length: 12 }, (_, i) => {
+              const l = list.filter((b) => monthOf(b.day) === i + 1);
+              return [inn(l), -out(l)];
+            });
+            const top = Math.max(1, ...ms.flat());
+            page.body = svg(
+              'svg',
+              { class: 'joins wide', viewBox: '0 0 600 220', role: 'img', 'aria-label': T.perMonth },
+              svg('line', { class: 'rule', x1: 0, x2: 600, y1: 190, y2: 190 }),
+              ms.map(([a, b], i) => [
+                svg(
+                  'rect',
+                  { class: 'in', x: i * 50 + 6, y: 190 - (a / top) * 165, width: 17, height: (a / top) * 165, rx: 2 },
+                  svg('title', {}, `${monthName(i + 1)}: ${euro(a)}`),
+                ),
+                svg(
+                  'rect',
+                  { class: 'gone', x: i * 50 + 25, y: 190 - (b / top) * 165, width: 17, height: (b / top) * 165, rx: 2 },
+                  svg('title', {}, `${monthName(i + 1)}: ${euro(-b)}`),
+                ),
+                svg('text', { class: i % 2 ? 'odd' : '', x: i * 50 + 24, y: 208, 'text-anchor': 'middle' }, monthName(i + 1, 'short')),
+              ]),
+            );
+            page.body = [el('p', { className: 's key' }, el('i', { className: 'in' }), T.income, el('i', { className: 'gone' }), T.spent), page.body];
+          } else
+            page.body = [
+              figs([
+                [euro(inn(list), 0), T.income],
+                [euro(-out(list), 0), T.spent],
+                [euro(inn(list) + out(list), 0), T.result],
+                last.length > 0 && [
+                  `${inn(list) + out(list) - inn(last) - out(last) >= 0 ? '+' : '−'}${euro(Math.abs(inn(list) + out(list) - inn(last) - out(last)), 0)}`,
+                  fill(T.againstLast, { y: y - 1 }),
+                ],
+              ]),
+              sect(
+                T.accounts,
+                el(
+                  'ul',
+                  { className: 'rows' },
+                  shared.accounts.map((a) =>
+                    row({
+                      name: a.name,
+                      sub: `${euro(balanceOf(a, `${y - 1}-12-31`))} → ${euro(balanceOf(a, `${y}-12-31`))}`,
+                      key: a.id,
+                      on: () => go({ area: 'money', sub: 'book', tab: a.id }),
+                      end: el('b', { className: 'money' }, euro(balanceOf(a, `${y}-12-31`))),
+                    }),
+                  ),
+                ),
+              ),
+              el('div', { className: 'cols' }, sect(T.income, catBars(1)), sect(T.spent, catBars(-1))),
+            ];
+          return page;
+        }
+        const acc = shared.accounts.find((a) => a.id === at.tab);
+        const year = Number(at.part) || yearsOf()[0];
+        const all = shared.book.filter((b) => !acc || b.account === acc.id);
+        const list = all.filter((b) => b.day.startsWith(String(year))).reverse();
+        return {
+          title: T.book,
+          tabs: [{ id: 'all', label: T.allThings }, ...shared.accounts.map((a) => ({ id: a.id, label: a.name }))],
+          tab: acc?.id ?? 'all',
+          parts:
+            yearsOf().length > 1
+              ? yearsOf()
+                  .slice(0, 5)
+                  .map((v) => ({ id: String(v), label: String(v) }))
+              : null,
+          part: String(year),
+          menu: moneyMenu,
+          actions: !board.readOnly && button(T.booking, (e) => openMenu(e.currentTarget, moneyMenu()[0].items), { ico: 'plus', primary: true, key: 'newbook' }),
+          body: [
+            figs([[euro(acc ? balanceOf(acc, today()) : total(today())), T.balance]]),
+            list.length === 0
+              ? none(T.bookings)
+              : [...byKey(list, (b) => b.day.slice(0, 7))].map(([m, l]) =>
+                  sect(
+                    fmtDay(`${m}-01`, { month: 'long' }),
+                    el(
+                      'ul',
+                      { className: 'rows' },
+                      l.map((b) =>
+                        row({
+                          sign: dayBox(b.day, b.amount < 0 ? 'g5' : 'g1'),
+                          name: b.text,
+                          sub: [T.cats[b.cat] ?? T.transfer, !acc && shared.accounts.find((a) => a.id === b.account)?.name].filter(Boolean).join(', '),
+                          key: b.id,
+                          on: board.readOnly || b.cat === 'transfer' || b.member ? (b.member ? () => go(memberPage(b.member, 'fees')) : null) : () => bookForm(b),
+                          end: money(b.amount, true),
+                        }),
+                      ),
+                    ),
+                    money(
+                      sum(l, (b) => b.amount),
+                      true,
+                    ),
+                  ),
+                ),
+          ],
+        };
+      }
+
+      // ---------------------------------------------------------------- things
+      function thingForm(t = {}) {
+        openForm({
+          title: t.id ? T.edit : T.newThing,
+          value: { count: 1, ...t },
+          fields: [
+            { k: 'name', label: T.name, needed: true, max: 80 },
+            { k: 'count', label: T.count, type: 'number', half: true },
+            { k: 'place', label: T.place, half: true, max: 60, list: [...new Set(shared.things.map((x) => x.place).filter(Boolean))] },
+            { k: 'note', label: T.note, type: 'area' },
+          ],
+          ondelete: t.id && (() => drop('things', t.id, fill(T.gone, { n: t.name }))),
+          onsave: (v) =>
+            save('things', { ...t, name: v.name, count: v.count ?? 1, place: v.place || undefined, note: v.note || undefined, id: t.id ?? newId() }, T.saved),
+        });
+      }
+      const lendForm = (t) =>
+        openForm({
+          title: `${T.lend}: ${t.name}`,
+          value: { until: plus(today(), 7) },
+          fields: [
+            { k: 'who', label: T.lendTo, needed: true, max: 80, list: active().map(nameOf) },
+            { k: 'until', label: T.until, type: 'date' },
+          ],
+          onsave: (v) => save('things', { ...t, out: { who: v.who, since: today(), until: v.until || undefined } }, T.saved),
+        });
+      const isBack = (t) => save('things', { ...t, out: undefined, log: [{ who: t.out.who, since: t.out.since, back: today() }, ...t.log].slice(0, 30) }, T.saved);
+      const thingMenu = (t) => [
+        t.out
+          ? { label: T.back, ico: 'check', on: () => isBack(t) }
+          : {
+              label: T.lend,
+              ico: 'out',
+              items: [
+                ...shared.groups
+                  .filter((g) => g.lead)
+                  .map((g) => ({
+                    label: nameOf(M(g.lead)),
+                    hint: g.name,
+                    on: () => save('things', { ...t, out: { who: nameOf(M(g.lead)), since: today(), until: plus(today(), 14) } }, T.saved),
+                  })),
+                '-',
+                { label: T.another, on: () => lendForm(t) },
+              ],
+            },
+        { label: T.edit, ico: 'edit', on: () => thingForm(t) },
+        t.log.length > 0 && { label: T.wasWith, items: t.log.slice(0, 8).map((l) => ({ label: l.who, hint: `${fmtDay(l.since)} – ${fmtDay(l.back)}`, on: () => {} })) },
+        '-',
+        { label: F.remove, ico: 'trash', danger: true, on: () => drop('things', t.id, fill(T.gone, { n: t.name })) },
+      ];
+      const thingRow = (t) =>
+        row({
+          sign: el('b', { className: 't-muted', style: 'min-width:30px; text-align:right' }, `${t.count} ×`),
+          name: t.name,
+          sub: t.out ? `${fill(T.isOut, { n: t.out.who })}, ${fill(T.outSince, { d: fmtDay(t.out.since) })}` : [t.place, t.note].filter(Boolean).join(', '),
+          key: t.id,
+          on: board.readOnly ? null : () => thingForm(t),
+          end: t.out && el('span', { className: `t-chip${t.out.until && t.out.until < today() ? ' t-urgent' : ' t-warn'}` }, t.out.until ? near(t.out.until) : T.lent),
+          after: !board.readOnly && round('more', F.more, (e) => openMenu(e.currentTarget, thingMenu(t)), { 'data-k': `th${t.id}` }),
+        });
+      function thingsPage() {
+        const list = at.sub === 'lent' ? shared.things.filter((t) => t.out) : shared.things;
+        return {
+          title: at.sub === 'lent' ? T.lent : T.things,
+          actions: !board.readOnly && button(T.thing, () => thingForm(), { ico: 'plus', primary: true }),
+          body:
+            list.length === 0
+              ? none(T.noThings)
+              : [
+                  ...byKey(
+                    [...list].sort((a, b) => str(a.place).localeCompare(str(b.place), LOCALE) || a.name.localeCompare(b.name, LOCALE)),
+                    (t) => t.place ?? '–',
+                  ),
+                ].map(([p, l]) => sect(p, el('ul', { className: 'rows' }, l.map(thingRow)))),
+        };
+      }
+
+      // ---------------------------------------------------------------- put together
+      Object.assign(ICONS, {
+        people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-4 2.5-6 6-6s6 2 6 6M16 11a3 3 0 1 0-1-5.8M17 14c2.6.4 4 2.4 4 6',
+        money: 'M4 7h16v11H4zM4 11h16M8 15h3',
+        box: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',
+        letter: 'M4 6h16v12H4zM4 7l8 6 8-6',
+        out: 'M14 5h5v5M19 5l-8 8M17 13v6H5V7h6',
+      });
+      const isEmpty = () => shared.members.length === 0 && shared.dates.length === 0 && shared.book.length === 0 && shared.things.length === 0;
+      const areas = () =>
+        isEmpty()
+          ? [{ id: 'home', label: T.home, icon: 'home' }]
+          : [
+              { id: 'home', label: T.home, icon: 'home' },
+              {
+                id: 'members',
+                label: T.members,
+                icon: 'people',
+                first: () => ({ sub: 'all' }),
+                subs: () => [
+                  { id: 'all', label: T.all, n: active().length },
+                  ...shared.groups.map((g) => ({ id: `g:${g.id}`, label: g.name })),
+                  { id: 'board', label: T.board },
+                  { id: 'former', label: T.former },
+                  { id: 'figures', label: T.figures },
+                ],
+              },
+              {
+                id: 'dates',
+                label: T.dates,
+                icon: 'cal',
+                first: () => ({ sub: 'next' }),
+                subs: () =>
+                  ['next', 'month', 'tasks', 'decisions', 'past'].map((id) => ({ id, label: T[id], n: id === 'tasks' ? openTasks().length || null : undefined })),
+              },
+              {
+                id: 'money',
+                label: T.money,
+                icon: 'money',
+                first: () => ({ sub: 'book' }),
+                subs: () => [
+                  { id: 'book', label: T.book },
+                  { id: 'fees', label: T.feesOf, n: owes(thisYear()).length || null },
+                  { id: 'report', label: T.report },
+                ],
+              },
+              {
+                id: 'things',
+                label: T.things,
+                icon: 'box',
+                first: () => ({ sub: 'all' }),
+                subs: () => [
+                  { id: 'all', label: T.allThings },
+                  { id: 'lent', label: T.lent, n: shared.things.filter((t) => t.out).length || null },
+                ],
+              },
+            ];
+      const emptyPage = () => ({
+        title: T.home,
+        body: el(
+          'div',
+          { className: 't-empty' },
+          svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: ICONS.people })),
+          el('strong', {}, T.welcome),
+          el('span', {}, T.welcomeText),
+          !board.readOnly && button(T.newMember, () => memberForm({ groups: [] }), { ico: 'plus', primary: true }),
+          !board.readOnly && link(T.look, lookAround),
+        ),
+      });
+      const view = () =>
+        isEmpty() ? emptyPage() : ({ home: homePage, members: membersPage, dates: datesPage, money: moneyPage, things: thingsPage }[at.area] ?? homePage)();
+      const find = () => [
+        ...shared.members.map((m) => ({
+          name: nameOf(m),
+          sub: m.left ? T.former : T.member,
+          words: `${m.street ?? ''} ${m.role ? T.roles[m.role] : ''}`,
+          ico: 'people',
+          to: memberPage(m.id),
+        })),
+        ...[...shared.dates]
+          .reverse()
+          .map((d) => ({
+            name: d.title,
+            sub: fmtFull(d.day),
+            words: d.points.map((p) => `${p.title} ${p.text ?? ''} ${p.decided ?? ''}`).join(' '),
+            ico: 'cal',
+            to: datePage(d.id),
+          })),
+        ...shared.things.map((t) => ({ name: t.name, sub: t.place ?? T.things, ico: 'box', to: { area: 'things', sub: 'all' } })),
+        ...[...shared.book]
+          .reverse()
+          .filter((b) => b.cat !== 'fees')
+          .slice(0, 200)
+          .map((b) => ({
+            name: b.text,
+            sub: `${euro(b.amount)}, ${fmtFull(b.day)}`,
+            ico: 'money',
+            to: { area: 'money', sub: 'book', tab: 'all', part: b.day.slice(0, 4) },
+          })),
+      ];
+      const cutTo = (text, n) => {
+        const c = [...text];
+        return c.length > n ? `${c.slice(0, n - 1).join('')}…` : text;
+      };
+
+      /** At rest: the next dates and tasks, and the club in three numbers. */
+      function cover() {
+        if (!COVER) return;
+        const box = $('cover');
+        if (isEmpty()) {
+          box.replaceChildren(el('div', { className: 't-empty' }, el('strong', {}, T.emptyTitle), el('span', {}, T.emptyText)));
+          $('line').textContent = T.emptyTitle;
+          board.setNow([]).catch(() => {});
+          return;
+        }
+        const next = upcoming()[0],
+          list = el('ul', {});
+        const lines = [
+          ...upcoming()
+            .slice(1, 3)
+            .map((d) => [d.title, near(d.day), d.day]),
+          ...openTasks().map((t) => [t.text, near(t.due ?? t.date.day), t.due ?? t.date.day]),
+        ].sort((a, b) => (a[2] < b[2] ? -1 : 1));
+        box.replaceChildren(
+          el(
+            'div',
+            {},
+            el('p', { className: 's t-muted' }, next ? `${near(next.day)}${next.time ? `, ${next.time}` : ''}` : club()),
+            el('p', { className: 't-lead cut' }, next ? next.title : T.nothing),
+          ),
+          innerHeight > 210
+            ? el(
+                'div',
+                { className: 'four' },
+                [
+                  [active().length, T.nMembers],
+                  [euro(total(today()), 0), T.moneyNow],
+                  [owes(thisYear()).length, T.openFees],
+                ].map(([a, b]) => el('div', {}, el('b', {}, a), el('span', {}, b))),
+              )
+            : '',
+          list,
+        );
+        $('line').textContent = next ? `${next.title}, ${near(next.day)}` : club();
+        board.fitRows(
+          list,
+          lines,
+          ([a, b]) => el('li', { className: 't-row' }, el('span', { className: 'grow cut' }, a), el('span', { className: 't-muted s' }, b)),
+          () => {},
+        );
+        const until = dateOf(plus(today(), 1));
+        board
+          .setNow(
+            shared.dates
+              .filter((d) => d.day === today())
+              .slice(0, 3)
+              .map((d) => ({ text: cutTo(`${d.title}${d.time ? `, ${d.time}` : ''}`, 78), until })),
+          )
+          .catch((error) => console.error(error.message));
+      }
+
+      // ---- a made-up club, in the language and around the day of whoever looks
+      function sample() {
+        const de = lang === 'de',
+          now = today(),
+          y = thisYear();
+        const say = (d, e) => (de ? d : e);
+        const [hall, field, room] = [say('Turnhalle', 'Sports hall'), say('Sportplatz', 'Playing field'), say('Vereinsheim', 'Club house')];
+        const groups = [
+          { id: 'gym', name: say('Turnen', 'Gymnastics'), lead: 'm2', when: say('Dienstag, 17 bis 19 Uhr', 'Tuesday, 5 to 7 pm'), place: hall },
+          { id: 'foot', name: say('Fußball', 'Football'), lead: 'm5', when: say('Mittwoch, 18 Uhr', 'Wednesday, 6 pm'), place: field },
+          { id: 'table', name: say('Tischtennis', 'Table tennis'), lead: 'm3', when: say('Freitag, 19 Uhr', 'Friday, 7 pm'), place: hall },
+          { id: 'run', name: say('Lauftreff', 'Running'), lead: 'm7', when: say('Sonntag, 9 Uhr', 'Sunday, 9 am'), place: say('Am Mühlteich', 'At the mill pond') },
+        ];
+        const fees = [
+          { id: 'adult', name: say('Erwachsene', 'Adults'), amount: 84 },
+          { id: 'young', name: say('Kinder und Jugend', 'Children and young people'), amount: 42 },
+          { id: 'family', name: say('Familie', 'Family'), amount: 150 },
+        ];
+        const firsts = de
+          ? [
+              'Birgit',
+              'Oliver',
+              'Sven',
+              'Nadja',
+              'Timo',
+              'Ulrike',
+              'Malte',
+              'Greta',
+              'Holger',
+              'Aylin',
+              'Finn',
+              'Rosa',
+              'Anton',
+              'Mia',
+              'Yusuf',
+              'Clara',
+              'Bernd',
+              'Lotte',
+              'Jan',
+              'Hannah',
+              'Rolf',
+              'Ida',
+              'Emil',
+              'Petra',
+              'Leon',
+              'Marta',
+              'Karim',
+              'Selma',
+              'Gustav',
+              'Frida',
+              'Henrik',
+              'Tanja',
+              'Moritz',
+              'Elsa',
+              'Dirk',
+              'Nele',
+              'Oskar',
+              'Wiebke',
+            ]
+          : [
+              'Bridget',
+              'Oliver',
+              'Simon',
+              'Nadia',
+              'Timothy',
+              'Ursula',
+              'Miles',
+              'Greta',
+              'Howard',
+              'Aylin',
+              'Finn',
+              'Rosa',
+              'Anthony',
+              'Mia',
+              'Yusuf',
+              'Clara',
+              'Bernard',
+              'Lottie',
+              'Ian',
+              'Hannah',
+              'Ralph',
+              'Ida',
+              'Emil',
+              'Petra',
+              'Leon',
+              'Martha',
+              'Karim',
+              'Selma',
+              'Gus',
+              'Freda',
+              'Henry',
+              'Tanya',
+              'Morris',
+              'Elsie',
+              'Derek',
+              'Nell',
+              'Oscar',
+              'Winnie',
+            ];
+        const lasts = de
+          ? [
+              'Ahlers',
+              'Brandner',
+              'Dorn',
+              'Eilers',
+              'Feldkamp',
+              'Grote',
+              'Hansen',
+              'Imhoff',
+              'Jessen',
+              'Yildiz',
+              'Kruse',
+              'Lohmann',
+              'Marten',
+              'Niehus',
+              'Demir',
+              'Osterloh',
+              'Paulsen',
+              'Quandt',
+              'Rehder',
+            ]
+          : [
+              'Archer',
+              'Brandon',
+              'Dorn',
+              'Ellery',
+              'Fielding',
+              'Grove',
+              'Hanson',
+              'Imber',
+              'Jessop',
+              'Yildiz',
+              'Cruse',
+              'Lowman',
+              'Marten',
+              'Newhouse',
+              'Demir',
+              'Oakley',
+              'Paulson',
+              'Quant',
+              'Reeder',
+            ];
+        const ages = [58, 34, 47, 41, 29, 66, 38, 12, 71, 24, 9, 15, 52, 8, 13, 17, 63, 11, 31, 16, 77, 7, 14, 49, 19, 44, 10, 36, 68, 6, 55, 42, 12, 80, 60, 15, 9, 27];
+        const roles = { 0: 'chair', 2: 'deputy', 3: 'treasurer', 5: 'secretary', 1: 'coach', 4: 'coach' };
+        const members = firsts.map((first, i) => {
+          const born = plus(`${y - ages[i]}-01-01`, (i * 47 + 11) % 360),
+            since = Math.min(ages[i] - 5, [32, 6, 18, 9, 4, 27, 8, 3, 41, 1, 2, 5, 14, 1, 4, 6, 22, 2, 3][i % 19]);
+          const joined = plus(`${y - Math.max(0, since)}-01-15`, (i * 61) % 300);
+          const g =
+            ages[i] > 60
+              ? ['gym']
+              : ages[i] < 18
+                ? [['gym', 'foot', 'foot', 'table'][i % 4]]
+                : [['run', 'foot', 'table', 'gym', 'run'][i % 5], ...(i % 6 === 0 ? ['table'] : [])];
+          const left = i === 32 || i === 34 ? plus(now, -200 - i * 9) : undefined;
+          const paid = Object.fromEntries(
+            [y - 2, y - 1, y]
+              .map((v, k) => [v, `${v}-02-${String(3 + ((i * 5 + k) % 24)).padStart(2, '0')}`])
+              .filter(([v, d]) => d <= now && d >= joined && !(v === y && i % 7 === 6) && !(left && d > left)),
+          );
+          return {
+            id: `m${i + 1}`,
+            first,
+            last: lasts[(i * 7) % 19],
+            born: i === 8 ? `${y - 70}-${plus(now, 6).slice(5)}` : born,
+            joined: i === 16 ? `${y - 25}-${plus(now, 15).slice(5)}` : joined > now ? plus(now, -40) : joined,
+            left,
+            groups: g,
+            role: roles[i],
+            fee: ages[i] < 18 ? 'young' : i % 11 === 7 ? 'family' : 'adult',
+            paid,
+            street: i < 8 ? `${say('Mühlenweg', 'Mill Lane')} ${3 + i * 4}` : undefined,
+          };
+        });
+        const [chair, coach, deputy, treasurer, coach2, writer] = members;
+        const yes = (l) => Object.fromEntries(l.map((m) => [m.id, 'yes']));
+        const dates = [
+          {
+            id: 'd1',
+            title: say('Vorstandssitzung', 'Board meeting'),
+            day: plus(now, -23),
+            time: '19:30',
+            from: '19:35',
+            to: '21:10',
+            place: room,
+            kind: 'meeting',
+            group: 'board',
+            writer: writer.id,
+            answers: { ...yes([chair, deputy, treasurer]), [writer.id]: 'yes' },
+            points: [
+              { id: 'p1', title: T.usual[0], text: say('Alle vier sind da. Die Tagesordnung bleibt, wie sie ist.', 'All four are here. The agenda stays as it is.') },
+              {
+                id: 'p2',
+                title: say('Neue Tore für den Sportplatz', 'New goals for the playing field'),
+                text: say(
+                  'Die alten Tore sind nicht mehr sicher. Zwei Angebote liegen vor, das günstigere kommt mit Aufbau.',
+                  'The old goals are no longer safe. There are two offers, and the cheaper one includes setting them up.',
+                ),
+                decided: say('Wir kaufen zwei Tore für höchstens 1.400 €', 'We buy two goals for at most €1,400'),
+                vote: [3, 0, 1],
+              },
+              {
+                id: 'p3',
+                title: say('Sommerfest', 'Summer party'),
+                text: say(
+                  'Wie im letzten Jahr am Vereinsheim, diesmal mit Staffellauf für alle.',
+                  'At the club house as last year, this time with a relay race for everybody.',
+                ),
+                decided: say('Das Fest findet statt, der Eintritt bleibt frei', 'The party takes place, and entry stays free'),
+                vote: [4, 0, 0],
+              },
+            ],
+            tasks: [
+              { id: 't1', text: say('Angebot für die Tore annehmen', 'Accept the offer for the goals'), who: deputy.id, done: true },
+              { id: 't2', text: say('Zuschuss beim Sportbund beantragen', 'Apply for a grant from the sports council'), who: treasurer.id, due: plus(now, 5) },
+            ],
+          },
+          {
+            id: 'd2',
+            title: say('Vereinsmeisterschaft Tischtennis', 'Table tennis club championship'),
+            day: plus(now, -9),
+            time: '14:00',
+            place: hall,
+            kind: 'sport',
+            group: 'table',
+            answers: yes(members.filter((m) => m.groups.includes('table') && !m.left)),
+            tasks: [],
+            points: [],
+          },
+          {
+            id: 'd3',
+            title: say('Platzputz', 'Field clean-up'),
+            day: plus(now, 4),
+            time: '10:00',
+            place: field,
+            kind: 'work',
+            note: say('Harken und Handschuhe mitbringen. Für Suppe ist gesorgt.', 'Bring rakes and gloves. There will be soup.'),
+            answers: { ...yes(members.filter((m, i) => i % 3 === 0 && !m.left)), [members[4].id]: 'no', [members[9].id]: 'maybe' },
+            tasks: [
+              { id: 't3', text: say('Suppe kochen', 'Cook the soup'), who: members[5].id, due: plus(now, 4) },
+              { id: 't4', text: say('Container bestellen', 'Order a skip'), who: chair.id, due: plus(now, -1) },
+            ],
+            points: [],
+          },
+          {
+            id: 'd4',
+            title: say('Mitgliederversammlung', 'General meeting'),
+            day: plus(now, 19),
+            time: '19:00',
+            place: room,
+            kind: 'meeting',
+            answers: yes([chair, deputy, treasurer, writer, coach, coach2]),
+            tasks: [{ id: 't5', text: say('Einladung verschicken', 'Send the invitation'), who: writer.id, due: plus(now, 2) }],
+            points: T.usual.map((title, i) => ({ id: `q${i}`, title })),
+          },
+          {
+            id: 'd5',
+            title: say('Auswärtsspiel in Rothberg', 'Away match in Redhill'),
+            day: plus(now, 11),
+            time: '11:00',
+            place: 'Rothberg',
+            kind: 'sport',
+            group: 'foot',
+            answers: {},
+            tasks: [],
+            points: [],
+          },
+          {
+            id: 'd6',
+            title: say('Sommerfest', 'Summer party'),
+            day: plus(now, 47),
+            time: '15:00',
+            place: room,
+            kind: 'party',
+            answers: {},
+            tasks: [{ id: 't6', text: say('Musik fragen', 'Ask the band'), due: plus(now, 14) }],
+            points: [],
+          },
+        ];
+        dates[4].place = say('Rothberg', 'Redhill');
+        const book = [];
+        const add = (day, text, amount, cat, account = 'bank', more = {}) => {
+          if (day <= now) book.push({ id: `b${book.length}`, day, text, amount, cat, account, ...more });
+        };
+        for (const m of members)
+          for (const [v, d] of Object.entries(m.paid))
+            add(d, fill(T.feeOf, { y: v, n: nameOf(m) }), fees.find((f) => f.id === m.fee).amount, 'fees', 'bank', { member: m.id, year: Number(v) });
+        for (const v of [y - 2, y - 1, y]) {
+          const k = 1 + (v - y) * 0.05;
+          for (let q = 0; q < 12; q++) add(`${v}-${String(q + 1).padStart(2, '0')}-03`, say('Hallenmiete', 'Hall rent'), -Math.round(95 * k), 'rent');
+          for (let q = 0; q < 4; q++) add(`${v}-${String(q * 3 + 3).padStart(2, '0')}-28`, say('Übungsleiter', 'Coaches’ pay'), -Math.round(310 * k), 'coaches');
+          add(`${v}-01-20`, say('Versicherung', 'Insurance'), -Math.round(386 * k), 'insurance');
+          add(`${v}-03-11`, say('Zuschuss der Stadt', 'Grant from the town'), 1500, 'grants');
+          add(`${v}-04-22`, say('Bälle und Netze', 'Balls and nets'), -Math.round((v === y ? 268 : 190) * k), 'gear');
+          add(`${v}-06-27`, say('Sommerfest, Getränke und Grill', 'Summer party, drinks and food'), -Math.round(540 * k), 'partyOut', 'cash');
+          add(`${v}-06-28`, say('Sommerfest, Verkauf', 'Summer party, sales'), Math.round(1120 * k), 'partyIn', 'cash');
+          add(`${v}-09-14`, say('Turnmatten', 'Gym mats'), -Math.round(420 * k), 'gear');
+          add(`${v}-11-30`, say('Spende der Bäckerei', 'Donation from the bakery'), 250, 'gifts');
+          add(`${v}-12-12`, say('Weihnachtsfeier', 'Christmas party'), -Math.round(230 * k), 'partyOut', 'cash');
+        }
+        const things = [
+          ['ball', say('Fußbälle', 'Footballs'), 14, field],
+          ['goal', say('Jugendtore', 'Junior goals'), 2, field, say('Netz links geflickt', 'Left net mended')],
+          ['tent', say('Festzelt', 'Marquee'), 1, room],
+          ['grill', say('Grill', 'Barbecue'), 2, room],
+          ['mat', say('Turnmatten', 'Gym mats'), 12, hall],
+          ['tab', say('Tischtennisplatten', 'Table tennis tables'), 4, hall],
+          ['box', say('Lautsprecher', 'Loudspeaker'), 1, room],
+          ['proj', say('Beamer', 'Projector'), 1, room],
+          ['kit', say('Trikotsatz', 'Set of shirts'), 2, room],
+        ].map(([id, name, count, place, note]) => ({ id, name, count, place, note, log: [] }));
+        things[2].out = { who: nameOf(members[12]), since: plus(now, -12), until: plus(now, -2) };
+        things[7].out = { who: nameOf(coach), since: plus(now, -3), until: plus(now, 8) };
+        things[6].log = [{ who: nameOf(members[18]), since: plus(now, -60), back: plus(now, -57) }];
+        return {
+          name: say('SV Mühlbrück', 'Millbridge Sports Club'),
+          members,
+          groups,
+          fees,
+          dates,
+          accounts: [
+            { id: 'bank', name: say('Girokonto', 'Bank'), start: 2350 },
+            { id: 'cash', name: say('Barkasse', 'Cash box'), start: 180 },
+          ],
+          book,
+          things,
+        };
+      }
+
+      start({ shape, sample, areas, view, find, cover, first: { area: 'home' } });
+    </script>
+  </body>
+</html>
