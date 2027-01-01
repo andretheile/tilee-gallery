@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 4 },
+  "tags": ["garden", "plants", "vegetables", "planning", "calendar", "harvest", "family", "household", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Garden planner",
+    "description": "Draw your beds square by square and plant them from a catalogue of 43 vegetables, herbs, fruits and flowers. The plan shows who likes to stand beside whom and what stood there in the last three years, tells you each month what to sow, plant out and pick, and keeps the harvest and the seed box. Made for a garden in Central Europe; add plants of your own. Look around in a made-up garden first."
+  },
+  "de": {
+    "title": "Gartenplaner",
+    "description": "Zeichne deine Beete Feld für Feld und bepflanze sie aus einem Katalog mit 43 Gemüsen, Kräutern, Obst und Blumen. Der Plan zeigt, wer gern neben wem steht und was dort in den letzten drei Jahren wuchs, sagt dir jeden Monat, was gesät, gepflanzt und geerntet wird, und führt Ernte und Saatgutkiste. Gemacht für Gärten in Mitteleuropa, eigene Pflanzen kommen dazu. Sieh dich zuerst in einem erfundenen Garten um."
+  }
+}

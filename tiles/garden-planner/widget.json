@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "title": "Garden",
+  "description": "Beds drawn square by square, a plant catalogue, what to do each month, the harvest and the seed box.",
+  "de": {
+    "title": "Garten",
+    "description": "Beete Feld für Feld gezeichnet, ein Pflanzenkatalog, was jeden Monat zu tun ist, die Ernte und die Saatgutkiste."
+  },
+  "size": { "w": 4, "h": 4 },
+  "dataVersion": 1
+}

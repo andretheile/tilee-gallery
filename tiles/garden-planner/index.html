@@ -1,0 +1,4375 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      /* ---- the frame every page of this app stands in: a side menu, a head with tabs, and one page */
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      ul,
+      ol,
+      dl,
+      dd,
+      figure {
+        margin: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+        padding: 0;
+      }
+      :root[data-view='cover'] body {
+        padding: var(--board-gap, 16px);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      :root[data-view='open'] body {
+        overflow: hidden;
+      }
+      .cover {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .cover ul {
+        min-height: 0;
+        overflow: hidden;
+      } /* cut, so that board.fitRows sees when a row no longer fits */
+      .cut {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .s {
+        font-size: var(--t-s);
+      }
+      .xs {
+        font-size: var(--t-xs);
+      }
+      .line {
+        display: none;
+        flex: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @media (max-height: 100px) {
+        :root[data-view='cover'] body {
+          justify-content: center;
+          padding-top: 0;
+          padding-bottom: 0;
+        }
+        .line {
+          display: block;
+        }
+        .cover {
+          display: none;
+        }
+      }
+
+      .app {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        grid-template: minmax(0, 1fr) / 184px minmax(0, 1fr);
+      }
+      .side {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 12px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        background: color-mix(in srgb, var(--board-muted) 7%, var(--board-surface));
+      }
+      .side button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 32px;
+        padding: 5px 9px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .side button:hover,
+      .drawer button:hover {
+        background: color-mix(in srgb, var(--board-muted) 14%, transparent);
+      }
+      .side .area {
+        font-weight: 600;
+      }
+      .side .sub {
+        min-height: 28px;
+        padding-left: 34px;
+        color: var(--board-muted);
+      }
+      .side [aria-current='page'] {
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+        color: var(--board-fg);
+        font-weight: 600;
+      }
+      .side .n {
+        margin-left: auto;
+        font-size: var(--t-xs);
+        font-weight: 500;
+        color: var(--board-muted);
+      }
+      .side .finder {
+        margin-bottom: 8px;
+        border: 1px solid var(--board-border);
+        background: var(--board-surface);
+        color: var(--board-muted);
+      }
+      .side .finder kbd {
+        margin-left: auto;
+        font: inherit;
+        font-size: var(--t-xs);
+      }
+      .side .last {
+        margin-top: auto;
+        padding-top: 8px;
+      }
+      .icon {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .side .area .icon {
+        color: var(--board-accent);
+      }
+
+      .pane {
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .top {
+        flex: none;
+        padding: 12px 18px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .headline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 34px;
+      }
+      .trying {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 6px 6px 6px 12px;
+        border-radius: var(--t-radius);
+        background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+      }
+      .headline h1 {
+        font-size: 19px;
+        line-height: 1.2;
+        font-weight: 660;
+      }
+      .choose {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        max-width: 100%;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        text-align: left;
+      }
+      .choose .icon {
+        width: 16px;
+        height: 16px;
+        color: var(--board-muted);
+      }
+      .crumb {
+        border: 0;
+        padding: 4px 0;
+        background: none;
+        cursor: pointer;
+        color: var(--board-muted);
+        white-space: nowrap;
+        font-size: 15px;
+      }
+      .crumb:hover {
+        color: var(--board-fg);
+      }
+      .crumb + .sep {
+        color: var(--board-muted);
+      }
+      .round {
+        flex: none;
+        position: relative;
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--t-pill);
+        background: none;
+        cursor: pointer;
+      }
+      .round:hover {
+        background: color-mix(in srgb, var(--board-muted) 14%, transparent);
+      }
+      .round:disabled {
+        opacity: 0.35;
+        cursor: default;
+        background: none;
+      }
+      .narrow {
+        display: none;
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        border-bottom: 1px solid var(--board-border);
+        margin: 0 -18px;
+        padding: 0 18px;
+      }
+      .tabs button {
+        flex: none;
+        padding: 7px 11px 8px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        background: none;
+        cursor: pointer;
+        color: var(--board-muted);
+        white-space: nowrap;
+        font-weight: 600;
+      }
+      .tabs button:hover {
+        color: var(--board-fg);
+      }
+      .tabs [aria-selected='true'] {
+        color: var(--board-fg);
+        border-color: var(--board-accent);
+      }
+      .subtabs {
+        align-self: flex-start;
+        max-width: 100%;
+        display: flex;
+        gap: 2px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 3px;
+        border-radius: var(--t-pill);
+        background: color-mix(in srgb, var(--board-muted) 12%, var(--board-surface));
+      }
+      .subtabs button {
+        flex: none;
+        padding: 4px 12px;
+        border: 0;
+        border-radius: var(--t-pill);
+        background: none;
+        cursor: pointer;
+        white-space: nowrap;
+        font-weight: 600;
+        font-size: var(--t-s);
+      }
+      .subtabs [aria-selected='true'] {
+        background: var(--board-surface);
+        box-shadow: 0 1px 3px color-mix(in srgb, var(--board-fg) 22%, transparent);
+      }
+      .main {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: 14px 18px 28px;
+        outline: none;
+      }
+      .page {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        max-width: 1080px;
+      }
+      .foot {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 18px;
+        border-top: 1px solid var(--board-border);
+      }
+      .main.whole {
+        padding: 0;
+        overflow: hidden;
+      }
+      .main.whole .page {
+        height: 100%;
+        max-width: none;
+        gap: 0;
+      }
+
+      /* ---- parts */
+      h2 {
+        font-size: 14px;
+        font-weight: 660;
+      }
+      .sect {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .sect > .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 28px;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .t-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .t-button .icon {
+        width: 16px;
+        height: 16px;
+        margin-left: -3px;
+      }
+      .link {
+        border: 0;
+        padding: 2px 0;
+        background: none;
+        cursor: pointer;
+        color: var(--board-accent);
+        font-weight: 600;
+        text-align: left;
+      }
+      .rows {
+        display: flex;
+        flex-direction: column;
+      }
+      .rows > li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 42px;
+      }
+      .rows > li + li {
+        border-top: 1px solid var(--board-border);
+      }
+      .rows .hit {
+        flex: 1;
+        min-width: 0;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+        border: 0;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .rows .hit:hover .name {
+        color: var(--board-accent);
+      }
+      .rows .two {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .name {
+        font-weight: 560;
+      }
+      .end {
+        flex: none;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        padding: 3px 10px;
+        border: 1px solid var(--board-border);
+        border-radius: var(--t-pill);
+        background: var(--board-surface);
+        cursor: pointer;
+        font-size: var(--t-s);
+        font-weight: 560;
+        white-space: nowrap;
+      }
+      .chip:hover {
+        border-color: var(--board-accent);
+      }
+      .chip[aria-pressed='true'] {
+        border-color: var(--board-accent);
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+      }
+      .figs {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+        gap: 12px 18px;
+      }
+      .figs div {
+        display: flex;
+        flex-direction: column;
+      }
+      .figs b {
+        font-size: 24px;
+        line-height: 1.15;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .figs span {
+        color: var(--board-muted);
+        font-size: var(--t-s);
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
+        gap: 7px 16px;
+      }
+      .facts dt {
+        color: var(--board-muted);
+      }
+      .none {
+        color: var(--board-muted);
+        padding: 4px 0;
+      }
+      .prose {
+        max-width: 62ch;
+        line-height: 1.55;
+        overflow-wrap: break-word;
+        white-space: pre-line;
+      }
+
+      /* ---- menus, with submenus */
+      .menu {
+        position: fixed;
+        z-index: 30;
+        min-width: 178px;
+        max-width: 290px;
+        max-height: calc(100vh - 16px);
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid var(--board-border);
+        border-radius: calc(var(--board-radius, 14px) * 0.7);
+        background: var(--board-surface);
+        box-shadow: var(--board-shadow);
+      }
+      .menu [role^='menuitem'] {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 32px;
+        padding: 5px 9px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .menu [role^='menuitem']:is(:focus, [aria-expanded='true']) {
+        outline: none;
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+      }
+      .menu [role^='menuitem']:focus-visible {
+        outline: 2px solid var(--board-accent);
+        outline-offset: -2px;
+      }
+      .menu .danger {
+        color: var(--board-danger);
+      }
+      .menu .hint {
+        margin-left: auto;
+        padding-left: 12px;
+        color: var(--board-muted);
+        font-size: var(--t-s);
+        white-space: nowrap;
+      }
+      .menu .into {
+        margin-left: auto;
+        color: var(--board-muted);
+      }
+      .menu .into .icon,
+      .menu .up .icon {
+        width: 14px;
+        height: 14px;
+        display: block;
+      }
+      .menu hr {
+        height: 1px;
+        margin: 5px 9px;
+        border: 0;
+        background: var(--board-border);
+      }
+      .menu .title {
+        padding: 5px 9px;
+        color: var(--board-muted);
+        font-size: var(--t-s);
+      }
+      .menu .tick {
+        flex: none;
+        width: 16px;
+        color: var(--board-accent);
+      }
+      .menu .tick .icon {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+      .menu .emoji {
+        flex: none;
+        width: 20px;
+        text-align: center;
+      }
+      .menu [aria-disabled='true'] {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .veil {
+        position: fixed;
+        inset: 0;
+        z-index: 29;
+      }
+
+      /* ---- windows */
+      dialog {
+        width: min(480px, calc(100vw - 24px));
+        max-width: none;
+        max-height: calc(100dvh - 24px);
+        padding: 0;
+        border: 1px solid var(--board-border);
+        border-radius: var(--board-radius, 14px);
+        background: var(--board-surface);
+        color: var(--board-fg);
+        box-shadow: var(--board-shadow);
+      }
+      dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      dialog.wide {
+        width: min(720px, calc(100vw - 24px));
+      }
+      dialog::backdrop {
+        background: color-mix(in srgb, var(--board-muted) 45%, transparent);
+      }
+      dialog > header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 10px 4px 18px;
+      }
+      dialog > header h2 {
+        font-size: 16px;
+      }
+      dialog > .body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 8px 18px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      dialog > footer {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 10px 18px 14px;
+      }
+      dialog > footer .left {
+        margin-right: auto;
+        color: var(--board-danger);
+      }
+      .form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px 12px;
+      }
+      .form label,
+      .form .field {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .form .half {
+        grid-column: span 1;
+      }
+      .form .lab {
+        font-size: var(--t-s);
+        color: var(--board-muted);
+        font-weight: 560;
+      }
+      .form textarea {
+        min-height: 78px;
+        resize: vertical;
+      }
+      .form .check {
+        flex-direction: row;
+        align-items: center;
+        gap: 9px;
+      }
+      .form input[type='checkbox'] {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: var(--board-accent);
+      }
+      .t-field[aria-invalid='true'] {
+        border-color: var(--board-danger);
+      }
+      .drawer {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .hits {
+        display: flex;
+        flex-direction: column;
+      }
+      .hits button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        padding: 5px 8px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .hits button:is(:hover, [aria-selected='true']) {
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+      }
+
+      .toast {
+        position: fixed;
+        z-index: 40;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        max-width: calc(100vw - 24px);
+        padding: 9px 16px;
+        border-radius: var(--t-pill);
+        background: var(--board-fg);
+        color: var(--board-surface);
+        box-shadow: var(--board-shadow);
+      }
+      .toast button {
+        border: 0;
+        padding: 4px 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        white-space: nowrap;
+      }
+
+      /* ---- a narrow frame, such as a phone: the side menu becomes a row of areas and a row of what is in one */
+      @media (max-width: 599px) {
+        .app {
+          grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+        }
+        .side {
+          flex-direction: row;
+          overflow: hidden;
+          padding: 4px 6px;
+          gap: 2px;
+          border-bottom: 1px solid var(--board-border);
+        }
+        .side .sub,
+        .side .finder,
+        .side .last,
+        .side .n {
+          display: none;
+        }
+        .side .area {
+          flex: 1 1 0;
+          min-width: 0;
+          flex-direction: column;
+          justify-content: center;
+          gap: 2px;
+          min-height: 48px;
+          padding: 4px 2px;
+          font-size: var(--t-xs);
+          text-align: center;
+        }
+        .side .area span {
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .side .area[data-on='true'] {
+          background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+        }
+        .top {
+          padding: 8px 14px 0;
+        }
+        .narrow {
+          display: inline-grid;
+        }
+        .tabs {
+          margin: 0 -14px;
+          padding: 0 14px;
+        }
+        .main {
+          padding: 12px 14px 24px;
+        }
+        .headline h1 {
+          font-size: 18px;
+        }
+        .menu.low {
+          left: 8px !important;
+          right: 8px;
+          bottom: 8px;
+          top: auto !important;
+          max-width: none;
+          max-height: 72vh;
+        }
+        .veil.dim {
+          background: color-mix(in srgb, var(--board-muted) 45%, transparent);
+        }
+        dialog {
+          margin-top: 12px;
+        }
+      }
+      @media (max-width: 599px) and (max-height: 430px) {
+        .side {
+          display: none;
+        }
+      }
+      @media (min-width: 1000px) {
+        .app {
+          grid-template-columns: 220px minmax(0, 1fr);
+        }
+        .top {
+          padding: 16px 28px 0;
+        }
+        .tabs {
+          margin: 0 -28px;
+          padding: 0 28px;
+        }
+        .main {
+          padding: 18px 28px 40px;
+        }
+      }
+      @media (pointer: coarse) {
+        .side button,
+        .menu [role^='menuitem'],
+        .side .sub,
+        .drawer button {
+          min-height: 44px;
+        }
+        .round {
+          width: 44px;
+          height: 44px;
+          margin: -4px;
+        }
+        .tabs button {
+          min-height: 44px;
+        }
+        .subtabs button {
+          min-height: 38px;
+          position: relative;
+        }
+        .subtabs button::after {
+          content: '';
+          position: absolute;
+          inset: -3px 0;
+        }
+        .chip,
+        .crumb,
+        .link,
+        .toast button {
+          min-height: 44px;
+        }
+        .chip {
+          padding: 3px 14px;
+        }
+        .rows > li,
+        .hits button {
+          min-height: 48px;
+        }
+        .form .check {
+          min-height: 44px;
+        }
+      }
+
+      /* ---- what only this app has */
+      .k-fruiting {
+        --tint: var(--board-warning);
+      }
+      .k-root {
+        --tint: var(--board-danger);
+      }
+      .k-leaf {
+        --tint: var(--board-success);
+      }
+      .k-pod {
+        --tint: var(--board-accent);
+      }
+      .k-herb {
+        --tint: color-mix(in srgb, var(--board-success) 55%, var(--board-accent));
+      }
+      .k-fruit {
+        --tint: color-mix(in srgb, var(--board-danger) 55%, var(--board-accent));
+      }
+      .k-flower {
+        --tint: color-mix(in srgb, var(--board-warning) 50%, var(--board-danger));
+      }
+      .sign {
+        flex: none;
+        width: 24px;
+        font-size: 18px;
+        line-height: 1;
+        text-align: center;
+      }
+
+      /* A bed from above: soil, squares of 30 cm, and what grows in it. */
+      .plot {
+        position: relative;
+        flex: none;
+        border-radius: var(--t-radius);
+        background-color: color-mix(in srgb, var(--board-muted) 13%, var(--board-surface));
+        background-image:
+          linear-gradient(to right, color-mix(in srgb, var(--board-muted) 24%, transparent) 1px, transparent 1px),
+          linear-gradient(to bottom, color-mix(in srgb, var(--board-muted) 24%, transparent) 1px, transparent 1px);
+        background-size: var(--c) var(--c);
+        background-position: -1px -1px;
+      }
+      .plot[data-edit='true'] {
+        cursor: cell;
+      }
+      .plot .p {
+        position: absolute;
+        padding: 0;
+        border: 1px solid color-mix(in srgb, var(--tint) 60%, var(--board-surface));
+        border-radius: calc(var(--t-radius) * 0.8);
+        background: color-mix(in srgb, var(--tint) 24%, var(--board-surface));
+        color: var(--board-fg);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1.1;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .plot button.p {
+        cursor: grab;
+      }
+      .plot .p[data-state='plan'] {
+        border-style: dashed;
+        background: color-mix(in srgb, var(--tint) 11%, var(--board-surface));
+      }
+      .plot[data-edit='true'] .p[data-state='cleared'] {
+        opacity: 0.45;
+      }
+      .plot .p.on {
+        outline: 2.5px solid var(--board-accent);
+        outline-offset: 1px;
+        z-index: 2;
+        overflow: visible;
+        touch-action: none;
+      }
+      .plot .p .signs {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 0 2px;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      .plot .p .tag {
+        max-width: 100%;
+        padding: 0 3px;
+        font-size: 10.5px;
+        font-weight: 600;
+        pointer-events: none;
+      }
+      .plot .size {
+        position: absolute;
+        right: -9px;
+        bottom: -9px;
+        width: 20px;
+        height: 20px;
+        border: 2px solid var(--board-surface);
+        border-radius: var(--t-pill);
+        background: var(--board-accent);
+        cursor: nwse-resize;
+        touch-action: none;
+        z-index: 3;
+      }
+      .plot .size::after {
+        content: '';
+        position: absolute;
+        inset: -12px;
+      }
+      .plot .area-new {
+        position: absolute;
+        border: 2px dashed var(--board-accent);
+        border-radius: var(--t-radius);
+        background: color-mix(in srgb, var(--board-accent) 14%, transparent);
+        pointer-events: none;
+        z-index: 4;
+      }
+      .plot .say {
+        position: absolute;
+        z-index: 3;
+        width: 18px;
+        height: 18px;
+        margin: -9px;
+        border-radius: var(--t-pill);
+        display: grid;
+        place-items: center;
+        background: var(--board-surface);
+        border: 1.5px solid var(--board-success);
+        color: var(--board-success);
+        pointer-events: none;
+      }
+      .plot .say.bad {
+        border-color: var(--board-danger);
+        color: var(--board-danger);
+      }
+      .plot .say .icon {
+        width: 11px;
+        height: 11px;
+        stroke-width: 3;
+      }
+      .workbench {
+        display: flex;
+        gap: 20px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .workbench .plan {
+        flex: 0 1 auto;
+        min-width: 0;
+        padding: 4px 10px 12px 4px;
+      }
+      .workbench .about {
+        flex: 1 1 210px;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .about .who {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .about .who .sign {
+        font-size: 30px;
+        width: 38px;
+      }
+      .about h2 {
+        font-size: 16px;
+      }
+      .legend {
+        display: flex;
+        gap: 4px 14px;
+        flex-wrap: wrap;
+        font-size: var(--t-s);
+        color: var(--board-muted);
+      }
+      .legend i:not([class]) {
+        background: color-mix(in srgb, var(--tint) 30%, var(--board-surface));
+        border: 1px solid color-mix(in srgb, var(--tint) 60%, var(--board-surface));
+      }
+      .legend i {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        margin-right: 5px;
+        border-radius: 3px;
+        vertical-align: -1px;
+      }
+
+      .beds {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px 22px;
+      }
+      .bed {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+        max-width: 100%;
+      }
+      .bed:hover .name {
+        color: var(--board-accent);
+      }
+      .plot.small {
+        border-radius: 5px;
+        pointer-events: none;
+      }
+      .plot.small .p {
+        border-radius: 3px;
+        border-style: solid;
+      }
+
+      /* The year in twelve parts: what is sown, planted and harvested when. */
+      .months {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 0;
+      }
+      .months span {
+        font-size: var(--t-xs);
+        text-align: center;
+        color: var(--board-muted);
+      }
+      .months .now {
+        color: var(--board-accent);
+        font-weight: 700;
+      }
+      .strip {
+        position: relative;
+        height: 20px;
+        border-radius: 4px;
+        background: repeating-linear-gradient(
+          to right,
+          color-mix(in srgb, var(--board-muted) 12%, var(--board-surface)) 0 calc(100% / 12 - 1px),
+          var(--board-surface) calc(100% / 12 - 1px) calc(100% / 12)
+        );
+      }
+      .strip i {
+        position: absolute;
+        top: 3px;
+        bottom: 3px;
+        border-radius: 3px;
+      }
+      .w-in {
+        background: color-mix(in srgb, var(--board-accent) 45%, var(--board-surface));
+      }
+      .w-out {
+        background: var(--board-accent);
+      }
+      .w-set {
+        background: color-mix(in srgb, var(--board-success) 72%, var(--board-surface));
+      }
+      .w-crop {
+        background: color-mix(in srgb, var(--board-warning) 62%, var(--board-surface));
+      }
+      .when {
+        display: grid;
+        grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
+        gap: 6px 12px;
+        align-items: center;
+      }
+      .gantt {
+        display: grid;
+        grid-template-columns: minmax(96px, 150px) minmax(0, 1fr);
+        gap: 5px 12px;
+        align-items: center;
+      }
+      .gantt .hit {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 24px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        text-align: left;
+      }
+      .plants {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 8px;
+      }
+      .plants button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 46px;
+        padding: 6px 10px;
+        border: 1px solid var(--board-border);
+        border-radius: var(--t-radius);
+        background: var(--board-surface);
+        text-align: left;
+        cursor: pointer;
+      }
+      .plants button:hover {
+        border-color: var(--board-accent);
+      }
+      .monthbox {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 20px 24px;
+      }
+      .yields {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 8px 12px;
+        align-items: center;
+      }
+      .yields .t-meter {
+        height: 14px;
+        border-radius: 4px;
+      }
+      .yields .t-meter > * {
+        border-radius: 4px;
+      }
+      .columns {
+        display: flex;
+        align-items: flex-end;
+        gap: 14px;
+        height: 190px;
+      }
+      .columns div {
+        flex: 0 1 74px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 4px;
+      }
+      .columns i {
+        width: 100%;
+        background: var(--board-accent);
+        border-radius: 4px 4px 0 0;
+      }
+      .columns .was i {
+        background: color-mix(in srgb, var(--board-accent) 35%, var(--board-surface));
+      }
+      .cover .lead {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .cover .bedline {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-end;
+        overflow: hidden;
+      }
+      @media (max-height: 190px) {
+        .cover .bedline {
+          display: none;
+        }
+      }
+      @media (pointer: coarse) {
+        .plants button {
+          min-height: 52px;
+        }
+        .gantt .hit {
+          min-height: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <p class="line" id="line"></p>
+    <div class="cover t-cover" id="cover"></div>
+    <div class="app t-detail">
+      <nav class="side" id="side"></nav>
+      <div class="pane">
+        <header class="top" id="top"></header>
+        <main class="main" id="main" tabindex="-1"></main>
+        <footer class="foot" id="foot" hidden></footer>
+      </div>
+    </div>
+
+    <script>
+      // A garden planner: beds drawn square by square, a catalogue of plants, what to do when, and what was harvested.
+      //
+      // Data (dataVersion 1):
+      // { "name"?: string, "frost"?: "MM-DD" (the last night of frost to expect, "05-15" when left out),
+      //   "beds":      [ { "id", "name", "w": number, "h": number (squares of 30 cm, 1 to 40), "light": "sun" | "half" | "glass" (a greenhouse), "note"?: string } ],
+      //   "plantings": [ { "id", "bed": bed id, "plant": id of the catalogue below or of "own", "year": number, "x", "y", "w", "h": squares from the bed's top left,
+      //                    "sort"?: string (the variety), "sown"?: YYYY-MM-DD, "planted"?: YYYY-MM-DD, "cleared"?: YYYY-MM-DD, "note"?: string } ],
+      //   "tasks":     [ { "id", "text": string, "due"?: YYYY-MM-DD, "bed"?: bed id, "done"?: YYYY-MM-DD } ],
+      //   "harvest":   [ { "id", "plant", "date": YYYY-MM-DD, "amount": number, "unit": "kg" | "pcs", "note"?: string } ],
+      //   "seeds":     [ { "id", "plant", "sort"?: string, "until"?: number (a year), "left": "full" | "some" | "last" } ],
+      //   "own":       [ { "id", "name", "sign": one emoji, "kind": as in KINDS, "family"?: as in FAMILIES, "gap": cm, "in", "out", "set", "crop": [first month, last month] or null } ],
+      //   "notes":     { plant id: string } }
+      // { "example": true } alone shows made-up data, which the page makes itself.
+      //
+      // For the assistant: from a photo of a seed packet, add to "seeds" (find the plant's id in PLANTS below); from "2 kg of tomatoes today", add to
+      // "harvest". A new entry gets a new "id". Never change "plantings" of a year that is over.
+
+      // ================================================================ the frame: areas, pages, menus, windows
+      // Nothing below knows what this app is about; the app itself begins at "THE APP".
+      if (!document.documentElement.dataset.view) document.documentElement.dataset.view = innerHeight < 420 ? 'cover' : 'open';
+      const COVER = document.documentElement.dataset.view === 'cover';
+      const lang = /^de\b/i.test(board.lang || navigator.language || '') ? 'de' : 'en';
+      const LOCALE = board.locale || (/^(de|en)\b/i.test(navigator.language || '') ? navigator.language : lang);
+      document.documentElement.lang = lang;
+      const FRAME_WORDS = {
+        en: {
+          back: 'Back',
+          more: 'More',
+          find: 'Search',
+          findIn: 'Search in everything',
+          noHit: 'Nothing found',
+          undo: 'Undo',
+          save: 'Save',
+          cancel: 'Cancel',
+          close: 'Close',
+          remove: 'Delete',
+          add: 'Add',
+          menu: 'Menu',
+          needed: 'Please fill this in',
+          failed: 'Could not save: {reason}',
+          off: 'You can look here, but not change anything.',
+          today: 'today',
+          tomorrow: 'tomorrow',
+          yesterday: 'yesterday',
+          inDays: 'in {n} days',
+          daysAgo: '{n} days ago',
+          example: 'Made-up data',
+          trying: 'Made-up data to look around in. Nothing here is kept.',
+          begin: 'Begin your own',
+        },
+        de: {
+          back: 'Zurück',
+          more: 'Mehr',
+          find: 'Suchen',
+          findIn: 'Alles durchsuchen',
+          noHit: 'Nichts gefunden',
+          undo: 'Rückgängig',
+          save: 'Speichern',
+          cancel: 'Abbrechen',
+          close: 'Schließen',
+          remove: 'Löschen',
+          add: 'Hinzufügen',
+          menu: 'Menü',
+          needed: 'Bitte ausfüllen',
+          failed: 'Nicht gespeichert: {reason}',
+          off: 'Hier kannst du schauen, aber nichts ändern.',
+          today: 'heute',
+          tomorrow: 'morgen',
+          yesterday: 'gestern',
+          inDays: 'in {n} Tagen',
+          daysAgo: 'vor {n} Tagen',
+          example: 'Erfundene Daten',
+          trying: 'Erfundene Daten zum Umsehen. Nichts davon wird gespeichert.',
+          begin: 'Eigenes beginnen',
+        },
+      };
+      const F = FRAME_WORDS[lang];
+      const $ = (id) => document.getElementById(id);
+      const fill = (text, values = {}) => String(text).replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+      const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const asList = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
+      const num = (v, or = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
+      const str = (v) => (typeof v === 'string' ? v : '');
+      const low = (v) => str(v).toLocaleLowerCase(LOCALE).normalize('NFD').replace(/\p{M}/gu, '');
+      const sum = (list, of) => list.reduce((all, x) => all + of(x), 0);
+      const byKey = (list, of) => list.reduce((map, x) => map.set(of(x), [...(map.get(of(x)) ?? []), x]), new Map());
+
+      /** An element with its properties and children; text always as text, never as HTML. */
+      function el(tag, props, ...kids) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(props || {})) {
+          if (v === undefined || v === null) continue;
+          if (/^on[a-z]+$/.test(k)) node.addEventListener(k.slice(2), v);
+          else if (k === 'style') node.style.cssText = v;
+          else if (k in node && k !== 'list') node[k] = v;
+          else node.setAttribute(k, v);
+        }
+        node.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false && x !== ''));
+        return node;
+      }
+      function svg(tag, props, ...kids) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(props || {})) {
+          if (v === undefined || v === null) continue;
+          if (/^on[a-z]+$/.test(k)) node.addEventListener(k.slice(2), v);
+          else node.setAttribute(k, v);
+        }
+        node.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false));
+        return node;
+      }
+      const ICONS = {
+        back: 'M15 5l-7 7 7 7',
+        down: 'M6 9l6 6 6-6',
+        into: 'M9 5l7 7-7 7',
+        more: 'M5 12h.01M12 12h.01M19 12h.01',
+        plus: 'M12 5v14M5 12h14',
+        find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5',
+        check: 'M5 12.5l4.5 4.5L19 7',
+        x: 'M6 6l12 12M18 6L6 18',
+        trash: 'M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13',
+        edit: 'M4 20l1-4L16 5l3 3L8 19z',
+        undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+        redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+        gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+        home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+        cal: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4',
+        list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+        chart: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
+      };
+      const icon = (name) =>
+        svg(
+          'svg',
+          { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+          svg('path', { d: ICONS[name] || '', ...(name === 'more' ? { 'stroke-width': 3 } : {}) }),
+        );
+      const button = (text, onclick, { ico, primary, key, ...more } = {}) =>
+        el('button', { type: 'button', className: `t-button${primary ? ' t-primary' : ''}`, 'data-k': key ?? `b:${text}`, onclick, ...more }, ico && icon(ico), text);
+      const round = (ico, label, onclick, more = {}) =>
+        el('button', { type: 'button', className: 'round', title: label, 'aria-label': label, 'data-k': `r:${label}`, onclick, ...more }, icon(ico));
+      const link = (text, onclick, more = {}) => el('button', { type: 'button', className: 'link', 'data-k': `l:${text}`, onclick, ...more }, text);
+      const chip = (text, on, onclick, more = {}) =>
+        el('button', { type: 'button', className: 'chip', 'aria-pressed': String(Boolean(on)), 'data-k': `c:${text}`, onclick, ...more }, text);
+      const sect = (title, kids, ...tools) =>
+        el(
+          'section',
+          { className: 'sect' },
+          (title || tools.length > 0) && el('div', { className: 'head' }, title && el('h2', { className: 'grow' }, title), tools),
+          kids,
+        );
+      const none = (text, ...more) => el('div', { className: 'none' }, el('p', {}, text), more);
+      const figs = (list) =>
+        el(
+          'div',
+          { className: 'figs' },
+          list.filter(Boolean).map(([value, words]) => el('div', {}, el('b', {}, value), el('span', {}, words))),
+        );
+      const facts = (list) =>
+        el(
+          'dl',
+          { className: 'facts' },
+          list.filter((f) => f && f[1]).map(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]),
+        );
+      /** A row that opens something: a sign, a name with a second line, and what stands at its end. */
+      const row = ({ sign, name, sub, end, on, key, before, after }) =>
+        el(
+          'li',
+          {},
+          before,
+          el(
+            'button',
+            { type: 'button', className: 'hit', onclick: on, 'data-k': `row:${key ?? name}`, disabled: !on },
+            sign,
+            el('span', { className: 'two' }, el('span', { className: 'name cut' }, name), sub && el('span', { className: 's t-muted cut' }, sub)),
+            end && el('span', { className: 'end' }, end),
+          ),
+          after,
+        );
+      const tick = (on, label, onclick) =>
+        el('button', {
+          type: 'button',
+          className: 't-check',
+          role: 'checkbox',
+          'aria-checked': String(Boolean(on)),
+          'aria-label': label,
+          'data-k': `t:${label}`,
+          disabled: board.readOnly,
+          onclick,
+        });
+
+      // ---- days: YYYY-MM-DD of the person looking
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = () => iso(new Date());
+      const dateOf = (day) => {
+        const [y, m, d] = day.split('-').map(Number);
+        return new Date(y, m - 1, d || 1);
+      };
+      const plus = (day, n) => {
+        const d = dateOf(day);
+        d.setDate(d.getDate() + n);
+        return iso(d);
+      };
+      const between = (a, b) => Math.round((dateOf(b) - dateOf(a)) / 864e5);
+      const monthOf = (day) => Number(day.slice(5, 7));
+      const isDay = (v) => /^\d{4}-\d\d-\d\d$/.test(str(v)) && iso(dateOf(v)) === v;
+      const fmtDay = (day, form = { day: 'numeric', month: 'short' }) => new Intl.DateTimeFormat(LOCALE, form).format(dateOf(day));
+      const fmtFull = (day) => fmtDay(day, { day: 'numeric', month: 'long', year: 'numeric' });
+      const fmtNum = (n, digits = 1) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: digits }).format(n);
+      const monthName = (m, form = 'long') => new Intl.DateTimeFormat(LOCALE, { month: form }).format(new Date(2026, m - 1, 1));
+      function near(day) {
+        const n = between(today(), day);
+        return n === 0
+          ? F.today
+          : n === 1
+            ? F.tomorrow
+            : n === -1
+              ? F.yesterday
+              : n > 0 && n < 15
+                ? fill(F.inDays, { n })
+                : n < 0 && n > -15
+                  ? fill(F.daysAgo, { n: -n })
+                  : fmtDay(day, dateOf(day).getFullYear() === new Date().getFullYear() ? undefined : { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      // ---- where the person is. The board's address knows only the tile, so the way back is kept here.
+      let at = { area: '' };
+      const trail = [];
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      function go(to, { replace } = {}) {
+        closeMenus();
+        if (same(to, at)) return render();
+        if (!replace) trail.push({ at, y: $('main').scrollTop });
+        if (trail.length > 60) trail.shift();
+        at = to;
+        render();
+        $('main').scrollTop = 0;
+      }
+      function back() {
+        const last = trail.pop();
+        if (!last) return;
+        at = last.at;
+        render();
+        $('main').scrollTop = last.y;
+      }
+      /** Another tab of the same page: no step of its own on the way back. */
+      const turn = (more) => {
+        closeMenus();
+        at = { ...at, ...more };
+        render();
+      };
+
+      // ---- drawing: the page is made anew, and the keyboard and the place in the page stay where they were
+      let AREAS = () => [];
+      let VIEW = () => ({ title: '', body: [] });
+      function tabList(list, on, pick, className, label) {
+        const box = el('div', { className, role: 'tablist', 'aria-label': label });
+        list.forEach((t, i) =>
+          box.append(
+            el(
+              'button',
+              {
+                type: 'button',
+                role: 'tab',
+                'aria-selected': String(t.id === on),
+                tabIndex: t.id === on ? 0 : -1,
+                'data-k': `${className}:${t.id}`,
+                onclick: () => pick(t.id),
+                onkeydown: (e) => {
+                  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+                  if (!step) return;
+                  e.preventDefault();
+                  const next = list[(i + step + list.length) % list.length];
+                  pick(next.id);
+                  document.querySelector(`[data-k="${CSS.escape(`${className}:${next.id}`)}"]`)?.focus();
+                },
+              },
+              t.label,
+              t.n ? el('span', { className: 't-muted xs' }, ` ${t.n}`) : null,
+            ),
+          ),
+        );
+        return box;
+      }
+      function drawSide() {
+        const side = $('side');
+        const y = side.scrollTop;
+        side.replaceChildren(
+          el('button', { type: 'button', className: 'finder', 'data-k': 'find', onclick: openFinder }, icon('find'), F.find, el('kbd', {}, '/')),
+          ...AREAS().flatMap((a) => {
+            const on = at.area === a.id;
+            const subs = on ? (a.subs?.() ?? []) : [];
+            const here = on && !subs.some((s) => s.id === at.sub);
+            return [
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'area',
+                  'data-k': `a:${a.id}`,
+                  'data-on': String(on),
+                  'aria-current': here ? 'page' : null,
+                  'aria-expanded': a.subs ? String(on) : null,
+                  onclick: () => go({ area: a.id, ...(a.first?.() ?? {}) }),
+                },
+                icon(a.icon),
+                el('span', {}, a.label),
+                a.n ? el('span', { className: 'n' }, String(a.n)) : null,
+              ),
+              ...subs.map((s) =>
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'sub',
+                    'data-k': `s:${a.id}:${s.id}`,
+                    'aria-current': s.id === at.sub ? 'page' : null,
+                    onclick: () => (s.on ? s.on() : go({ area: a.id, sub: s.id })),
+                  },
+                  el('span', { className: 'cut' }, s.label),
+                  s.n ? el('span', { className: 'n' }, String(s.n)) : null,
+                ),
+              ),
+            ];
+          }),
+          ...(shared.example ? [el('p', { className: 'last xs t-muted' }, F.example)] : []),
+        );
+        side.scrollTop = y;
+      }
+      function render() {
+        if (COVER) return;
+        const kept = document.activeElement?.closest?.('.app') ? document.activeElement : null;
+        const keptKey = kept?.dataset.k;
+        const typed =
+          kept && /^(INPUT|TEXTAREA)$/.test(kept.tagName) && kept.type !== 'checkbox' && kept.type !== 'range'
+            ? { v: kept.value, a: kept.selectionStart, b: kept.selectionEnd }
+            : null;
+        const y = $('main').scrollTop;
+        const view = VIEW(at) ?? { title: '', body: [] };
+        drawSide();
+        const area = AREAS().find((a) => a.id === at.area);
+        const subs = area?.subs?.() ?? [];
+        const narrow = innerWidth < 600;
+        // On a narrow frame the second level is a row of tabs, unless the page is deeper than that.
+        // A page with tabs of its own has its title for that: pressed, it lists what stands beside it.
+        const beside = narrow && subs.length > 1 && subs.some((s) => s.id === at.sub) && !view.deep;
+        const toSub = (s) => (s.on ? s.on() : go({ area: area.id, sub: s.id }, { replace: true }));
+        const subRow = beside && !view.tabs ? tabList(subs, at.sub, (id) => toSub(subs.find((x) => x.id === id)), 'tabs', area.label) : null;
+        const title =
+          beside && view.tabs
+            ? el(
+                'h1',
+                { className: 'grow' },
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'choose',
+                    'aria-haspopup': 'menu',
+                    'data-k': 'choose',
+                    onclick: (e) =>
+                      openMenu(
+                        e.currentTarget,
+                        subs.map((s) => ({ label: s.label, checked: s.id === at.sub, on: () => toSub(s) })),
+                      ),
+                  },
+                  el('span', { className: 'cut' }, view.title),
+                  icon('down'),
+                ),
+              )
+            : el('h1', { className: 'grow cut' }, view.title);
+        $('top').replaceChildren(
+          ...[
+            trying && el('div', { className: 'trying' }, el('span', { className: 'grow s' }, F.trying), button(F.begin, beginOwn)),
+            el(
+              'div',
+              { className: 'headline' },
+              trail.length > 0 && (view.deep || view.crumbs) ? round('back', F.back, back) : null,
+              !narrow &&
+                view.crumbs?.map((c) => [
+                  el('button', { type: 'button', className: 'crumb', 'data-k': `cr:${c.label}`, onclick: () => go(c.to) }, c.label),
+                  el('span', { className: 'sep', 'aria-hidden': 'true' }, '/'),
+                ]),
+              title,
+              view.actions,
+              view.menu && !board.readOnly && round('more', F.more, (e) => openMenu(e.currentTarget, view.menu())),
+              el('button', { type: 'button', className: 'round narrow', title: F.find, 'aria-label': F.find, 'data-k': 'find2', onclick: openFinder }, icon('find')),
+            ),
+            subRow,
+            view.tabs && tabList(view.tabs, view.tab, (id) => turn({ tab: id, part: undefined }), 'tabs', view.title),
+            view.parts && tabList(view.parts, view.part, (id) => turn({ part: id }), 'subtabs', view.tabs?.find((t) => t.id === view.tab)?.label ?? view.title),
+          ].filter(Boolean),
+        );
+        $('main').classList.toggle('whole', Boolean(view.whole));
+        $('main').replaceChildren(el('div', { className: 'page' }, view.body));
+        $('foot').hidden = !view.foot;
+        $('foot').replaceChildren(...[view.foot].flat(9).filter(Boolean));
+        $('main').scrollTop = y;
+        view.drawn?.();
+        for (const on of document.querySelectorAll('.top [aria-selected="true"]')) {
+          const box = on.parentElement;
+          if (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = on.offsetLeft - 24;
+        }
+        if (keptKey && document.activeElement === document.body) {
+          const again = document.querySelector(`.app [data-k="${CSS.escape(keptKey)}"]`);
+          if (again) {
+            if (typed && 'value' in again) {
+              again.value = typed.v;
+              try {
+                again.setSelectionRange(typed.a, typed.b);
+              } catch {
+                /* a number field has no place in its text */
+              }
+            }
+            again.focus({ preventScroll: true });
+          }
+        }
+      }
+      let drawnWidth = innerWidth;
+      addEventListener('resize', () => {
+        if (innerWidth !== drawnWidth) {
+          drawnWidth = innerWidth;
+          requestAnimationFrame(render);
+        }
+      });
+
+      // ---- menus. An item: { label, on, ico | emoji, hint, checked, danger, off, items: a submenu (or a function that makes it) }, '-' a line, { title } a heading.
+      const host = () => document.querySelector('dialog[open]') ?? document.body;
+      let menus = [];
+      let menuFrom = null;
+      function closeMenus(from = 0) {
+        for (const m of menus.splice(from)) {
+          m.parent?.setAttribute('aria-expanded', 'false');
+          m.node.remove();
+        }
+        if (menus.length === 0) {
+          document.querySelector('.veil')?.remove();
+          const f = menuFrom;
+          menuFrom = null;
+          if (f?.isConnected) {
+            f.setAttribute('aria-expanded', 'false');
+            return f;
+          }
+        }
+        return null;
+      }
+      function openMenu(anchor, items, { x, y } = {}) {
+        closeMenus();
+        menuFrom = anchor;
+        anchor?.setAttribute?.('aria-expanded', 'true');
+        const narrow = innerWidth < 600;
+        host().append(
+          el('div', {
+            className: `veil${narrow ? ' dim' : ''}`,
+            onpointerdown: (e) => {
+              e.preventDefault();
+              closeMenus()?.focus();
+            },
+          }),
+        );
+        const box = x === undefined ? anchor.getBoundingClientRect() : { left: x, right: x, top: y, bottom: y };
+        addMenu(items, { box, narrow });
+      }
+      function addMenu(items, { box, parent, narrow, title }) {
+        const depth = menus.length;
+        const node = el('div', { className: `menu${narrow ? ' low' : ''}`, role: 'menu', 'aria-label': title ?? F.menu });
+        let hover;
+        const openSub = (button, item, focus) => {
+          closeMenus(depth + 1);
+          button.setAttribute('aria-expanded', 'true');
+          const list = typeof item.items === 'function' ? item.items() : item.items;
+          addMenu(list, { box: button.getBoundingClientRect(), parent: button, narrow, title: item.label });
+          if (focus) focusItem(menus.at(-1).node, 0);
+        };
+        if (narrow && depth > 0)
+          node.append(
+            el(
+              'button',
+              {
+                type: 'button',
+                role: 'menuitem',
+                className: 'up',
+                onclick: () => {
+                  const p = menus[depth].parent;
+                  closeMenus(depth);
+                  menus[depth - 1].node.hidden = false;
+                  p?.focus();
+                },
+              },
+              icon('back'),
+              el('b', {}, title),
+            ),
+            el('hr'),
+          );
+        for (const item of items.filter(Boolean)) {
+          if (item === '-') {
+            node.append(el('hr'));
+            continue;
+          }
+          if (item.title) {
+            node.append(el('p', { className: 'title' }, item.title));
+            continue;
+          }
+          const b = el(
+            'button',
+            {
+              type: 'button',
+              role: item.checked === undefined ? 'menuitem' : 'menuitemcheckbox',
+              'aria-checked': item.checked === undefined ? null : String(item.checked),
+              'aria-disabled': item.off ? 'true' : null,
+              'aria-haspopup': item.items ? 'menu' : null,
+              'aria-expanded': item.items ? 'false' : null,
+              tabIndex: -1,
+              className: item.danger ? 'danger' : '',
+              onclick: () => {
+                if (item.off) return;
+                if (item.items) {
+                  openSub(b, item, true);
+                  if (narrow) node.hidden = true;
+                  return;
+                }
+                closeMenus()?.focus();
+                item.on?.();
+              },
+              onpointerenter: (e) => {
+                if (e.pointerType !== 'mouse' || narrow) return;
+                clearTimeout(hover);
+                b.focus({ preventScroll: true });
+                hover = setTimeout(() => {
+                  if (!node.isConnected) return;
+                  if (item.items && !item.off) openSub(b, item);
+                  else closeMenus(depth + 1);
+                }, 130);
+              },
+            },
+            item.checked !== undefined && el('span', { className: 'tick' }, item.checked && icon('check')),
+            item.emoji && el('span', { className: 'emoji', 'aria-hidden': 'true' }, item.emoji),
+            item.ico && icon(item.ico),
+            el('span', { className: 'cut' }, item.label),
+            item.hint && el('span', { className: 'hint' }, item.hint),
+            item.items && el('span', { className: 'into' }, icon('into')),
+          );
+          if (item.items) b.openIt = () => openSub(b, item, true);
+          node.append(b);
+        }
+        host().append(node);
+        menus.push({ node, parent });
+        if (!narrow) {
+          const { offsetWidth: w, offsetHeight: h } = node;
+          const left = parent ? (box.right + w - 4 > innerWidth - 8 ? box.left - w + 4 : box.right - 4) : Math.min(box.left, innerWidth - w - 8);
+          const top = parent ? box.top - 6 : box.bottom + 4 + h > innerHeight - 8 && box.top - h - 4 > 8 ? box.top - h - 4 : box.bottom + 4;
+          node.style.left = `${Math.max(8, left)}px`;
+          node.style.top = `${Math.max(8, Math.min(top, innerHeight - h - 8))}px`;
+        }
+        if (!parent) focusItem(node, 0);
+      }
+      const itemsOf = (node) => [...node.querySelectorAll('[role^="menuitem"]')];
+      const focusItem = (node, i) => {
+        const list = itemsOf(node);
+        list.at(i % list.length)?.focus();
+      };
+      document.addEventListener('keydown', (e) => {
+        const menu = document.activeElement?.closest?.('.menu');
+        if (menu) {
+          const depth = menus.findIndex((m) => m.node === menu);
+          const list = itemsOf(menu);
+          const i = list.indexOf(document.activeElement);
+          const step = { ArrowDown: i + 1, ArrowUp: i - 1 + list.length, Home: 0, End: list.length - 1 }[e.key];
+          if (step !== undefined) {
+            e.preventDefault();
+            list[step % list.length].focus();
+          } else if (e.key === 'ArrowRight' && list[i]?.openIt) {
+            e.preventDefault();
+            list[i].openIt();
+          } else if ((e.key === 'ArrowLeft' || e.key === 'Escape') && depth > 0) {
+            e.preventDefault();
+            const p = menus[depth].parent;
+            closeMenus(depth);
+            menus[depth - 1].node.hidden = false;
+            p?.focus();
+          } else if (e.key === 'Escape' || e.key === 'Tab') {
+            e.preventDefault();
+            closeMenus()?.focus();
+          } else if (e.key.length === 1 && /\p{L}|\d/u.test(e.key)) {
+            const after = [...list.slice(i + 1), ...list.slice(0, i + 1)];
+            after.find((b) => low(b.querySelector('.cut')?.textContent).startsWith(low(e.key)))?.focus();
+          }
+          return;
+        }
+        if (e.key === 'Escape' && menus.length > 0) {
+          e.preventDefault();
+          closeMenus()?.focus();
+          return;
+        }
+        const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+        if (COVER || inField || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === '/') {
+          e.preventDefault();
+          openFinder();
+        } else if (e.key === 'Escape' && trail.length > 0 && VIEW(at)?.deep) {
+          e.preventDefault();
+          back();
+        }
+      });
+
+      // ---- windows
+      function openWindow({ title, body, foot = [], wide, onclose }) {
+        closeMenus();
+        const from = document.activeElement;
+        const fromKey = from?.dataset?.k;
+        const node = el('dialog', { className: wide ? 'wide' : '', 'aria-label': title });
+        const close = () => {
+          closeMenus();
+          if (!node.isConnected) return;
+          const said = node.querySelector('.toast');
+          if (said) document.body.append(said);
+          node.close();
+          node.remove();
+          onclose?.();
+          (from?.isConnected ? from : fromKey && document.querySelector(`[data-k="${CSS.escape(fromKey)}"]`))?.focus?.();
+        };
+        node.append(
+          el('header', {}, el('h2', { className: 'grow cut' }, title), round('x', F.close, close)),
+          el('div', { className: 'body' }, body),
+          ...(foot.length > 0 ? [el('footer', {}, foot)] : []),
+        );
+        node.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && menus.length === 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+          }
+        });
+        node.addEventListener('cancel', (e) => {
+          e.preventDefault();
+          if (menus.length === 0) close();
+        });
+        node.addEventListener('pointerdown', (e) => {
+          if (e.target === node) {
+            const r = node.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) node.dataset.out = '1';
+          }
+        });
+        node.addEventListener('click', (e) => {
+          if (e.target === node && node.dataset.out) close();
+          delete node.dataset.out;
+        });
+        document.body.append(node);
+        node.showModal();
+        return { node, close };
+      }
+      /**
+       * A form in a window. fields: { k, label, type: text | number | date | month | area | select | check, options: [[value, label]], needed, half, step, min, max, hint, list }.
+       * onsave gets the values (numbers as numbers or null) and may return a sentence that says what is wrong.
+       */
+      function openForm({ title, fields, value = {}, onsave, ondelete, saveLabel = F.save, extra }) {
+        const inputs = {};
+        const draw = (f) => {
+          const v = value[f.k];
+          const common = { className: 't-field', name: f.k, id: `f-${f.k}`, 'data-k': `f:${f.k}` };
+          if (f.type === 'check') {
+            inputs[f.k] = el('input', { type: 'checkbox', name: f.k, checked: Boolean(v) });
+            return el('label', { className: 'check' }, inputs[f.k], f.label);
+          }
+          const input =
+            f.type === 'select'
+              ? el(
+                  'select',
+                  common,
+                  f.options.map(([o, words]) => el('option', { value: o, selected: String(o) === String(v ?? f.options[0]?.[0]) }, words)),
+                )
+              : f.type === 'area'
+                ? el('textarea', { ...common, value: v ?? '', maxLength: f.max ?? 4000, placeholder: f.hint })
+                : el('input', {
+                    ...common,
+                    type: f.type === 'number' ? 'text' : (f.type ?? 'text'),
+                    inputMode: f.type === 'number' ? 'decimal' : null,
+                    value: f.type === 'number' && typeof v === 'number' ? fmtNum(v, 3).replace(/[\s.’'](?=\d{3}(\D|$))/g, lang === 'de' ? '' : '$&') : (v ?? ''),
+                    maxLength: f.type === 'date' || f.type === 'month' ? null : (f.max ?? 120),
+                    placeholder: f.hint,
+                    autocomplete: 'off',
+                  });
+          inputs[f.k] = input;
+          if (f.list) {
+            const id = `list-${f.k}`;
+            input.setAttribute('list', id);
+            return el(
+              'label',
+              { className: f.half ? 'half' : '' },
+              el('span', { className: 'lab' }, f.label),
+              input,
+              el(
+                'datalist',
+                { id },
+                f.list.map((o) => el('option', { value: o })),
+              ),
+            );
+          }
+          return el('label', { className: f.half ? 'half' : '' }, el('span', { className: 'lab' }, f.label), input);
+        };
+        const wrong = el('p', { className: 's', style: 'color: var(--board-danger)', role: 'alert', hidden: true });
+        const form = el(
+          'form',
+          {
+            className: 'form',
+            id: 'the-form',
+            onsubmit: (e) => {
+              e.preventDefault();
+              const out = {};
+              for (const f of fields) {
+                const i = inputs[f.k];
+                const text = f.type === 'check' ? '' : i.value.trim();
+                out[f.k] = f.type === 'check' ? i.checked : f.type === 'number' ? readNum(text) : text;
+                const bad = (f.needed && (text === '' || out[f.k] === null)) || (f.type === 'number' && text !== '' && out[f.k] === null);
+                i.setAttribute('aria-invalid', String(bad));
+                if (bad) {
+                  wrong.textContent = `${f.label}: ${F.needed}`;
+                  wrong.hidden = false;
+                  i.focus();
+                  return;
+                }
+              }
+              const says = onsave(out);
+              if (typeof says === 'string') {
+                wrong.textContent = says;
+                wrong.hidden = false;
+                return;
+              }
+              win.close();
+            },
+          },
+          fields.filter(Boolean).map(draw),
+        );
+        const win = openWindow({
+          title,
+          body: [form, extra, wrong],
+          foot: [
+            ondelete &&
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 't-button left',
+                  onclick: () => {
+                    win.close();
+                    ondelete();
+                  },
+                },
+                F.remove,
+              ),
+            button(F.cancel, () => win.close()),
+            el('button', { type: 'submit', className: 't-button t-primary', 'aria-label': saveLabel }, saveLabel),
+          ].filter(Boolean),
+        });
+        win.node.querySelector('footer [type="submit"]').setAttribute('form', 'the-form');
+        const first = fields.find((f) => f && f.type !== 'check' && f.type !== 'select');
+        if (first && matchMedia('(pointer: fine)').matches) {
+          inputs[first.k].focus();
+          inputs[first.k].select?.();
+        }
+        return win;
+      }
+      /** "1,5" and "1.5" are both one and a half. */
+      function readNum(text) {
+        const t = text.replace(/[\s’']/g, '');
+        if (!t) return null;
+        const n = Number(/,\d*$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''));
+        return Number.isFinite(n) ? n : null;
+      }
+      let FIND = () => [];
+      function openFinder() {
+        const hits = el('div', { className: 'hits', role: 'listbox', 'aria-label': F.find });
+        let on = 0;
+        let found = [];
+        const input = el('input', {
+          className: 't-field',
+          type: 'search',
+          placeholder: F.findIn,
+          'aria-label': F.findIn,
+          maxLength: 60,
+          autocomplete: 'off',
+          oninput: () => {
+            on = 0;
+            draw();
+          },
+          onkeydown: (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              on = (on + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % Math.max(1, found.length);
+              draw();
+            } else if (e.key === 'Enter' && found[on]) {
+              e.preventDefault();
+              pick(found[on]);
+            }
+          },
+        });
+        const win = openWindow({ title: F.find, body: [input, hits] });
+        const pick = (hit) => {
+          win.close();
+          hit.on ? hit.on() : go(hit.to);
+        };
+        const draw = () => {
+          const words = low(input.value).split(/\s+/).filter(Boolean);
+          const areas = AREAS().flatMap((a) => [
+            { name: a.label, sub: '', to: { area: a.id, ...(a.first?.() ?? {}) }, ico: a.icon },
+            ...(a.subs?.() ?? []).filter((s) => !s.on).map((s) => ({ name: s.label, sub: a.label, to: { area: a.id, sub: s.id }, ico: a.icon })),
+          ]);
+          found = [...areas, ...(words.length > 0 ? FIND() : [])]
+            .filter((h) => words.every((w) => low(`${h.name} ${h.sub} ${h.words ?? ''}`).includes(w)))
+            .sort((a, b) => Number(low(b.name).startsWith(words[0] ?? '')) - Number(low(a.name).startsWith(words[0] ?? '')))
+            .slice(0, 40);
+          hits.replaceChildren(
+            ...(found.length > 0
+              ? found.map((h, i) =>
+                  el(
+                    'button',
+                    { type: 'button', role: 'option', tabIndex: -1, 'aria-selected': String(i === on), onclick: () => pick(h) },
+                    h.emoji ? el('span', { 'aria-hidden': 'true' }, h.emoji) : icon(h.ico ?? 'into'),
+                    el('span', { className: 'grow cut' }, h.name),
+                    el('span', { className: 's t-muted cut' }, h.sub),
+                  ),
+                )
+              : [none(F.noHit)]),
+          );
+          hits.children[on]?.scrollIntoView?.({ block: 'nearest' });
+        };
+        draw();
+        input.focus();
+      }
+
+      // ---- a short word at the foot, with a way back from what was just done
+      let toastEnds;
+      function toast(text, undo) {
+        document.querySelector('.toast')?.remove();
+        clearTimeout(toastEnds);
+        const node = el(
+          'div',
+          { className: 'toast', role: 'status' },
+          el('span', { className: 'cut' }, text),
+          undo &&
+            el(
+              'button',
+              {
+                type: 'button',
+                onclick: () => {
+                  node.remove();
+                  undo();
+                },
+              },
+              F.undo,
+            ),
+        );
+        host().append(node);
+        toastEnds = setTimeout(() => node.remove(), undo ? 7000 : 3500);
+      }
+
+      // ---- the data. `shared` is what is stored, made whole; every change goes through change().
+      let shared = {};
+      let SHAPE = (raw) => raw;
+      let HOME = {};
+      const DRAWN = [];
+      let trying = false; // made-up data is looked around in: it can be changed like one's own, and nothing of it is stored
+      function lookAround() {
+        trying = true;
+        shared = SHAPE({ example: true });
+        drawAll();
+      }
+      function beginOwn() {
+        trying = false;
+        trail.length = 0;
+        at = HOME;
+        shared = SHAPE(board.data);
+        drawAll();
+        $('main').scrollTop = 0;
+        $('main').focus({ preventScroll: true });
+      }
+      /**
+       * Shows a change at once and stores it. fn(data) returns the changed data and may run again on somebody else's newer one.
+       * With words, a toast says them; with undo (a change of the same kind), it offers the way back.
+       */
+      function change(fn, { say, undo } = {}) {
+        if (board.readOnly) {
+          toast(F.off);
+          return;
+        }
+        const own = (data) => {
+          const { example: _, ...rest } = data;
+          return rest;
+        }; // from the first change on, it is the person's own data
+        shared = SHAPE(own(fn(shared)));
+        drawAll();
+        if (say) toast(say, undo && (() => change(undo)));
+        if (trying) return;
+        board
+          .update((raw) => {
+            return own(fn(SHAPE(raw)));
+          })
+          .catch((error) => {
+            shared = SHAPE(board.data);
+            drawAll();
+            toast(fill(F.failed, { reason: error.message }));
+          });
+      }
+      const put = (list, item) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [...list, item]);
+      const without = (list, id) => list.filter((x) => x.id !== id);
+      /** Adds, changes or removes one item of a list of the data, each with its way back. */
+      const save = (key, item, say) => {
+        const old = shared[key].find((x) => x.id === item.id);
+        change((d) => ({ ...d, [key]: put(d[key], item) }), { say, undo: (d) => ({ ...d, [key]: old ? put(d[key], old) : without(d[key], item.id) }) });
+      };
+      const drop = (key, id, say) => {
+        const at = shared[key].findIndex((x) => x.id === id);
+        const old = shared[key][at];
+        if (!old) return;
+        change((d) => ({ ...d, [key]: without(d[key], id) }), {
+          say,
+          undo: (d) => ({ ...d, [key]: d[key].some((x) => x.id === id) ? d[key] : [...d[key].slice(0, at), old, ...d[key].slice(at)] }),
+        });
+      };
+      function drawAll() {
+        for (const draw of DRAWN) draw();
+        render();
+      }
+      /**
+       * shape(raw) makes any stored data whole; sample() makes the example in the language of the person looking, with
+       * days that fit today: the gallery's example is only { "example": true }, and a new tile offers it with lookAround().
+       */
+      function start({ shape, sample, areas, view, find, cover, first }) {
+        SHAPE = (raw) => shape(raw?.example ? sample() : raw);
+        AREAS = areas;
+        VIEW = view;
+        FIND = find;
+        at = HOME = first;
+        DRAWN.push(cover);
+        board.onData((raw) => {
+          if (trying) return;
+          shared = SHAPE(raw);
+          shared.example = raw?.example === true || undefined;
+          drawAll();
+        });
+        // At midnight the day changes, also on a board that nobody touches.
+        let day = today();
+        setInterval(() => {
+          if (day !== today()) {
+            day = today();
+            drawAll();
+          }
+        }, 60000);
+      }
+
+      // ================================================================ THE APP
+      // The catalogue, for a garden in Central Europe. One plant a line:
+      // id | sign | English | German | kind | family | cm between plants | sow inside | sow outside | plant out | harvest (months) | good beside | bad beside | feeds 1-3 | a word in English | in German
+      const PLANTS = `
+tomato|🍅|Tomato|Tomate|fruiting|nightshade|50|3-4||5-6|7-10|basil parsley carrot onion garlic lettuce marigold spinach celery|potato pea fennel cucumber redcabbage|3|Pinch out the side shoots every week and water the soil, never the leaves.|Jede Woche ausgeizen, und immer die Erde gießen, nie die Blätter.
+pepper|🫑|Sweet pepper|Paprika|fruiting|nightshade|45|2-3||5-6|7-10|basil carrot onion marigold cucumber|pea fennel potato|3|Take off the first flower, and the plant sets more fruit.|Die erste Blüte ausbrechen, dann setzt die Pflanze mehr Früchte an.
+chilli|🌶️|Chilli|Chili|fruiting|nightshade|40|1-3||5-6|7-10|basil carrot onion|pea fennel potato|2|Needs warmth to sprout: 25 °C on a window sill over a heater.|Braucht Wärme zum Keimen: 25 °C, am besten über der Heizung.
+aubergine|🍆|Aubergine|Aubergine|fruiting|nightshade|50|2-3||5-6|7-10|bean spinach lettuce basil|potato pea|3|Loves a greenhouse. Leave no more than six fruits on a plant.|Liebt das Gewächshaus. Höchstens sechs Früchte je Pflanze lassen.
+cucumber|🥒|Cucumber|Gurke|fruiting|gourd|50|4-4|5-6|5-6|7-9|dill bean pea lettuce cabbage onion beetroot|tomato potato radish|3|Pick them young and often: each ripe one slows the next.|Jung und oft ernten: Jede reife bremst die nächste.
+courgette|🥒|Courgette|Zucchini|fruiting|gourd|90|4-5|5-6|5-6|6-10|bean onion nasturtium corn beetroot|cucumber|3|One plant feeds two people. Cut the fruits at 20 cm.|Eine Pflanze reicht für zwei. Bei 20 cm schneiden.
+pumpkin|🎃|Pumpkin|Kürbis|fruiting|gourd|120|4-5|5-6|5-6|9-10|corn bean nasturtium|potato courgette|3|Ripe when the stalk is dry and the skin sounds hollow.|Reif, wenn der Stiel trocken ist und es hohl klingt.
+corn|🌽|Sweetcorn|Zuckermais|fruiting|grass|30|4-4|5-5|5-5|8-9|bean pumpkin cucumber courgette lettuce|beetroot celery|3|Plant a block, not a row: the wind has to pollinate it.|Im Block pflanzen, nicht in einer Reihe: Der Wind bestäubt.
+potato|🥔|Potato|Kartoffel|root|nightshade|33|||4-5|7-10|bean cabbage spinach nasturtium|tomato pumpkin cucumber celery sunflower|3|Earth them up twice, and never eat a green one.|Zweimal anhäufeln, und grüne nie essen.
+carrot|🥕|Carrot|Möhre|root|umbel|5||3-6||6-10|onion leek garlic pea lettuce tomato radish dill|beetroot|2|Sow thinly with radishes, which mark the row and are gone early.|Dünn säen, zusammen mit Radieschen: Die zeigen die Reihe und sind früh weg.
+onion|🧅|Onion|Zwiebel|root|onion|10||3-4|3-4|7-9|carrot cucumber beetroot lettuce strawberry dill tomato|bean pea cabbage|1|Stop watering when the leaves bend over.|Nicht mehr gießen, wenn das Laub umknickt.
+garlic|🧄|Garlic|Knoblauch|root|onion|15|||10-11|6-8|strawberry tomato carrot cucumber beetroot|bean pea cabbage|1|Set the cloves in autumn, the tip up, 5 cm deep.|Zehen im Herbst stecken, Spitze nach oben, 5 cm tief.
+leek|🥬|Leek|Lauch|root|onion|15|2-4||4-6|9-12|carrot celery tomato strawberry lettuce|bean pea beetroot|3|Plant it deep, and the white part gets long.|Tief setzen, dann wird der weiße Teil lang.
+beetroot|🫜|Beetroot|Rote Bete|root|goosefoot|10||4-6|5-6|7-10|onion lettuce cabbage bean dill courgette|potato corn leek carrot|2|Best at the size of a tennis ball.|Am besten in Tennisballgröße.
+radish|🌱|Radish|Radieschen|root|cabbage|5||3-9||4-10|carrot lettuce bean pea spinach nasturtium tomato|cucumber|1|Ready after four weeks. Sow a little every fortnight.|Nach vier Wochen fertig. Alle zwei Wochen wenig nachsäen.
+celery|🥬|Celeriac|Knollensellerie|root|umbel|40|2-3||5-6|9-11|leek tomato cabbage bean cucumber|potato lettuce corn|3|Thirsty: it never likes to dry out.|Durstig: Er darf nie austrocknen.
+lettuce|🥬|Lettuce|Kopfsalat|leaf|daisy|28|2-4|4-8|4-8|5-10|radish carrot bean pea onion dill strawberry tomato cucumber|parsley celery|2|Sow a few every fortnight, not all at once.|Alle zwei Wochen ein paar säen, nicht alle auf einmal.
+rocket|🌿|Rocket|Rucola|leaf|cabbage|12||3-9||4-10|lettuce bean onion|cabbage radish|1|Cut it 3 cm high, and it grows back twice.|3 cm hoch abschneiden, dann wächst er zweimal nach.
+spinach|🥬|Spinach|Spinat|leaf|goosefoot|10||3-4 8-9||4-6 9-11|strawberry tomato bean potato radish cabbage|beetroot chard|2|Bolts in long days: sow it early or in late summer.|Schießt bei langen Tagen: früh säen oder im Spätsommer.
+chard|🥬|Chard|Mangold|leaf|goosefoot|30||4-7|5-7|6-11|carrot radish cabbage bean|spinach beetroot|2|Take the outer leaves, and it gives until the frost.|Außen ernten, dann gibt er bis zum Frost.
+lambslettuce|🌿|Lamb's lettuce|Feldsalat|leaf|valerian|8||8-9||10-12 1-3|onion strawberry radish||1|The salad of the winter, also under snow.|Der Salat des Winters, auch unter Schnee.
+cabbage|🥬|White cabbage|Weißkohl|leaf|cabbage|50|2-4||4-6|8-11|dill celery beetroot bean pea lettuce spinach potato|onion garlic strawberry|3|A net from the first day keeps the butterflies off.|Ein Netz vom ersten Tag an hält die Weißlinge fern.
+redcabbage|🥬|Red cabbage|Rotkohl|leaf|cabbage|50|2-4||4-6|9-11|dill celery beetroot bean pea lettuce|onion garlic strawberry tomato|3|Keeps in a cool cellar until February.|Hält im kühlen Keller bis Februar.
+broccoli|🥦|Broccoli|Brokkoli|leaf|cabbage|50|3-5|4-6|4-7|7-10|celery beetroot bean pea lettuce spinach|onion garlic strawberry|3|Cut the middle first. Side shoots follow for weeks.|Zuerst die Mitte schneiden, dann kommen wochenlang Seitentriebe.
+kohlrabi|🥬|Kohlrabi|Kohlrabi|leaf|cabbage|28|2-4|4-7|4-8|5-10|lettuce bean pea beetroot celery leek|strawberry cabbage|2|Water evenly, or the bulbs crack.|Gleichmäßig gießen, sonst platzen die Knollen.
+kale|🥬|Kale|Grünkohl|leaf|cabbage|50|5-5|5-6|6-7|11-12 1-2|lettuce spinach bean beetroot|onion strawberry|3|Tastes better after the first frost.|Schmeckt nach dem ersten Frost besser.
+fennel|🌿|Fennel|Knollenfenchel|leaf|umbel|28|3-6|5-7|5-7|7-10|lettuce pea cucumber sage|tomato bean pepper|2|Sow after midsummer against bolting.|Nach der Sonnenwende säen, dann schießt er nicht.
+bean|🫘|French bean|Buschbohne|pod|legume|20||5-7||7-10|dill cucumber potato beetroot cabbage strawberry lettuce celery radish|onion garlic leek pea fennel|1|Not before mid May: the seed rots in cold soil.|Nicht vor Mitte Mai: In kalter Erde fault die Saat.
+runnerbean|🫘|Runner bean|Stangenbohne|pod|legume|40||5-6||7-10|cucumber lettuce radish courgette corn|onion garlic leek pea|1|Needs a pole of two metres and raw it is poisonous.|Braucht eine Stange von zwei Metern und ist roh giftig.
+pea|🫛|Pea|Erbse|pod|legume|6||3-5||6-8|carrot radish cucumber lettuce dill cabbage corn courgette|bean onion garlic leek tomato potato|1|Leave the roots in the soil: they feed what comes next.|Wurzeln im Boden lassen: Sie düngen, was danach kommt.
+basil|🌿|Basil|Basilikum|herb|mint|22|3-5||5-6|6-9|tomato pepper cucumber courgette fennel|sage|1|Cut whole tips, not single leaves.|Ganze Triebspitzen schneiden, nicht einzelne Blätter.
+parsley|🌿|Parsley|Petersilie|herb|umbel|10|2-3|3-7|4-6|5-11|tomato onion radish strawberry|lettuce|1|Takes four weeks to sprout, and never twice in the same place.|Keimt erst nach vier Wochen, und nie zweimal am selben Platz.
+dill|🌿|Dill|Dill|herb|umbel|15||4-7||6-9|cucumber carrot onion cabbage lettuce bean pea beetroot|fennel|1|Let one plant flower, and it sows itself.|Eine Pflanze blühen lassen, dann sät er sich selbst aus.
+chives|🌿|Chives|Schnittlauch|herb|onion|25|2-4|3-7|4-8|4-10|carrot strawberry tomato lettuce|bean pea cabbage|1|Comes back every year. Divide it every third.|Kommt jedes Jahr wieder. Alle drei Jahre teilen.
+thyme|🌿|Thyme|Thymian|herb|mint|25|3-4||5-6|5-10|cabbage strawberry aubergine||1|Poor soil and full sun, hardly any water.|Magerer Boden, volle Sonne, kaum Wasser.
+sage|🌿|Sage|Salbei|herb|mint|40|3-4||5-6|5-10|carrot cabbage bean fennel|basil cucumber|1|Cut it back by a third in spring.|Im Frühjahr um ein Drittel zurückschneiden.
+strawberry|🍓|Strawberry|Erdbeere|fruit|rose|30|||7-8|6-7|garlic onion lettuce spinach leek chives bean borage|cabbage kohlrabi broccoli|2|Straw under the fruits, and a new bed after three years.|Stroh unter die Früchte, und nach drei Jahren ein neues Beet.
+raspberry|🍇|Raspberry|Himbeere|fruit|rose|45|||10-11 3-3|6-9|garlic marigold lambslettuce|strawberry potato|2|Cut the canes that have borne, down to the ground.|Abgetragene Ruten bis zum Boden schneiden.
+currant|🍒|Redcurrant|Johannisbeere|fruit|currant|120|||10-11 3-3|6-7|chives garlic|gooseberry|2|Bears best on wood of two and three years.|Trägt am besten am zwei- und dreijährigen Holz.
+marigold|🌼|Marigold|Tagetes|flower|daisy|25|3-4|5-5|5-6|6-10|tomato potato carrot cabbage pepper strawberry||1|Its roots drive nematodes away.|Ihre Wurzeln vertreiben Fadenwürmer.
+nasturtium|🌺|Nasturtium|Kapuzinerkresse|flower|cress|35|4-4|5-6|5-6|6-10|courgette potato radish bean tomato pumpkin||1|Aphids go to it first. You can eat the flowers.|Blattläuse gehen zuerst zu ihr. Die Blüten kann man essen.
+borage|🪻|Borage|Borretsch|flower|borage|45||4-6||6-9|courgette strawberry cucumber cabbage||1|Bees love it. It sows itself everywhere.|Bienen lieben ihn. Er sät sich überall selbst aus.
+sunflower|🌻|Sunflower|Sonnenblume|flower|daisy|40|4-4|4-6|5-6|8-10|cucumber corn|potato bean|3|Leave the heads for the birds in winter.|Die Köpfe im Winter für die Vögel stehen lassen.`
+        .trim()
+        .split('\n')
+        .map((text) => {
+          const [id, sign, en, de, kind, family, gap, inside, out, set, crop, good, bad, feeds, tipEn, tipDe] = text.split('|');
+          const spans = (v) =>
+            v
+              .split(' ')
+              .filter(Boolean)
+              .map((s) => s.split('-').map(Number));
+          return {
+            id,
+            sign,
+            name: lang === 'de' ? de : en,
+            other: lang === 'de' ? en : de,
+            kind,
+            family,
+            gap: Number(gap),
+            in: spans(inside),
+            out: spans(out),
+            set: spans(set),
+            crop: spans(crop),
+            good: good.split(' ').filter(Boolean),
+            bad: bad.split(' ').filter(Boolean),
+            feeds: Number(feeds),
+            tip: lang === 'de' ? tipDe : tipEn,
+          };
+        });
+      const KINDS = ['fruiting', 'root', 'leaf', 'pod', 'herb', 'fruit', 'flower'];
+      const VEG = ['fruiting', 'root', 'leaf', 'pod'];
+      const T = {
+        en: {
+          app: 'Garden',
+          overview: 'Overview',
+          beds: 'Beds',
+          plants: 'Plants',
+          calendar: 'Calendar',
+          harvest: 'Harvest',
+          kinds: { fruiting: 'Fruiting', root: 'Roots', leaf: 'Leaves', pod: 'Pods', herb: 'Herbs', fruit: 'Fruit', flower: 'Flowers' },
+          veg: 'Vegetables',
+          own: 'My own',
+          seeds: 'Seed box',
+          allPlants: 'All plants',
+          families: {
+            nightshade: 'Nightshades',
+            cabbage: 'Cabbages',
+            umbel: 'Umbellifers',
+            onion: 'Onions',
+            legume: 'Legumes',
+            gourd: 'Gourds',
+            goosefoot: 'Goosefoots',
+            daisy: 'Daisies',
+            mint: 'Mints',
+            rose: 'Roses',
+            grass: 'Grasses',
+            valerian: 'Valerians',
+            currant: 'Currants',
+            cress: 'Nasturtiums',
+            borage: 'Borages',
+            other: 'Other',
+          },
+          welcome: 'Your garden starts with a bed',
+          welcomeText:
+            'Draw a bed, fill it square by square, and the planner tells you what to sow when, who likes to stand beside whom, and what must not follow itself.',
+          firstBed: 'Make a bed',
+          look: 'Look around in a made-up garden',
+          emptyTitle: 'Your garden, bed by bed',
+          emptyText: 'Open it to draw your first bed.',
+          newBed: 'New bed',
+          bedName: 'Name',
+          bedNames: ['Bed by the fence', 'Raised bed', 'Greenhouse'],
+          wide: 'Width in cm',
+          long: 'Length in cm',
+          light: 'Light',
+          lights: { sun: 'Full sun', half: 'Half shade', glass: 'Greenhouse' },
+          note: 'Note',
+          editBed: 'Edit the bed',
+          bedGone: '“{name}” deleted',
+          season: 'Season {y}',
+          size: '{w} × {h} cm',
+          measure: 'Size',
+          placesFree: '{p} % planted',
+          tabs: { plan: 'Plan', care: 'Care', years: 'Years' },
+          plantHere: 'Plant…',
+          here: 'Plant here',
+          again: 'Used lately',
+          fits: 'fits here',
+          bad: 'not beside {n}',
+          rotation: 'stood here in {y}',
+          noPlant: 'Press a free square to plant something, or drag over several.',
+          noPlantTouch: 'Tap a free square to plant something.',
+          pickOne: 'Press a plant to see how it is doing.',
+          count: '{n} plants',
+          count1: '1 plant',
+          states: { plan: 'planned', sown: 'sown {d}', planted: 'planted {d}', cleared: 'cleared {d}' },
+          sowToday: 'Sown today',
+          setToday: 'Planted today',
+          harvestIt: 'Harvest…',
+          clearIt: 'Cleared today',
+          beside: 'Beside it',
+          goodWith: '{n} does it good',
+          badWith: 'Does not like {n}',
+          nobodyBeside: 'No neighbour that matters.',
+          follow: 'The same family, {f}, grew here in {y}. Better wait three years.',
+          sort: 'Variety',
+          editPlanting: 'Variety and dates…',
+          sownOn: 'Sown on',
+          setOn: 'Planted on',
+          clearedOn: 'Cleared on',
+          moveTo: 'Move to',
+          change: 'Change the plant',
+          copyTo: 'Copy to',
+          takeOut: 'Take it out',
+          openPlant: 'About {n}',
+          outOf: '{n} taken out',
+          noRoom: 'There is no room for it.',
+          planted: '{n} planted',
+          bigger: 'Larger',
+          smaller: 'Smaller',
+          undoState: 'Back to planned',
+          noYears: 'No other year is recorded here.',
+          familyIn: 'What grew here',
+          sameAgain: 'In the same place again',
+          allFine: 'Nothing follows its own family here.',
+          copyYear: 'Take this plan into {y}',
+          copied: '{n} plantings taken over',
+          growing: 'Growing',
+          neighbours: 'Neighbours',
+          mine: 'In my garden',
+          gap: 'Distance',
+          gapV: '{n} cm',
+          family: 'Family',
+          hungry: 'Compost for',
+          feeds: 'Hunger',
+          feedsV: { 1: 'small', 2: 'medium', 3: 'large: compost in spring' },
+          w: { in: 'Sow inside', out: 'Sow outside', set: 'Plant out', crop: 'Harvest' },
+          goodList: 'Good beside',
+          badList: 'Better apart',
+          saidTo: 'Handed-down garden knowledge: a help, no law.',
+          myNote: 'My note',
+          noNote: 'Nothing noted yet.',
+          editNote: 'Write a note',
+          inBeds: 'Beds',
+          yieldTab: 'Harvest',
+          seedTab: 'Seeds',
+          notInBeds: 'It is in no bed this season.',
+          filterAll: 'All',
+          filterSow: 'To sow in {m}',
+          filterMine: 'In my beds',
+          newOwn: 'A plant of your own',
+          ownName: 'Name',
+          ownSign: 'Sign (one emoji)',
+          ownKind: 'Kind',
+          ownFamily: 'Family',
+          ownGap: 'Distance in cm',
+          ownNone: 'What the catalogue does not have, you add here: an old variety, a shrub, your grandmother’s dahlias.',
+          from: '{w}: first month',
+          to: 'last month',
+          ownGone: '“{name}” deleted',
+          seedNew: 'Add seeds',
+          seedPlant: 'Plant',
+          until: 'Good until (year)',
+          left: 'How much is left',
+          lefts: { full: 'Full packet', some: 'Some', last: 'Nearly empty' },
+          seedNone: 'What is in your seed box? Then you see in January what you have to buy.',
+          seedOld: 'too old',
+          seedGone: 'Packet taken out',
+          toBuy: 'To buy for {y}',
+          toBuyNone: 'You have seeds for everything you planned.',
+          todo: 'To do',
+          month: 'Month',
+          year: 'Year',
+          newTask: 'New task',
+          taskText: 'What is to do?',
+          due: 'When',
+          bed: 'Bed',
+          noBed: 'The whole garden',
+          taskNone: 'Nothing is waiting.',
+          done: 'Done',
+          late: 'overdue',
+          now: 'Now',
+          later: 'Later',
+          fromPlan: 'From your plan',
+          addTask: 'Note as a task',
+          taskAdded: 'Noted in To do',
+          doneN: 'Done lately',
+          taskGone: 'Task deleted',
+          doSow: 'Sow {n} inside',
+          doOut: 'Sow {n} in {b}',
+          doSet: 'Plant out {n} in {b}',
+          doCrop: 'Harvest {n} in {b}',
+          monthNone: 'Nothing this month.',
+          ganttNone: 'Plant something, and its year stands here.',
+          log: 'Diary',
+          byPlant: 'By plant',
+          years: 'Compare years',
+          add: 'Enter a harvest',
+          amount: 'How much',
+          unit: 'Unit',
+          units: { kg: 'kg', pcs: 'pieces' },
+          day: 'Day',
+          cropNone: 'The first radish counts too.',
+          cropSaid: '{a} {n} entered',
+          cropGone: 'Entry deleted',
+          kgYear: 'kg in {y}',
+          best: 'Most of',
+          compare: 'Weight per year',
+          sameMonth: 'All of {y}',
+          figPlants: 'plantings',
+          figFrost: 'days to the last frost',
+          figFrost1: 'last frost expected',
+          figTasks: 'to do now',
+          figKg: 'kg harvested',
+          thisMonth: 'In {m}',
+          nextSeason: 'You are planning {y}.',
+          settings: 'Garden settings',
+          gardenName: 'Name of the garden',
+          frost: 'Last frost, as day and month',
+          frostHint: '15.5.',
+          frostBad: 'Write it as 15.5.',
+          coverNone: 'Nothing to do in the garden',
+          coverMore: 'and {n} more',
+          nowDue: 'Garden: {t}',
+          square: 'Row {y}, square {x}',
+          searchPlant: 'plant',
+          searchBed: 'bed',
+          bedFull: 'This bed is full.',
+        },
+        de: {
+          app: 'Garten',
+          overview: 'Überblick',
+          beds: 'Beete',
+          plants: 'Pflanzen',
+          calendar: 'Kalender',
+          harvest: 'Ernte',
+          kinds: {
+            fruiting: 'Fruchtgemüse',
+            root: 'Wurzeln und Knollen',
+            leaf: 'Blattgemüse und Kohl',
+            pod: 'Hülsenfrüchte',
+            herb: 'Kräuter',
+            fruit: 'Obst',
+            flower: 'Blumen',
+          },
+          veg: 'Gemüse',
+          own: 'Eigene',
+          seeds: 'Saatgutkiste',
+          allPlants: 'Alle Pflanzen',
+          families: {
+            nightshade: 'Nachtschatten',
+            cabbage: 'Kreuzblütler',
+            umbel: 'Doldenblütler',
+            onion: 'Lauchgewächse',
+            legume: 'Hülsenfrüchtler',
+            gourd: 'Kürbisgewächse',
+            goosefoot: 'Gänsefuß',
+            daisy: 'Korbblütler',
+            mint: 'Lippenblütler',
+            rose: 'Rosengewächse',
+            grass: 'Gräser',
+            valerian: 'Baldriangewächse',
+            currant: 'Stachelbeergewächse',
+            cress: 'Kapuzinerkressen',
+            borage: 'Raublattgewächse',
+            other: 'Andere',
+          },
+          welcome: 'Dein Garten beginnt mit einem Beet',
+          welcomeText:
+            'Zeichne ein Beet und füll es Feld für Feld. Der Planer sagt dir, was wann gesät wird, wer gern neben wem steht und was nicht auf sich selbst folgen soll.',
+          firstBed: 'Ein Beet anlegen',
+          look: 'In einem erfundenen Garten umsehen',
+          emptyTitle: 'Dein Garten, Beet für Beet',
+          emptyText: 'Öffne ihn und zeichne dein erstes Beet.',
+          newBed: 'Neues Beet',
+          bedName: 'Name',
+          bedNames: ['Beet am Zaun', 'Hochbeet', 'Gewächshaus'],
+          wide: 'Breite in cm',
+          long: 'Länge in cm',
+          light: 'Licht',
+          lights: { sun: 'Volle Sonne', half: 'Halbschatten', glass: 'Gewächshaus' },
+          note: 'Notiz',
+          editBed: 'Beet bearbeiten',
+          bedGone: '„{name}“ gelöscht',
+          season: 'Saison {y}',
+          size: '{w} × {h} cm',
+          measure: 'Größe',
+          placesFree: '{p} % bepflanzt',
+          tabs: { plan: 'Plan', care: 'Pflege', years: 'Jahre' },
+          plantHere: 'Pflanzen…',
+          here: 'Hier pflanzen',
+          again: 'Zuletzt benutzt',
+          fits: 'passt hierher',
+          bad: 'nicht neben {n}',
+          rotation: 'stand hier {y}',
+          noPlant: 'Drück auf ein freies Feld, um etwas zu pflanzen, oder zieh über mehrere.',
+          noPlantTouch: 'Tipp auf ein freies Feld, um etwas zu pflanzen.',
+          pickOne: 'Drück auf eine Pflanze, um zu sehen, wie es ihr geht.',
+          count: '{n} Pflanzen',
+          count1: '1 Pflanze',
+          states: { plan: 'geplant', sown: 'gesät {d}', planted: 'gepflanzt {d}', cleared: 'abgeräumt {d}' },
+          sowToday: 'Heute gesät',
+          setToday: 'Heute gepflanzt',
+          harvestIt: 'Ernten…',
+          clearIt: 'Heute abgeräumt',
+          beside: 'Daneben',
+          goodWith: '{n} tut ihr gut',
+          badWith: 'Verträgt sich nicht mit {n}',
+          nobodyBeside: 'Kein Nachbar, der etwas ausmacht.',
+          follow: 'Dieselbe Familie, {f}, stand hier {y}. Besser drei Jahre warten.',
+          sort: 'Sorte',
+          editPlanting: 'Sorte und Daten…',
+          sownOn: 'Gesät am',
+          setOn: 'Gepflanzt am',
+          clearedOn: 'Abgeräumt am',
+          moveTo: 'Verschieben nach',
+          change: 'Andere Pflanze',
+          copyTo: 'Kopieren nach',
+          takeOut: 'Herausnehmen',
+          openPlant: 'Über {n}',
+          outOf: '{n} herausgenommen',
+          noRoom: 'Dafür ist kein Platz.',
+          planted: '{n} gepflanzt',
+          bigger: 'Größer',
+          smaller: 'Kleiner',
+          undoState: 'Zurück auf geplant',
+          noYears: 'Hier ist kein anderes Jahr festgehalten.',
+          familyIn: 'Was hier stand',
+          sameAgain: 'Wieder am selben Platz',
+          allFine: 'Hier folgt nichts auf seine eigene Familie.',
+          copyYear: 'Diesen Plan nach {y} übernehmen',
+          copied: '{n} Pflanzungen übernommen',
+          growing: 'Anbau',
+          neighbours: 'Nachbarn',
+          mine: 'In meinem Garten',
+          gap: 'Abstand',
+          gapV: '{n} cm',
+          family: 'Familie',
+          hungry: 'Kompost für',
+          feeds: 'Hunger',
+          feedsV: { 1: 'klein', 2: 'mittel', 3: 'groß: im Frühjahr Kompost' },
+          w: { in: 'Drinnen säen', out: 'Draußen säen', set: 'Auspflanzen', crop: 'Ernten' },
+          goodList: 'Gern daneben',
+          badList: 'Besser getrennt',
+          saidTo: 'Überliefertes Gartenwissen: eine Hilfe, kein Gesetz.',
+          myNote: 'Meine Notiz',
+          noNote: 'Noch nichts notiert.',
+          editNote: 'Notiz schreiben',
+          inBeds: 'Beete',
+          yieldTab: 'Ernte',
+          seedTab: 'Saatgut',
+          notInBeds: 'Sie steht in dieser Saison in keinem Beet.',
+          filterAll: 'Alle',
+          filterSow: 'Im {m} zu säen',
+          filterMine: 'In meinen Beeten',
+          newOwn: 'Eine eigene Pflanze',
+          ownName: 'Name',
+          ownSign: 'Zeichen (ein Emoji)',
+          ownKind: 'Art',
+          ownFamily: 'Familie',
+          ownGap: 'Abstand in cm',
+          ownNone: 'Was im Katalog fehlt, kommt hierher: eine alte Sorte, ein Strauch, die Dahlien deiner Großmutter.',
+          from: '{w}: erster Monat',
+          to: 'letzter Monat',
+          ownGone: '„{name}“ gelöscht',
+          seedNew: 'Saatgut eintragen',
+          seedPlant: 'Pflanze',
+          until: 'Haltbar bis (Jahr)',
+          left: 'Wie viel ist übrig',
+          lefts: { full: 'Volle Tüte', some: 'Etwas', last: 'Fast leer' },
+          seedNone: 'Was ist in deiner Saatgutkiste? Dann siehst du im Januar, was du kaufen musst.',
+          seedOld: 'zu alt',
+          seedGone: 'Tüte herausgenommen',
+          toBuy: 'Für {y} zu kaufen',
+          toBuyNone: 'Für alles Geplante hast du Saatgut.',
+          todo: 'Zu tun',
+          month: 'Monat',
+          year: 'Jahr',
+          newTask: 'Neue Aufgabe',
+          taskText: 'Was ist zu tun?',
+          due: 'Wann',
+          bed: 'Beet',
+          noBed: 'Der ganze Garten',
+          taskNone: 'Es wartet nichts.',
+          done: 'Erledigt',
+          late: 'überfällig',
+          now: 'Jetzt',
+          later: 'Später',
+          fromPlan: 'Aus deinem Plan',
+          addTask: 'Als Aufgabe notieren',
+          taskAdded: 'Steht unter „Zu tun“',
+          doneN: 'Zuletzt erledigt',
+          taskGone: 'Aufgabe gelöscht',
+          doSow: '{n} drinnen säen',
+          doOut: '{n} säen: {b}',
+          doSet: '{n} auspflanzen: {b}',
+          doCrop: '{n} ernten: {b}',
+          monthNone: 'Nichts in diesem Monat.',
+          ganttNone: 'Pflanz etwas, dann steht sein Jahr hier.',
+          log: 'Tagebuch',
+          byPlant: 'Nach Pflanze',
+          years: 'Jahre vergleichen',
+          add: 'Ernte eintragen',
+          amount: 'Wie viel',
+          unit: 'Einheit',
+          units: { kg: 'kg', pcs: 'Stück' },
+          day: 'Tag',
+          cropNone: 'Auch das erste Radieschen zählt.',
+          cropSaid: '{a} {n} eingetragen',
+          cropGone: 'Eintrag gelöscht',
+          kgYear: 'kg in {y}',
+          best: 'Am meisten',
+          compare: 'Gewicht je Jahr',
+          sameMonth: 'Ganz {y}',
+          figPlants: 'Pflanzungen',
+          figFrost: 'Tage bis zum letzten Frost',
+          figFrost1: 'letzter Frost erwartet',
+          figTasks: 'jetzt zu tun',
+          figKg: 'kg geerntet',
+          thisMonth: 'Im {m}',
+          nextSeason: 'Du planst schon {y}.',
+          settings: 'Garten einstellen',
+          gardenName: 'Name des Gartens',
+          frost: 'Letzter Frost, als Tag und Monat',
+          frostHint: '15.5.',
+          frostBad: 'Schreib es so: 15.5.',
+          coverNone: 'Im Garten ist nichts zu tun',
+          coverMore: 'und {n} weitere',
+          nowDue: 'Garten: {t}',
+          square: 'Reihe {y}, Feld {x}',
+          searchPlant: 'Pflanze',
+          searchBed: 'Beet',
+          bedFull: 'Dieses Beet ist voll.',
+        },
+      }[lang];
+      Object.assign(ICONS, {
+        bed: 'M4 5h16v14H4zM4 12h16M12 5v14',
+        leaf: 'M5 19c0-9 5-14 14-14 0 9-5 14-14 14zM5 19l7-7',
+        basket: 'M4 10h16l-2 9H6zM8 10l3-6M16 10l-3-6',
+        sprout: 'M12 20v-9M12 11c0-4-3-6-7-6 0 4 3 6 7 6zM12 13c0-3 3-5 7-5 0 4-3 5-7 5z',
+      });
+
+      // ---- the data made whole
+      const seasonNow = () => new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0);
+      function shape(raw) {
+        const d = raw && typeof raw === 'object' ? raw : {};
+        return {
+          ...d,
+          name: str(d.name),
+          frost: /^\d\d-\d\d$/.test(str(d.frost)) ? d.frost : '05-15',
+          beds: asList(d.beds).map((b) => ({
+            ...b,
+            name: str(b.name) || T.bed,
+            w: Math.min(40, Math.max(1, Math.round(num(b.w, 4)))),
+            h: Math.min(40, Math.max(1, Math.round(num(b.h, 8)))),
+            light: T.lights[b.light] ? b.light : 'sun',
+          })),
+          plantings: asList(d.plantings).map((p) => ({
+            ...p,
+            x: num(p.x),
+            y: num(p.y),
+            w: Math.max(1, num(p.w, 1)),
+            h: Math.max(1, num(p.h, 1)),
+            year: num(p.year, seasonNow()),
+          })),
+          tasks: asList(d.tasks),
+          harvest: asList(d.harvest).filter((c) => isDay(c.date)),
+          seeds: asList(d.seeds),
+          own: asList(d.own),
+          notes: d.notes && typeof d.notes === 'object' ? d.notes : {},
+        };
+      }
+      const CATALOGUE = new Map(PLANTS.map((p) => [p.id, p]));
+      const span = (v) => (Array.isArray(v) && v.length === 2 && v.every((m) => m >= 1 && m <= 12) ? [v] : []);
+      function plant(id) {
+        if (CATALOGUE.has(id)) return CATALOGUE.get(id);
+        const own = shared.own?.find((p) => p.id === id);
+        return {
+          id,
+          sign: '🌱',
+          name: '?',
+          other: '',
+          kind: 'leaf',
+          family: 'other',
+          gap: 30,
+          good: [],
+          bad: [],
+          feeds: 1,
+          tip: '',
+          ...(own ?? {}),
+          own: Boolean(own),
+          in: span(own?.in),
+          out: span(own?.out),
+          set: span(own?.set),
+          crop: span(own?.crop),
+        };
+      }
+      const every = () => [...PLANTS, ...shared.own.map((o) => plant(o.id))];
+      const inMonth = (spans, m) => spans.some(([a, b]) => (a <= b ? m >= a && m <= b : m >= a || m <= b));
+      const bedOf = (id) => shared.beds.find((b) => b.id === id);
+      const inBed = (bed, year) => shared.plantings.filter((p) => p.bed === bed && p.year === year);
+      const stateOf = (p) => (p.cleared ? 'cleared' : p.planted ? 'planted' : p.sown ? 'sown' : 'plan');
+      const howMany = (p) => Math.max(1, Math.floor((p.w * 30) / plant(p.plant).gap + 0.35)) * Math.max(1, Math.floor((p.h * 30) / plant(p.plant).gap + 0.35));
+      const plantsWord = (n) => (n === 1 ? T.count1 : fill(T.count, { n }));
+      const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      const touches = (a, b) => meets({ x: a.x - 1, y: a.y - 1, w: a.w + 2, h: a.h + 2 }, b);
+      const liking = (a, b) => (plant(a).bad.includes(b) || plant(b).bad.includes(a) ? 'bad' : plant(a).good.includes(b) || plant(b).good.includes(a) ? 'good' : '');
+      const besides = (p) =>
+        inBed(p.bed, p.year)
+          .filter((o) => o.id !== p.id && o.plant !== p.plant && touches(p, o))
+          .map((o) => ({ o, like: liking(p.plant, o.plant) }))
+          .filter((n) => n.like);
+      /** The last year in which the same family grew in one of these squares, within three years. */
+      const followed = (p) =>
+        Math.max(
+          0,
+          ...shared.plantings
+            .filter(
+              (o) =>
+                o.bed === p.bed &&
+                o.year < p.year &&
+                o.year >= p.year - 3 &&
+                plant(o.plant).family === plant(p.plant).family &&
+                plant(o.plant).family !== 'other' &&
+                !['fruit'].includes(plant(p.plant).kind) &&
+                meets(o, p),
+            )
+            .map((o) => o.year),
+        );
+      const yearsKnown = () => [...new Set([...shared.plantings.map((p) => p.year), seasonNow()])].sort((a, b) => b - a);
+      const theYear = () => at.year ?? seasonNow();
+
+      // ---- what is to do: from the plan, and what the person noted
+      function doNow(month = new Date().getMonth() + 1, year = seasonNow()) {
+        const out = [];
+        const seen = new Set();
+        for (const p of shared.plantings.filter((x) => x.year === year && !x.cleared)) {
+          const k = plant(p.plant);
+          const state = stateOf(p);
+          const b = bedOf(p.bed)?.name ?? '';
+          const say = (what, text) => {
+            const key = `${what}:${p.plant}:${what === 'in' ? '' : p.bed}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              out.push({ key, what, p, k, text: fill(text, { n: k.name, b }) });
+            }
+          };
+          if (state === 'plan' && inMonth(k.in, month)) say('in', T.doSow);
+          else if (state === 'plan' && inMonth(k.out, month)) say('out', T.doOut);
+          else if ((state === 'plan' || state === 'sown') && inMonth(k.set, month) && k.set.length > 0) say('set', T.doSet);
+          else if ((state === 'planted' || state === 'sown') && inMonth(k.crop, month)) say('crop', T.doCrop);
+        }
+        const order = { crop: 0, set: 1, out: 2, in: 3 };
+        return out.sort((a, b) => order[a.what] - order[b.what]);
+      }
+      const openTasks = () => shared.tasks.filter((t) => !t.done).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
+      const dueTasks = () => openTasks().filter((t) => t.due && t.due <= plus(today(), 7));
+      const kgOf = (list) =>
+        sum(
+          list.filter((c) => c.unit !== 'pcs'),
+          (c) => num(c.amount),
+        );
+      const amount = (c) => `${fmtNum(num(c.amount), 2)} ${T.units[c.unit] ?? T.units.kg}`;
+      const signOf = (k) => el('span', { className: 'sign', 'aria-hidden': 'true' }, k.sign);
+
+      // ---- a bed from above
+      let chosen = null; // the planting that is selected in the plan
+      function plot(bed, year, size, { edit } = {}) {
+        const box = el('div', {
+          className: `plot${edit === undefined ? ' small' : ''}`,
+          'data-edit': edit === undefined ? null : String(edit),
+          style: `--c: ${size}px; width: ${bed.w * size}px; height: ${bed.h * size}px;`,
+        });
+        const list = inBed(bed.id, year);
+        for (const p of list) {
+          const k = plant(p.plant);
+          const n = howMany(p);
+          const place = `left:${p.x * size + 1}px; top:${p.y * size + 1}px; width:${p.w * size - 3}px; height:${p.h * size - 3}px;`;
+          if (edit === undefined) {
+            box.append(
+              el(
+                'div',
+                { className: `p k-${k.kind}`, 'data-state': stateOf(p), style: place },
+                size * Math.min(p.w, p.h) >= 15 && el('span', { style: `font-size:${Math.min(size * 0.9 * Math.min(p.w, p.h, 2), 22)}px` }, k.sign),
+              ),
+            );
+            continue;
+          }
+          const w = p.w * size - 6,
+            h = p.h * size - 6;
+          const tagged = h > 34 && w > 38;
+          const each = Math.max(12, Math.min(26, Math.sqrt((w * (h - (tagged ? 15 : 0))) / Math.min(n, 12)) * 0.62));
+          const fit = Math.max(1, Math.min(n, 12, Math.floor(w / (each * 1.25)) * Math.max(1, Math.floor((h - (tagged ? 15 : 0)) / (each * 1.25)))));
+          const node = el(
+            'button',
+            {
+              type: 'button',
+              className: `p k-${k.kind}${chosen === p.id ? ' on' : ''}`,
+              'data-state': stateOf(p),
+              'data-id': p.id,
+              'data-k': `p:${p.id}`,
+              style: place,
+              'aria-pressed': String(chosen === p.id),
+              'aria-label': `${k.name}, ${plantsWord(n)}, ${stateWords(p)}`,
+            },
+            el(
+              'span',
+              { className: 'signs', style: `font-size:${each}px`, 'aria-hidden': 'true' },
+              Array.from({ length: fit }, () => el('span', {}, k.sign)),
+            ),
+            tagged && el('span', { className: 'tag cut' }, k.name),
+          );
+          if (edit && chosen === p.id) node.append(el('span', { className: 'size' }));
+          box.append(node);
+        }
+        if (edit !== undefined) {
+          list.forEach((a, i) =>
+            list.slice(i + 1).forEach((b) => {
+              const like = a.plant === b.plant ? '' : liking(a.plant, b.plant);
+              if (!like || !touches(a, b)) return;
+              const mid = (p0, s0, p1, s1) => {
+                const from = Math.max(p0, p1),
+                  to = Math.min(p0 + s0, p1 + s1);
+                return (from + to) / 2;
+              };
+              box.append(
+                el(
+                  'span',
+                  {
+                    className: `say ${like}`,
+                    style: `left:${mid(a.x, a.w, b.x, b.w) * size}px; top:${mid(a.y, a.h, b.y, b.h) * size}px`,
+                    title: `${plant(a.plant).name}, ${plant(b.plant).name}`,
+                  },
+                  icon(like === 'good' ? 'check' : 'x'),
+                ),
+              );
+            }),
+          );
+        }
+        return box;
+      }
+      const stateWords = (p) => fill(T.states[stateOf(p)], { d: near(p.cleared || p.planted || p.sown || today()) });
+      /** Room for a planting of this size, nearest to where it was wanted. */
+      function room(bed, year, want, but) {
+        const others = inBed(bed.id, year).filter((o) => o.id !== but && !o.cleared);
+        const free = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= bed.w && r.y + r.h <= bed.h && !others.some((o) => meets(o, r));
+        if (free(want)) return want;
+        let best = null;
+        for (let y = 0; y <= bed.h - want.h; y++)
+          for (let x = 0; x <= bed.w - want.w; x++) {
+            const r = { ...want, x, y };
+            const far = Math.abs(x - want.x) + Math.abs(y - want.y);
+            if ((!best || far < best.far) && free(r)) best = { ...r, far };
+          }
+        return best && { x: best.x, y: best.y, w: want.w, h: want.h };
+      }
+      function putPlant(bed, year, id, where) {
+        const k = plant(id);
+        const side = Math.max(1, Math.min(4, Math.ceil(k.gap / 30 - 0.35)));
+        const want = where.w > 1 || where.h > 1 ? where : { ...where, w: Math.min(side, bed.w), h: Math.min(side, bed.h) };
+        const place =
+          room(bed, year, { x: Math.min(want.x, bed.w - want.w), y: Math.min(want.y, bed.h - want.h), w: want.w, h: want.h }) ??
+          room(bed, year, { ...where, w: 1, h: 1 });
+        if (!place) {
+          toast(T.noRoom);
+          return;
+        }
+        const p = { id: newId(), bed: bed.id, plant: id, year, ...place };
+        chosen = p.id;
+        save('plantings', p, fill(T.planted, { n: k.name }));
+      }
+      /** The menu that plants: kinds, then plants, each saying whether it fits where it is wanted. */
+      function plantMenu(pick, where) {
+        const word = (k) => {
+          if (!where) return {};
+          const { x, y, w, h } = where.at;
+          const near = inBed(where.bed.id, where.year).filter((o) => o.id !== where.but && o.plant !== k.id && touches({ x, y, w, h }, o));
+          const bad = near.find((o) => liking(k.id, o.plant) === 'bad');
+          const old = followed({ bed: where.bed.id, year: where.year, plant: k.id, x, y, w, h });
+          return bad
+            ? { hint: fill(T.bad, { n: plant(bad.plant).name }) }
+            : old
+              ? { hint: fill(T.rotation, { y: old }) }
+              : near.some((o) => liking(k.id, o.plant) === 'good')
+                ? { hint: T.fits }
+                : {};
+        };
+        const item = (k) => ({ label: k.name, emoji: k.sign, on: () => pick(k.id), ...word(k) });
+        const kind = (id) => ({
+          label: T.kinds[id],
+          items: () =>
+            every()
+              .filter((p) => p.kind === id && !p.own)
+              .sort((a, b) => a.name.localeCompare(b.name, LOCALE))
+              .map(item),
+        });
+        const lately = [...new Set([...shared.plantings].reverse().map((p) => p.plant))].slice(0, 6).map(plant);
+        return [
+          ...VEG.map(kind),
+          '-',
+          ...KINDS.filter((k) => !VEG.includes(k)).map(kind),
+          shared.own.length > 0 && { label: T.own, items: () => shared.own.map((o) => item(plant(o.id))) },
+          lately.length > 0 && '-',
+          lately.length > 0 && { label: T.again, items: () => lately.map(item) },
+        ].filter(Boolean);
+      }
+      /** Pointer work on the plan: press or drag free squares to plant, drag a planting to move it, its corner to resize it. */
+      function workOn(box, bed, year, size) {
+        const cell = (e) => {
+          const r = box.getBoundingClientRect();
+          return {
+            x: Math.min(bed.w - 1, Math.max(0, Math.floor((e.clientX - r.left) / size))),
+            y: Math.min(bed.h - 1, Math.max(0, Math.floor((e.clientY - r.top) / size))),
+          };
+        };
+        let job = null;
+        box.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          const node = e.target.closest('.p');
+          const from = cell(e);
+          const p = node && shared.plantings.find((x) => x.id === node.dataset.id);
+          if (p && (e.pointerType === 'mouse' || chosen === p.id)) job = { kind: e.target.closest('.size') ? 'size' : 'move', p, node, from, to: null };
+          else if (!p && e.pointerType === 'mouse') {
+            job = { kind: 'new', from, to: from, node: el('div', { className: 'area-new' }) };
+          }
+          if (job) {
+            job.id = e.pointerId;
+            box.setPointerCapture(e.pointerId);
+          }
+        });
+        box.addEventListener('pointermove', (e) => {
+          if (!job || e.pointerId !== job.id) return;
+          const c = cell(e);
+          if (job.kind === 'new') {
+            const r = { x: Math.min(c.x, job.from.x), y: Math.min(c.y, job.from.y), w: Math.abs(c.x - job.from.x) + 1, h: Math.abs(c.y - job.from.y) + 1 };
+            job.r = r;
+            if (r.w * r.h > 1 && !job.node.isConnected) box.append(job.node);
+            job.node.style.cssText = `left:${r.x * size}px; top:${r.y * size}px; width:${r.w * size}px; height:${r.h * size}px`;
+            return;
+          }
+          const { p } = job;
+          const want =
+            job.kind === 'size'
+              ? { x: p.x, y: p.y, w: Math.max(1, c.x - p.x + 1), h: Math.max(1, c.y - p.y + 1) }
+              : { x: Math.min(bed.w - p.w, Math.max(0, p.x + c.x - job.from.x)), y: Math.min(bed.h - p.h, Math.max(0, p.y + c.y - job.from.y)), w: p.w, h: p.h };
+          const others = inBed(bed.id, year).filter((o) => o.id !== p.id && !o.cleared);
+          if (others.some((o) => meets(o, want))) return;
+          job.to = want;
+          Object.assign(job.node.style, {
+            left: `${want.x * size + 1}px`,
+            top: `${want.y * size + 1}px`,
+            width: `${want.w * size - 3}px`,
+            height: `${want.h * size - 3}px`,
+          });
+        });
+        const end = (e) => {
+          if (!job || e.pointerId !== job.id) return;
+          const j = job;
+          job = null;
+          if (e.type === 'pointercancel') {
+            render();
+            return;
+          }
+          if (j.kind === 'new') {
+            if (j.r && j.r.w * j.r.h > 1) {
+              box.dataset.dragged = '1';
+              ask(j.r, e, () => j.node.remove());
+            }
+            return;
+          }
+          if (j.to && (j.to.x !== j.p.x || j.to.y !== j.p.y || j.to.w !== j.p.w || j.to.h !== j.p.h)) {
+            box.dataset.dragged = '1';
+            chosen = j.p.id;
+            save('plantings', { id: j.p.id, ...j.to });
+          }
+        };
+        box.addEventListener('pointerup', end);
+        box.addEventListener('pointercancel', end);
+        const ask = (r, e) =>
+          openMenu(
+            box,
+            [
+              { title: r.w * r.h > 1 ? fill(T.size, { w: r.w * 30, h: r.h * 30 }) : fill(T.square, { x: r.x + 1, y: r.y + 1 }) },
+              ...plantMenu((id) => putPlant(bed, year, id, r), { bed, year, at: r }),
+            ],
+            { x: e.clientX, y: e.clientY },
+          );
+        box.addEventListener('click', (e) => {
+          if (box.dataset.dragged) {
+            delete box.dataset.dragged;
+            return;
+          }
+          const node = e.target.closest('.p');
+          if (node) {
+            chosen = chosen === node.dataset.id ? null : node.dataset.id;
+            render();
+            return;
+          }
+          if (chosen) {
+            chosen = null;
+            render();
+            return;
+          }
+          ask({ ...cell(e), w: 1, h: 1 }, e);
+        });
+        box.addEventListener('keydown', (e) => {
+          const p = shared.plantings.find((x) => x.id === e.target.dataset?.id);
+          const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+          if (!p) return;
+          if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault();
+            takeOut(p);
+            return;
+          }
+          if (!step) return;
+          e.preventDefault();
+          const r = e.shiftKey
+            ? { x: p.x, y: p.y, w: Math.max(1, p.w + step[0]), h: Math.max(1, p.h + step[1]) }
+            : { x: p.x + step[0], y: p.y + step[1], w: p.w, h: p.h };
+          if (r.x < 0 || r.y < 0 || r.x + r.w > bed.w || r.y + r.h > bed.h || inBed(bed.id, year).some((o) => o.id !== p.id && !o.cleared && meets(o, r))) return;
+          chosen = p.id;
+          save('plantings', { id: p.id, ...r });
+        });
+      }
+      const takeOut = (p) => {
+        chosen = null;
+        drop('plantings', p.id, fill(T.outOf, { n: plant(p.plant).name }));
+      };
+      const mark = (p, more, say) => save('plantings', { id: p.id, ...more }, say);
+
+      // ---- the windows
+      function editBed(bed) {
+        openForm({
+          title: bed ? T.editBed : T.newBed,
+          value: bed ? { ...bed, w: bed.w * 30, h: bed.h * 30 } : { name: T.bedNames[shared.beds.length] ?? '', w: 120, h: 240 },
+          fields: [
+            { k: 'name', label: T.bedName, needed: true, max: 40 },
+            { k: 'w', label: T.wide, type: 'number', half: true, needed: true },
+            { k: 'h', label: T.long, type: 'number', half: true, needed: true },
+            { k: 'light', label: T.light, type: 'select', options: Object.entries(T.lights) },
+            { k: 'note', label: T.note, type: 'area' },
+          ],
+          onsave: (v) => {
+            const w = Math.min(40, Math.max(1, Math.round(v.w / 30))),
+              h = Math.min(40, Math.max(1, Math.round(v.h / 30)));
+            const item = { id: bed?.id ?? newId(), name: v.name, w, h, light: v.light, note: v.note };
+            save('beds', item);
+            if (!bed) go({ area: 'beds', sub: item.id, tab: 'plan' });
+          },
+          ondelete:
+            bed &&
+            (() => {
+              const was = shared.plantings.filter((p) => p.bed === bed.id);
+              go({ area: 'beds' }, { replace: true });
+              change((d) => ({ ...d, beds: without(d.beds, bed.id), plantings: d.plantings.filter((p) => p.bed !== bed.id) }), {
+                say: fill(T.bedGone, { name: bed.name }),
+                undo: (d) => ({ ...d, beds: put(d.beds, bed), plantings: [...d.plantings, ...was] }),
+              });
+            }),
+        });
+      }
+      function editPlanting(p) {
+        openForm({
+          title: plant(p.plant).name,
+          value: p,
+          fields: [
+            {
+              k: 'sort',
+              label: T.sort,
+              max: 60,
+              list: [
+                ...new Set(
+                  shared.seeds
+                    .filter((s) => s.plant === p.plant)
+                    .map((s) => s.sort)
+                    .filter(Boolean),
+                ),
+              ],
+            },
+            { k: 'sown', label: T.sownOn, type: 'date', half: true },
+            { k: 'planted', label: T.setOn, type: 'date', half: true },
+            { k: 'cleared', label: T.clearedOn, type: 'date', half: true },
+            { k: 'note', label: T.note, type: 'area' },
+          ],
+          onsave: (v) => save('plantings', { id: p.id, ...v }),
+          ondelete: () => takeOut(p),
+        });
+      }
+      const plantOptions = () =>
+        every()
+          .sort((a, b) => a.name.localeCompare(b.name, LOCALE))
+          .map((p) => [p.id, `${p.sign} ${p.name}`]);
+      function editHarvest(c, id) {
+        const has = c ?? { plant: id ?? shared.harvest.at(-1)?.plant ?? 'tomato', date: today(), unit: 'kg' };
+        openForm({
+          title: T.add,
+          value: has,
+          fields: [
+            { k: 'plant', label: T.seedPlant, type: 'select', options: plantOptions() },
+            { k: 'amount', label: T.amount, type: 'number', needed: true, half: true },
+            { k: 'unit', label: T.unit, type: 'select', options: Object.entries(T.units), half: true },
+            { k: 'date', label: T.day, type: 'date', needed: true, half: true },
+            { k: 'note', label: T.note, max: 120 },
+          ],
+          onsave: (v) => save('harvest', { id: c?.id ?? newId(), ...v }, fill(T.cropSaid, { a: amount(v), n: plant(v.plant).name })),
+          ondelete: c && (() => drop('harvest', c.id, T.cropGone)),
+        });
+      }
+      function editTask(t, has = {}) {
+        openForm({
+          title: t ? T.taskText : T.newTask,
+          value: t ?? { due: today(), ...has },
+          fields: [
+            { k: 'text', label: T.taskText, needed: true },
+            { k: 'due', label: T.due, type: 'date', half: true },
+            { k: 'bed', label: T.bed, type: 'select', half: true, options: [['', T.noBed], ...shared.beds.map((b) => [b.id, b.name])] },
+          ],
+          onsave: (v) => save('tasks', { id: t?.id ?? newId(), ...v }),
+          ondelete: t && (() => drop('tasks', t.id, T.taskGone)),
+        });
+      }
+      function editSeed(s, id) {
+        openForm({
+          title: T.seedNew,
+          value: s ?? { plant: id ?? 'tomato', until: seasonNow() + 2, left: 'full' },
+          fields: [
+            { k: 'plant', label: T.seedPlant, type: 'select', options: plantOptions() },
+            { k: 'sort', label: T.sort, max: 60 },
+            { k: 'until', label: T.until, max: 4, half: true },
+            { k: 'left', label: T.left, type: 'select', options: Object.entries(T.lefts), half: true },
+          ],
+          onsave: (v) => save('seeds', { id: s?.id ?? newId(), ...v, until: Number(v.until) || null }),
+          ondelete: s && (() => drop('seeds', s.id, T.seedGone)),
+        });
+      }
+      function editOwn(o) {
+        const months = [['', '–'], ...Array.from({ length: 12 }, (_, i) => [i + 1, monthName(i + 1)])];
+        const value = o
+          ? {
+              ...o,
+              ...Object.fromEntries(
+                ['in', 'out', 'set', 'crop'].flatMap((w) => [
+                  [`${w}0`, o[w]?.[0] ?? ''],
+                  [`${w}1`, o[w]?.[1] ?? ''],
+                ]),
+              ),
+            }
+          : { sign: '🌷', kind: 'flower', family: 'other', gap: 30 };
+        openForm({
+          title: T.newOwn,
+          value,
+          fields: [
+            { k: 'name', label: T.ownName, needed: true, max: 40 },
+            { k: 'sign', label: T.ownSign, max: 4, half: true },
+            { k: 'gap', label: T.ownGap, type: 'number', half: true },
+            { k: 'kind', label: T.ownKind, type: 'select', half: true, options: KINDS.map((k) => [k, T.kinds[k]]) },
+            { k: 'family', label: T.ownFamily, type: 'select', half: true, options: Object.entries(T.families) },
+            ...['in', 'out', 'set', 'crop'].flatMap((w) => [
+              { k: `${w}0`, label: fill(T.from, { w: T.w[w] }), type: 'select', half: true, options: months },
+              { k: `${w}1`, label: T.to, type: 'select', half: true, options: months },
+            ]),
+          ],
+          onsave: (v) => {
+            const pair = (w) => (Number(v[`${w}0`]) ? [Number(v[`${w}0`]), Number(v[`${w}1`]) || Number(v[`${w}0`])] : null);
+            save('own', {
+              id: o?.id ?? `own-${newId()}`,
+              name: v.name,
+              sign: v.sign || '🌱',
+              kind: v.kind,
+              family: v.family,
+              gap: Math.max(1, v.gap ?? 30),
+              in: pair('in'),
+              out: pair('out'),
+              set: pair('set'),
+              crop: pair('crop'),
+            });
+          },
+          ondelete:
+            o &&
+            (() => {
+              if (at.id === o.id) go({ area: 'plants', sub: 'own' }, { replace: true });
+              drop('own', o.id, fill(T.ownGone, { name: o.name }));
+            }),
+        });
+      }
+      function editGarden() {
+        const [m, d] = shared.frost.split('-').map(Number);
+        openForm({
+          title: T.settings,
+          value: { name: shared.name, frost: `${d}.${m}.` },
+          fields: [
+            { k: 'name', label: T.gardenName, max: 40 },
+            { k: 'frost', label: T.frost, max: 8, hint: T.frostHint },
+          ],
+          onsave: (v) => {
+            const [day, month] = v.frost.split(/[./\- ]+/).map(Number);
+            if (!(day >= 1 && day <= 31 && month >= 1 && month <= 12)) return T.frostBad;
+            change((x) => ({ ...x, name: v.name, frost: `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` }));
+          },
+        });
+      }
+
+      // ---- the pages
+      const yearMenu = () => ({
+        label: fill(T.season, { y: theYear() }),
+        ico: 'cal',
+        items: yearsKnown()
+          .concat(Math.max(...yearsKnown()) + 1)
+          .sort((a, b) => b - a)
+          .map((y) => ({
+            label: String(y),
+            checked: y === theYear(),
+            on: () => {
+              chosen = null;
+              turn({ year: y });
+            },
+          })),
+      });
+      function overview() {
+        if (shared.beds.length === 0) {
+          return {
+            title: shared.name || T.app,
+            body: el(
+              'div',
+              { className: 't-empty' },
+              svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: ICONS.sprout })),
+              el('strong', {}, T.welcome),
+              el('span', {}, T.welcomeText),
+              !board.readOnly &&
+                el(
+                  'div',
+                  { className: 'bar', style: 'justify-content:center; margin-top: 10px' },
+                  button(T.firstBed, () => editBed(), { primary: true, ico: 'plus' }),
+                  button(T.look, lookAround),
+                ),
+            ),
+          };
+        }
+        const month = new Date().getMonth() + 1;
+        const year = seasonNow();
+        const list = doNow();
+        const due = dueTasks();
+        const frostDay = `${year}-${shared.frost}`;
+        const toFrost = between(today(), frostDay);
+        const lastYear = shared.harvest.some((c) => c.date.startsWith(String(new Date().getFullYear()))) ? new Date().getFullYear() : new Date().getFullYear() - 1;
+        return {
+          title: shared.name || T.app,
+          menu: () => [
+            { label: T.newBed, ico: 'plus', on: () => editBed() },
+            { label: T.newTask, ico: 'check', on: () => editTask() },
+            { label: T.add, ico: 'basket', on: () => editHarvest() },
+            '-',
+            { label: T.settings, ico: 'gear', on: editGarden },
+          ],
+          body: [
+            figs([
+              [shared.plantings.filter((p) => p.year === year).length, `${T.figPlants} ${year}`],
+              toFrost >= 0 && toFrost < 200 ? [toFrost, T.figFrost] : null,
+              [due.length + list.length, T.figTasks],
+              [fmtNum(kgOf(shared.harvest.filter((c) => c.date.startsWith(String(lastYear))))), fill(T.kgYear, { y: lastYear })],
+            ]),
+            sect(
+              fill(T.thisMonth, { m: monthName(month) }),
+              list.length + due.length > 0 ? el('ul', { className: 'rows' }, due.slice(0, 4).map(taskRow), list.slice(0, 6).map(hintRow)) : none(T.taskNone),
+              list.length + due.length > 0 && link(T.todo, () => go({ area: 'calendar', sub: 'todo' })),
+            ),
+            sect(
+              `${T.beds} ${year}`,
+              el(
+                'div',
+                { className: 'beds' },
+                shared.beds.map((b) => {
+                  const size = Math.max(9, Math.min(24, Math.floor(150 / Math.max(b.w, b.h))));
+                  return el(
+                    'button',
+                    { type: 'button', className: 'bed', 'data-k': `bed:${b.id}`, onclick: () => go({ area: 'beds', sub: b.id, tab: 'plan' }) },
+                    plot(b, year, size),
+                    el('span', { className: 'name cut' }, b.name),
+                    el('span', { className: 's t-muted' }, T.lights[b.light]),
+                  );
+                }),
+              ),
+              !board.readOnly && round('plus', T.newBed, () => editBed()),
+            ),
+          ],
+        };
+      }
+      const hintRow = (h) =>
+        row({
+          sign: signOf(h.k),
+          name: h.text,
+          key: h.key,
+          on: () => {
+            chosen = h.p.id;
+            go({ area: 'beds', sub: h.p.bed, tab: 'plan', year: h.p.year });
+          },
+          after:
+            !board.readOnly &&
+            round(
+              'more',
+              F.more,
+              (e) =>
+                openMenu(e.currentTarget, [
+                  h.what === 'in' || h.what === 'out'
+                    ? { label: T.sowToday, ico: 'check', on: () => mark(h.p, { sown: today() }) }
+                    : h.what === 'set'
+                      ? { label: T.setToday, ico: 'check', on: () => mark(h.p, { planted: today() }) }
+                      : { label: T.harvestIt, ico: 'basket', on: () => editHarvest(null, h.p.plant) },
+                  { label: T.addTask, ico: 'plus', on: () => save('tasks', { id: newId(), text: h.text, due: today(), bed: h.p.bed }, T.taskAdded) },
+                  { label: fill(T.openPlant, { n: h.k.name }), ico: 'leaf', on: () => go(plantPage(h.k.id)) },
+                ]),
+              { 'data-k': `more:${h.key}` },
+            ),
+        });
+      const taskRow = (t) =>
+        row({
+          before: tick(t.done, t.text, () => save('tasks', { id: t.id, done: t.done ? null : today() })),
+          name: t.text,
+          sub: bedOf(t.bed)?.name,
+          key: t.id,
+          on: board.readOnly ? null : () => editTask(t),
+          end: t.done
+            ? near(t.done)
+            : t.due && el('span', { className: t.due < today() ? 't-chip t-urgent' : t.due <= plus(today(), 1) ? 't-chip t-warn' : 's t-muted' }, near(t.due)),
+        });
+
+      function bedPage() {
+        const bed = bedOf(at.sub);
+        if (!bed)
+          return {
+            title: T.beds,
+            body: [
+              shared.beds.length > 0
+                ? el(
+                    'ul',
+                    { className: 'rows' },
+                    shared.beds.map((b) =>
+                      row({
+                        sign: plot(b, theYear(), Math.max(3, Math.floor(34 / Math.max(b.w, b.h)))),
+                        name: b.name,
+                        sub: `${fill(T.size, { w: b.w * 30, h: b.h * 30 })}`,
+                        key: b.id,
+                        on: () => go({ area: 'beds', sub: b.id, tab: 'plan' }),
+                        end: el('span', { className: 's t-muted' }, T.lights[b.light]),
+                      }),
+                    ),
+                  )
+                : none(T.emptyText),
+              !board.readOnly &&
+                el(
+                  'div',
+                  { className: 'bar' },
+                  button(T.newBed, () => editBed(), { ico: 'plus', primary: true }),
+                ),
+            ],
+          };
+        const year = theYear();
+        const tab = at.tab ?? 'plan';
+        const page = {
+          title: bed.name,
+          tabs: Object.entries(T.tabs).map(([id, label]) => ({ id, label })),
+          tab,
+          actions: [
+            el(
+              'button',
+              { type: 'button', className: 'chip', 'aria-haspopup': 'menu', 'data-k': 'year', onclick: (e) => openMenu(e.currentTarget, yearMenu().items) },
+              String(year),
+            ),
+          ],
+          menu: () => [
+            { label: T.plantHere, ico: 'plus', items: () => plantMenu((id) => putPlant(bed, year, id, { x: 0, y: 0, w: 1, h: 1 })) },
+            { label: T.newTask, ico: 'check', on: () => editTask(null, { bed: bed.id }) },
+            yearMenu(),
+            '-',
+            { label: T.editBed, ico: 'edit', on: () => editBed(bed) },
+            { label: T.newBed, ico: 'bed', on: () => editBed() },
+          ],
+        };
+        if (tab === 'care') {
+          const tasks = shared.tasks.filter((t) => t.bed === bed.id);
+          const hungry = inBed(bed.id, year).filter((p) => plant(p.plant).feeds === 3);
+          page.body = [
+            facts([
+              [T.light, T.lights[bed.light]],
+              [T.measure, fill(T.size, { w: bed.w * 30, h: bed.h * 30 })],
+              [T.hungry, hungry.length > 0 && [...new Set(hungry.map((p) => plant(p.plant).name))].join(', ')],
+              [T.note, bed.note],
+            ]),
+            sect(
+              T.todo,
+              tasks.length > 0 ? el('ul', { className: 'rows' }, tasks.sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done))).map(taskRow)) : none(T.taskNone),
+              !board.readOnly && button(T.newTask, () => editTask(null, { bed: bed.id }), { ico: 'plus' }),
+            ),
+            sect(
+              T.fromPlan,
+              el(
+                'ul',
+                { className: 'rows' },
+                inBed(bed.id, year).map((p) =>
+                  row({
+                    sign: signOf(plant(p.plant)),
+                    name: plant(p.plant).name + (p.sort ? ` ${p.sort}` : ''),
+                    sub: stateWords(p),
+                    key: `care${p.id}`,
+                    end: el('span', { className: 's t-muted' }, plantsWord(howMany(p))),
+                    on: () => {
+                      chosen = p.id;
+                      turn({ tab: 'plan' });
+                    },
+                  }),
+                ),
+              ),
+            ),
+          ];
+          return page;
+        }
+        if (tab === 'years') {
+          const years = yearsKnown().filter((y) => inBed(bed.id, y).length > 0);
+          if (years.length === 0) {
+            page.body = none(T.noYears);
+            return page;
+          }
+          const y = Number(at.part) || years.find((v) => v < year) || years[0];
+          const size = Math.max(16, Math.min(40, Math.floor(300 / Math.max(bed.w, bed.h))));
+          const again = inBed(bed.id, y).filter((p) => followed(p));
+          page.parts = years.map((v) => ({ id: String(v), label: String(v) }));
+          page.part = String(y);
+          page.body = el(
+            'div',
+            { className: 'workbench' },
+            el('div', { className: 'plan' }, plot(bed, y, size, { edit: false })),
+            el(
+              'div',
+              { className: 'about' },
+              sect(
+                T.familyIn,
+                el(
+                  'div',
+                  { className: 'chips' },
+                  [...byKey(inBed(bed.id, y), (p) => plant(p.plant).family)].map(([f, list]) => el('span', { className: 't-chip' }, `${T.families[f]} ${list.length}`)),
+                ),
+              ),
+              sect(
+                T.sameAgain,
+                again.length > 0
+                  ? el(
+                      'ul',
+                      { className: 'rows' },
+                      again.map((p) =>
+                        el(
+                          'li',
+                          {},
+                          signOf(plant(p.plant)),
+                          el('span', { className: 'grow' }, plant(p.plant).name),
+                          el('span', { className: 's t-muted' }, String(followed(p))),
+                        ),
+                      ),
+                    )
+                  : none(T.allFine),
+              ),
+              y !== seasonNow() &&
+                !board.readOnly &&
+                button(fill(T.copyYear, { y: seasonNow() }), () => {
+                  const add = inBed(bed.id, y)
+                    .filter((p) => room(bed, seasonNow(), p) && !inBed(bed.id, seasonNow()).some((o) => meets(o, p)))
+                    .map((p) => ({ id: newId(), bed: bed.id, plant: p.plant, year: seasonNow(), x: p.x, y: p.y, w: p.w, h: p.h, sort: p.sort }));
+                  change((d) => ({ ...d, plantings: [...d.plantings, ...add] }), {
+                    say: fill(T.copied, { n: add.length }),
+                    undo: (d) => ({ ...d, plantings: d.plantings.filter((p) => !add.some((a) => a.id === p.id)) }),
+                  });
+                  go({ area: 'beds', sub: bed.id, tab: 'plan' });
+                }),
+            ),
+          );
+          return page;
+        }
+        const narrow = innerWidth < 600;
+        const paneW = $('main').clientWidth - (narrow ? 44 : 62);
+        const roomW = narrow ? paneW : Math.max(220, paneW - 230);
+        const tall = bed.h > bed.w;
+        const size = Math.floor(Math.max(22, Math.min(58, roomW / bed.w, tall ? Math.max(300, $('main').clientHeight - 60) / bed.h : 999)));
+        const box = plot(bed, year, size, { edit: !board.readOnly });
+        if (!board.readOnly) workOn(box, bed, year, size);
+        const p = inBed(bed.id, year).find((x) => x.id === chosen);
+        const used = sum(inBed(bed.id, year), (x) => x.w * x.h);
+        page.body = el(
+          'div',
+          { className: 'workbench' },
+          el('div', { className: 'plan' }, box),
+          el(
+            'div',
+            { className: 'about' },
+            p
+              ? aboutPlanting(p, bed)
+              : [
+                  el('p', { className: 't-muted' }, inBed(bed.id, year).length > 0 ? T.pickOne : matchMedia('(pointer: coarse)').matches ? T.noPlantTouch : T.noPlant),
+                  !board.readOnly &&
+                    el(
+                      'div',
+                      { className: 'bar' },
+                      el(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 't-button t-primary',
+                          'aria-haspopup': 'menu',
+                          'data-k': 'plant',
+                          onclick: (e) =>
+                            openMenu(
+                              e.currentTarget,
+                              plantMenu((id) => putPlant(bed, year, id, { x: 0, y: 0, w: 1, h: 1 })),
+                            ),
+                        },
+                        icon('plus'),
+                        T.plantHere,
+                      ),
+                    ),
+                  facts([
+                    [T.light, T.lights[bed.light]],
+                    [T.measure, fill(T.size, { w: bed.w * 30, h: bed.h * 30 })],
+                    ['', fill(T.placesFree, { p: Math.round((used / (bed.w * bed.h)) * 100) })],
+                  ]),
+                  el(
+                    'div',
+                    { className: 'legend' },
+                    KINDS.filter((k) => inBed(bed.id, year).some((x) => plant(x.plant).kind === k)).map((k) => el('span', { className: `k-${k}` }, el('i'), T.kinds[k])),
+                  ),
+                ],
+          ),
+        );
+        return page;
+      }
+      function aboutPlanting(p, bed) {
+        const k = plant(p.plant);
+        const state = stateOf(p);
+        const beside = besides(p);
+        const old = followed(p);
+        const month = new Date().getMonth() + 1;
+        const acts =
+          state === 'plan'
+            ? [
+                (k.in.length > 0 || k.out.length > 0) && [T.sowToday, () => mark(p, { sown: today() })],
+                k.set.length > 0 && [T.setToday, () => mark(p, { planted: today() })],
+              ]
+            : state === 'sown'
+              ? [k.set.length > 0 && [T.setToday, () => mark(p, { planted: today() })], [T.harvestIt, () => editHarvest(null, p.plant)]]
+              : state === 'planted'
+                ? [
+                    [T.harvestIt, () => editHarvest(null, p.plant)],
+                    [T.clearIt, () => mark(p, { cleared: today() })],
+                  ]
+                : [];
+        const others = shared.beds.filter((b) => b.id !== p.bed);
+        return [
+          el(
+            'div',
+            { className: 'who' },
+            signOf(k),
+            el(
+              'div',
+              { className: 'grow' },
+              el('h2', { className: 'cut' }, k.name),
+              el('p', { className: 's t-muted' }, [p.sort, plantsWord(howMany(p)), stateWords(p)].filter(Boolean).join(', ')),
+            ),
+            !board.readOnly &&
+              round(
+                'more',
+                F.more,
+                (e) =>
+                  openMenu(e.currentTarget, [
+                    { label: T.editPlanting, ico: 'edit', on: () => editPlanting(p) },
+                    { label: fill(T.openPlant, { n: k.name }), ico: 'leaf', on: () => go(plantPage(k.id)) },
+                    '-',
+                    { label: T.change, items: () => plantMenu((id) => save('plantings', { id: p.id, plant: id, sort: '' }), { bed, year: p.year, at: p, but: p.id }) },
+                    others.length > 0 && {
+                      label: T.moveTo,
+                      items: others.map((b) => ({
+                        label: b.name,
+                        on: () => {
+                          const to = room(b, p.year, { x: 0, y: 0, w: p.w, h: p.h });
+                          if (!to) toast(T.noRoom);
+                          else {
+                            save('plantings', { id: p.id, bed: b.id, ...to });
+                            go({ area: 'beds', sub: b.id, tab: 'plan', year: at.year });
+                          }
+                        },
+                      })),
+                    },
+                    {
+                      label: T.copyTo,
+                      items: [
+                        ...shared.beds.map((b) => ({
+                          label: b.name,
+                          on: () => {
+                            const to = room(b, p.year, { x: p.x, y: p.y, w: p.w, h: p.h });
+                            if (!to) toast(T.noRoom);
+                            else save('plantings', { ...p, id: newId(), bed: b.id, ...to, sown: null, planted: null, cleared: null }, fill(T.planted, { n: k.name }));
+                          },
+                        })),
+                        '-',
+                        {
+                          label: String(p.year + 1),
+                          hint: bed.name,
+                          on: () => save('plantings', { ...p, id: newId(), year: p.year + 1, sown: null, planted: null, cleared: null }, fill(T.planted, { n: k.name })),
+                        },
+                      ],
+                    },
+                    state !== 'plan' && { label: T.undoState, ico: 'undo', on: () => mark(p, { sown: null, planted: null, cleared: null }) },
+                    '-',
+                    { label: T.takeOut, ico: 'trash', danger: true, on: () => takeOut(p) },
+                  ]),
+                { 'data-k': 'pmore' },
+              ),
+          ),
+          !board.readOnly &&
+            el(
+              'div',
+              { className: 'bar' },
+              acts.filter(Boolean).map(([text, on], i) => button(text, on, { primary: i === 0 })),
+            ),
+          strip(k, month),
+          sect(
+            T.beside,
+            beside.length > 0
+              ? el(
+                  'ul',
+                  { className: 'rows' },
+                  beside.map(({ o, like }) =>
+                    el(
+                      'li',
+                      {},
+                      signOf(plant(o.plant)),
+                      el('span', { className: 'grow s' }, fill(like === 'good' ? T.goodWith : T.badWith, { n: plant(o.plant).name })),
+                      el('span', { style: `color: var(--board-${like === 'good' ? 'success' : 'danger'})` }, icon(like === 'good' ? 'check' : 'x')),
+                    ),
+                  ),
+                )
+              : none(T.nobodyBeside),
+          ),
+          old > 0 && el('p', { className: 's' }, el('span', { className: 't-chip t-warn' }, String(old)), ' ', fill(T.follow, { f: T.families[k.family], y: old })),
+          p.note && el('p', { className: 's prose' }, p.note),
+        ];
+      }
+      /** The year of a plant as bars over twelve months. */
+      function bars(k, which) {
+        return el(
+          'div',
+          { className: 'strip' },
+          which.flatMap((w) =>
+            k[w].map(([a, b]) =>
+              el('i', {
+                className: `w-${w}`,
+                title: `${T.w[w]}: ${monthName(a, 'short')} – ${monthName(b, 'short')}`,
+                style: `left:${((a - 1) / 12) * 100}%; width:calc(${((b - a + 1) / 12) * 100}% - 1px)`,
+              }),
+            ),
+          ),
+        );
+      }
+      const monthHead = () =>
+        el(
+          'div',
+          { className: 'months', 'aria-hidden': 'true' },
+          Array.from({ length: 12 }, (_, i) => el('span', { className: i === new Date().getMonth() ? 'now' : '' }, monthName(i + 1, 'narrow'))),
+        );
+      const strip = (k) =>
+        el(
+          'div',
+          { className: 'when' },
+          el('span'),
+          monthHead(),
+          ['in', 'out', 'set', 'crop'].filter((w) => k[w].length > 0).map((w) => [el('span', { className: 's' }, T.w[w]), bars(k, [w])]),
+        );
+
+      const plantPage = (id) => ({ area: 'plants', sub: plant(id).own ? 'own' : VEG.includes(plant(id).kind) ? 'veg' : plant(id).kind, id, tab: 'growing' });
+      function plantsPage() {
+        if (at.id) return onePlant(plant(at.id));
+        if (at.sub === 'seeds') return seedPage();
+        const month = new Date().getMonth() + 1;
+        const own = at.sub === 'own';
+        let list = every().filter((p) => (own ? p.own : at.sub === 'veg' ? VEG.includes(p.kind) : at.sub ? p.kind === at.sub : true));
+        const mine = new Set(shared.plantings.filter((p) => p.year === seasonNow()).map((p) => p.plant));
+        const show = at.show ?? 'all';
+        if (show === 'sow') list = list.filter((p) => inMonth(p.in, month) || inMonth(p.out, month) || inMonth(p.set, month));
+        if (show === 'mine') list = list.filter((p) => mine.has(p.id));
+        const card = (p) =>
+          el(
+            'button',
+            { type: 'button', 'data-k': `pl:${p.id}`, onclick: () => go(plantPage(p.id)) },
+            signOf(p),
+            el(
+              'span',
+              { className: 'two grow', style: 'display:flex; flex-direction:column' },
+              el('span', { className: 'name cut' }, p.name),
+              mine.has(p.id) && el('span', { className: 'xs t-muted cut' }, T.filterMine),
+            ),
+          );
+        const groups = at.sub === 'veg' || !at.sub ? KINDS.map((k) => [T.kinds[k], list.filter((p) => p.kind === k)]).filter(([, l]) => l.length > 0) : [[null, list]];
+        return {
+          title: own ? T.own : at.sub === 'veg' ? T.veg : (T.kinds[at.sub] ?? T.allPlants),
+          actions: own && !board.readOnly && button(T.newOwn, () => editOwn(), { ico: 'plus' }),
+          body: [
+            !own &&
+              el(
+                'div',
+                { className: 'chips' },
+                [
+                  ['all', T.filterAll],
+                  ['sow', fill(T.filterSow, { m: monthName(month) })],
+                  ['mine', T.filterMine],
+                ].map(([id, label]) => chip(label, show === id, () => turn({ show: id }))),
+              ),
+            list.length === 0
+              ? none(own ? T.ownNone : T.monthNone)
+              : groups.map(([label, l]) => sect(label, el('div', { className: 'plants' }, l.sort((a, b) => a.name.localeCompare(b.name, LOCALE)).map(card)))),
+          ],
+        };
+      }
+      function onePlant(k) {
+        const tab = at.tab ?? 'growing';
+        const area =
+          VEG.includes(k.kind) && !k.own
+            ? { label: T.veg, to: { area: 'plants', sub: 'veg' } }
+            : k.own
+              ? { label: T.own, to: { area: 'plants', sub: 'own' } }
+              : { label: T.kinds[k.kind], to: { area: 'plants', sub: k.kind } };
+        const page = {
+          deep: true,
+          crumbs: [area],
+          title: `${k.sign} ${k.name}`,
+          tabs: [
+            { id: 'growing', label: T.growing },
+            { id: 'neighbours', label: T.neighbours },
+            { id: 'mine', label: T.mine },
+          ],
+          tab,
+          menu: () => [
+            {
+              label: T.here,
+              ico: 'plus',
+              items: shared.beds.map((b) => ({
+                label: b.name,
+                on: () => {
+                  go({ area: 'beds', sub: b.id, tab: 'plan' });
+                  putPlant(b, seasonNow(), k.id, { x: 0, y: 0, w: 1, h: 1 });
+                },
+              })),
+              off: shared.beds.length === 0,
+            },
+            { label: T.add, ico: 'basket', on: () => editHarvest(null, k.id) },
+            { label: T.seedNew, ico: 'sprout', on: () => editSeed(null, k.id) },
+            { label: T.editNote, ico: 'edit', on: () => noteOn(k) },
+            k.own && '-',
+            k.own && { label: T.newOwn, ico: 'gear', on: () => editOwn(shared.own.find((o) => o.id === k.id)) },
+          ],
+        };
+        const chips = (ids) =>
+          ids.length > 0
+            ? el(
+                'div',
+                { className: 'chips' },
+                ids
+                  .map((id) => plant(id))
+                  .map((p) => chip(`${p.sign} ${p.name}`, undefined, () => go({ ...plantPage(p.id), tab: 'neighbours' }), { 'aria-pressed': null })),
+              )
+            : none('–');
+        if (tab === 'growing')
+          page.body = [
+            k.tip && el('p', { className: 'prose' }, k.tip),
+            strip(k),
+            facts([
+              [T.gap, fill(T.gapV, { n: k.gap })],
+              [T.family, T.families[k.family]],
+              [T.feeds, T.feedsV[k.feeds]],
+              [lang === 'de' ? 'Englisch' : 'German', k.other],
+            ]),
+            sect(
+              T.myNote,
+              shared.notes[k.id] ? el('p', { className: 'prose' }, shared.notes[k.id]) : none(T.noNote),
+              !board.readOnly && round('edit', T.editNote, () => noteOn(k)),
+            ),
+          ];
+        if (tab === 'neighbours') {
+          const good = [...new Set([...k.good, ...PLANTS.filter((p) => p.good.includes(k.id)).map((p) => p.id)])].filter((id) => !k.bad.includes(id));
+          const bad = [...new Set([...k.bad, ...PLANTS.filter((p) => p.bad.includes(k.id)).map((p) => p.id)])];
+          page.body = [
+            sect(T.goodList, chips(good.filter((id) => !bad.includes(id) && CATALOGUE.has(id)))),
+            sect(T.badList, chips(bad.filter((id) => CATALOGUE.has(id)))),
+            el('p', { className: 's t-muted' }, T.saidTo),
+          ];
+        }
+        if (tab === 'mine') {
+          const part = at.part ?? 'beds';
+          page.parts = [
+            { id: 'beds', label: T.inBeds },
+            { id: 'yield', label: T.yieldTab },
+            { id: 'seeds', label: T.seedTab },
+          ];
+          page.part = part;
+          const crops = shared.harvest.filter((c) => c.plant === k.id).sort((a, b) => b.date.localeCompare(a.date));
+          const stands = shared.plantings.filter((p) => p.plant === k.id).sort((a, b) => b.year - a.year);
+          const seeds = shared.seeds.filter((s) => s.plant === k.id);
+          page.body =
+            part === 'beds'
+              ? stands.length > 0
+                ? el(
+                    'ul',
+                    { className: 'rows' },
+                    stands.map((p) =>
+                      row({
+                        name: `${bedOf(p.bed)?.name ?? '?'}`,
+                        sub: [p.sort, stateWords(p)].filter(Boolean).join(', '),
+                        key: `st${p.id}`,
+                        end: String(p.year),
+                        on: () => {
+                          chosen = p.id;
+                          go({ area: 'beds', sub: p.bed, tab: 'plan', year: p.year });
+                        },
+                      }),
+                    ),
+                  )
+                : none(T.notInBeds)
+              : part === 'yield'
+                ? [
+                    crops.length > 0 &&
+                      figs(
+                        [...byKey(crops, (c) => c.date.slice(0, 4))].map(([y, l]) => [
+                          fmtNum(l.some((c) => c.unit !== 'pcs') ? kgOf(l) : sum(l, (c) => c.amount), 1),
+                          l.some((c) => c.unit !== 'pcs') ? fill(T.kgYear, { y }) : `${T.units.pcs} ${y}`,
+                        ]),
+                      ),
+                    crops.length > 0 ? el('ul', { className: 'rows' }, crops.map(cropRow)) : none(T.cropNone),
+                    !board.readOnly &&
+                      el(
+                        'div',
+                        { className: 'bar' },
+                        button(T.add, () => editHarvest(null, k.id), { ico: 'plus' }),
+                      ),
+                  ]
+                : [
+                    seeds.length > 0 ? el('ul', { className: 'rows' }, seeds.map(seedRow)) : none(T.seedNone),
+                    !board.readOnly &&
+                      el(
+                        'div',
+                        { className: 'bar' },
+                        button(T.seedNew, () => editSeed(null, k.id), { ico: 'plus' }),
+                      ),
+                  ];
+        }
+        return page;
+      }
+      const noteOn = (k) =>
+        openForm({
+          title: k.name,
+          value: { note: shared.notes[k.id] },
+          fields: [{ k: 'note', label: T.myNote, type: 'area' }],
+          onsave: (v) => change((d) => ({ ...d, notes: { ...d.notes, [k.id]: v.note } })),
+        });
+      const seedRow = (s) =>
+        row({
+          sign: signOf(plant(s.plant)),
+          name: plant(s.plant).name + (s.sort ? ` ${s.sort}` : ''),
+          sub: T.lefts[s.left],
+          key: s.id,
+          on: board.readOnly ? null : () => editSeed(s),
+          end: s.until && (s.until < seasonNow() ? el('span', { className: 't-chip t-warn' }, T.seedOld) : el('span', { className: 's t-muted' }, String(s.until))),
+        });
+      function seedPage() {
+        const y = seasonNow();
+        const has = new Set(shared.seeds.filter((s) => s.left !== 'last' && (!s.until || s.until >= y)).map((s) => s.plant));
+        const need = [...new Set(shared.plantings.filter((p) => p.year === y && stateOf(p) === 'plan').map((p) => p.plant))]
+          .map(plant)
+          .filter((k) => (k.in.length > 0 || k.out.length > 0) && !has.has(k.id));
+        return {
+          title: T.seeds,
+          actions: !board.readOnly && button(T.seedNew, () => editSeed(), { ico: 'plus' }),
+          body: [
+            shared.seeds.length > 0
+              ? el('ul', { className: 'rows' }, [...shared.seeds].sort((a, b) => plant(a.plant).name.localeCompare(plant(b.plant).name, LOCALE)).map(seedRow))
+              : none(T.seedNone),
+            sect(
+              fill(T.toBuy, { y }),
+              need.length > 0
+                ? el(
+                    'ul',
+                    { className: 'rows' },
+                    need.map((k) =>
+                      row({
+                        sign: signOf(k),
+                        name: k.name,
+                        key: `buy${k.id}`,
+                        on: () => go(plantPage(k.id)),
+                        after: !board.readOnly && button(T.seedNew, () => editSeed(null, k.id), { key: `got${k.id}` }),
+                      }),
+                    ),
+                  )
+                : none(T.toBuyNone),
+            ),
+          ],
+        };
+      }
+
+      function calendarPage() {
+        const month = new Date().getMonth() + 1;
+        if (at.sub === 'month') {
+          const m = at.month ?? month;
+          const step = (n) => turn({ month: ((m - 1 + n + 12) % 12) + 1 });
+          const mine = new Set(shared.plantings.filter((p) => p.year === seasonNow()).map((p) => p.plant));
+          return {
+            title: monthName(m),
+            actions: [
+              round('back', monthName(((m + 10) % 12) + 1), () => step(-1), { 'data-k': 'm-' }),
+              round('into', monthName((m % 12) + 1), () => step(1), { 'data-k': 'm+' }),
+            ],
+            body: el(
+              'div',
+              { className: 'monthbox' },
+              ['in', 'out', 'set', 'crop'].map((w) => {
+                const l = every()
+                  .filter((p) => inMonth(p[w], m))
+                  .sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)) || a.name.localeCompare(b.name, LOCALE));
+                return sect(
+                  T.w[w],
+                  l.length > 0
+                    ? el(
+                        'div',
+                        { className: 'chips' },
+                        l.map((p) => chip(`${p.sign} ${p.name}`, mine.has(p.id), () => go(plantPage(p.id)), { 'data-k': `${w}${p.id}` })),
+                      )
+                    : none(T.monthNone),
+                );
+              }),
+            ),
+          };
+        }
+        if (at.sub === 'year') {
+          const y = theYear();
+          const list = [...new Set(shared.plantings.filter((p) => p.year === y).map((p) => p.plant))]
+            .map(plant)
+            .sort((a, b) => (a.in[0]?.[0] ?? a.out[0]?.[0] ?? a.set[0]?.[0] ?? 13) - (b.in[0]?.[0] ?? b.out[0]?.[0] ?? b.set[0]?.[0] ?? 13));
+          return {
+            title: String(y),
+            actions: el(
+              'button',
+              { type: 'button', className: 'chip', 'aria-haspopup': 'menu', 'data-k': 'year', onclick: (e) => openMenu(e.currentTarget, yearMenu().items) },
+              fill(T.season, { y }),
+            ),
+            body:
+              list.length === 0
+                ? none(T.ganttNone)
+                : [
+                    el(
+                      'div',
+                      { className: 'gantt' },
+                      el('span'),
+                      monthHead(),
+                      list.map((k) => [
+                        el(
+                          'button',
+                          { type: 'button', className: 'hit', 'data-k': `g${k.id}`, onclick: () => go(plantPage(k.id)) },
+                          signOf(k),
+                          el('span', { className: 'cut' }, k.name),
+                        ),
+                        bars(k, ['in', 'out', 'set', 'crop']),
+                      ]),
+                    ),
+                    el(
+                      'div',
+                      { className: 'legend' },
+                      ['in', 'out', 'set', 'crop'].map((w) => el('span', {}, el('i', { className: `w-${w}`, style: 'border:0' }), T.w[w])),
+                    ),
+                  ],
+          };
+        }
+        const open = openTasks();
+        const done = shared.tasks
+          .filter((t) => t.done)
+          .sort((a, b) => b.done.localeCompare(a.done))
+          .slice(0, 8);
+        const hints = doNow();
+        return {
+          title: T.todo,
+          actions: !board.readOnly && button(T.newTask, () => editTask(), { ico: 'plus' }),
+          body: [
+            open.length === 0 && hints.length === 0 && none(T.taskNone),
+            open.length > 0 && sect('', el('ul', { className: 'rows' }, open.map(taskRow))),
+            hints.length > 0 && sect(T.fromPlan, el('ul', { className: 'rows' }, hints.map(hintRow))),
+            done.length > 0 && sect(T.doneN, el('ul', { className: 'rows' }, done.map(taskRow))),
+          ],
+        };
+      }
+      const cropRow = (c) =>
+        row({
+          sign: signOf(plant(c.plant)),
+          name: plant(c.plant).name,
+          sub: [fmtFull(c.date), c.note].filter(Boolean).join(', '),
+          key: c.id,
+          end: el('b', {}, amount(c)),
+          on: board.readOnly ? null : () => editHarvest(c),
+        });
+      function harvestPage() {
+        const years = [...new Set(shared.harvest.map((c) => c.date.slice(0, 4)))].sort().reverse();
+        const add = !board.readOnly && button(T.add, () => editHarvest(), { ico: 'plus', primary: true });
+        if (shared.harvest.length === 0) return { title: T.harvest, actions: add, body: none(T.cropNone) };
+        if (at.sub === 'years') {
+          const top = Math.max(...years.map((y) => kgOf(shared.harvest.filter((c) => c.date.startsWith(y)))), 0.1);
+          const kinds = [
+            ...byKey(
+              shared.harvest.filter((c) => c.unit !== 'pcs'),
+              (c) => c.plant,
+            ),
+          ]
+            .map(([id, l]) => [plant(id), l])
+            .sort((a, b) => kgOf(b[1]) - kgOf(a[1]))
+            .slice(0, 8);
+          const some = [...years].reverse().slice(-4);
+          return {
+            title: T.years,
+            actions: add,
+            body: [
+              sect(
+                T.compare,
+                el(
+                  'div',
+                  { className: 'columns' },
+                  some.map((y, i) => {
+                    const kg = kgOf(shared.harvest.filter((c) => c.date.startsWith(y)));
+                    return el(
+                      'div',
+                      { className: i === some.length - 1 ? '' : 'was' },
+                      el('b', {}, `${fmtNum(kg)} kg`),
+                      el('i', { style: `height:${(kg / top) * 72}%` }),
+                      el('span', { className: 's t-muted' }, y),
+                    );
+                  }),
+                ),
+              ),
+              el(
+                'ul',
+                { className: 'rows' },
+                kinds.map(([k, l]) =>
+                  row({
+                    sign: signOf(k),
+                    name: k.name,
+                    key: `cmp${k.id}`,
+                    on: () => go({ ...plantPage(k.id), tab: 'mine', part: 'yield' }),
+                    end: el(
+                      'span',
+                      { className: 's' },
+                      some.map((y) =>
+                        el(
+                          'span',
+                          { style: 'display:inline-block; min-width:58px' },
+                          el('span', { className: 't-muted' }, `${y.slice(2)}: `),
+                          fmtNum(kgOf(l.filter((c) => c.date.startsWith(y)))),
+                        ),
+                      ),
+                    ),
+                  }),
+                ),
+              ),
+            ],
+          };
+        }
+        const y = at.part && years.includes(at.part) ? at.part : years[0];
+        const list = shared.harvest.filter((c) => c.date.startsWith(y)).sort((a, b) => b.date.localeCompare(a.date));
+        const page = { title: at.sub === 'plants' ? T.byPlant : T.log, actions: add, parts: years.length > 1 ? years.map((v) => ({ id: v, label: v })) : null, part: y };
+        if (at.sub === 'plants') {
+          const by = [...byKey(list, (c) => `${c.plant}|${c.unit}`)]
+            .map(([, l]) => ({ k: plant(l[0].plant), unit: l[0].unit, n: sum(l, (c) => num(c.amount)) }))
+            .sort((a, b) => (a.unit === 'pcs') - (b.unit === 'pcs') || b.n - a.n);
+          const top = {
+            kg: Math.max(...by.filter((b) => b.unit !== 'pcs').map((b) => b.n), 0.1),
+            pcs: Math.max(...by.filter((b) => b.unit === 'pcs').map((b) => b.n), 1),
+          };
+          page.body = el(
+            'div',
+            { className: 'yields' },
+            by.map((b) => [
+              el('span', { className: 'bar', style: 'flex-wrap:nowrap; gap:6px' }, signOf(b.k), el('span', {}, b.k.name)),
+              el('div', { className: 't-meter' }, el('i', { style: `width:${(b.n / top[b.unit === 'pcs' ? 'pcs' : 'kg']) * 100}%` })),
+              el('b', { className: 'end' }, amount({ amount: b.n, unit: b.unit })),
+            ]),
+          );
+        } else
+          page.body = [...byKey(list, (c) => c.date.slice(0, 7))].map(([m, l]) =>
+            sect(
+              `${monthName(Number(m.slice(5)))}`,
+              el('ul', { className: 'rows' }, l.map(cropRow)),
+              el('span', { className: 's t-muted' }, kgOf(l) > 0 ? `${fmtNum(kgOf(l))} kg` : ''),
+            ),
+          );
+        return page;
+      }
+
+      const areas = () => [
+        { id: 'home', label: T.overview, icon: 'home' },
+        {
+          id: 'beds',
+          label: T.beds,
+          icon: 'bed',
+          subs: () => shared.beds.map((b) => ({ id: b.id, label: b.name })),
+          first: () => (shared.beds[0] ? { sub: shared.beds[0].id, tab: 'plan' } : {}),
+        },
+        {
+          id: 'plants',
+          label: T.plants,
+          icon: 'leaf',
+          first: () => ({ sub: 'veg' }),
+          subs: () => [
+            { id: 'veg', label: T.veg },
+            ...['herb', 'fruit', 'flower'].map((id) => ({ id, label: T.kinds[id] })),
+            { id: 'own', label: T.own, n: shared.own.length },
+            { id: 'seeds', label: T.seeds, n: shared.seeds.length },
+          ],
+        },
+        {
+          id: 'calendar',
+          label: T.calendar,
+          icon: 'cal',
+          n: dueTasks().length,
+          first: () => ({ sub: 'todo' }),
+          subs: () => [
+            { id: 'todo', label: T.todo },
+            { id: 'month', label: T.month },
+            { id: 'year', label: T.year },
+          ],
+        },
+        {
+          id: 'harvest',
+          label: T.harvest,
+          icon: 'basket',
+          first: () => ({ sub: 'log' }),
+          subs: () => [
+            { id: 'log', label: T.log },
+            { id: 'plants', label: T.byPlant },
+            { id: 'years', label: T.years },
+          ],
+        },
+      ];
+      const view = () => (({ home: overview, beds: bedPage, plants: plantsPage, calendar: calendarPage, harvest: harvestPage })[at.area] ?? overview)();
+      const find = () => [
+        ...every().map((p) => ({ name: p.name, sub: T.searchPlant, words: `${p.other} ${T.kinds[p.kind]} ${T.families[p.family]}`, emoji: p.sign, to: plantPage(p.id) })),
+        ...shared.beds.map((b) => ({ name: b.name, sub: T.searchBed, ico: 'bed', to: { area: 'beds', sub: b.id, tab: 'plan' } })),
+        ...shared.tasks.map((t) => ({ name: t.text, sub: T.todo, ico: 'check', to: { area: 'calendar', sub: 'todo' } })),
+        ...shared.seeds.map((s) => ({ name: `${plant(s.plant).name} ${s.sort ?? ''}`, sub: T.seeds, emoji: plant(s.plant).sign, to: { area: 'plants', sub: 'seeds' } })),
+      ];
+
+      /** At rest: what is to do now, and the beds. */
+      function cover() {
+        if (!COVER) return;
+        const box = $('cover');
+        if (shared.beds.length === 0) {
+          box.replaceChildren(el('div', { className: 't-empty' }, el('strong', {}, T.emptyTitle), el('span', {}, T.emptyText)));
+          $('line').textContent = T.emptyTitle;
+          board.setNow([]).catch(() => {});
+          return;
+        }
+        const todo = [...dueTasks().map((t) => ({ sign: '📌', text: t.text, due: t.due })), ...doNow().map((h) => ({ sign: h.k.sign, text: h.text }))];
+        const list = el('ul', {});
+        const more = el('p', { className: 't-muted s', hidden: true });
+        const small = Math.max(
+          5,
+          Math.min(
+            13,
+            Math.floor(
+              ((innerWidth - 50) /
+                Math.max(
+                  1,
+                  sum(shared.beds, (b) => b.w),
+                )) *
+                0.8,
+            ),
+            Math.floor((innerHeight * 0.33) / Math.max(...shared.beds.map((b) => b.h))),
+          ),
+        );
+        box.replaceChildren(
+          el('p', { className: 't-lead' }, todo.length > 0 ? fill(T.thisMonth, { m: monthName(new Date().getMonth() + 1) }) : T.coverNone),
+          list,
+          more,
+          el(
+            'div',
+            { className: 'bedline' },
+            shared.beds.map((b) => plot(b, seasonNow(), small)),
+          ),
+        );
+        $('line').textContent = todo.length > 0 ? `${todo[0].text}${todo.length > 1 ? ` ${fill(T.coverMore, { n: todo.length - 1 })}` : ''}` : T.coverNone;
+        if (todo.length > 0)
+          board.fitRows(
+            list,
+            todo.slice(0, innerHeight > 260 ? 4 : 2),
+            (t) => el('li', { className: 't-row' }, el('span', { className: 'sign', 'aria-hidden': 'true' }, t.sign), el('span', { className: 'cut grow' }, t.text)),
+            (n) => {
+              const rest = n + Math.max(0, todo.length - (innerHeight > 260 ? 4 : 2));
+              more.hidden = rest === 0;
+              more.textContent = fill(T.coverMore, { n: rest });
+            },
+          );
+        const until = dateOf(plus(today(), 1));
+        board
+          .setNow(
+            openTasks()
+              .filter((t) => t.due && t.due <= today())
+              .slice(0, 3)
+              .map((t) => ({ text: cutTo(t.text, 78), until, due: t.due, done: { list: 'tasks', id: t.id, set: { done: '$today' } } })),
+          )
+          .catch((error) => console.error(error.message));
+      }
+      const cutTo = (text, n) => {
+        const c = [...text];
+        return c.length > n ? `${c.slice(0, n - 1).join('')}…` : text;
+      };
+
+      // ---- a made-up garden, in the language and the season of whoever looks
+      function sample() {
+        const y = seasonNow();
+        const now = today();
+        const de = lang === 'de';
+        const beds = [
+          { id: 'fence', name: T.bedNames[0], w: 4, h: 10, light: 'sun', note: de ? 'Im Herbst Laub untergehoben.' : 'Leaves dug in last autumn.' },
+          { id: 'raised', name: T.bedNames[1], w: 7, h: 3, light: 'sun' },
+          { id: 'glass', name: T.bedNames[2], w: 5, h: 6, light: 'glass' },
+        ];
+        const rows = [
+          // bed, plant, x, y, w, h, variety, sown, planted, cleared (month-day)
+          ['fence', 'courgette', 0, 0, 2, 2, 'Black Beauty', '04-20', '05-18', '10-12'],
+          ['fence', 'nasturtium', 2, 0, 2, 1, '', '05-05', '', '10-20'],
+          ['fence', 'bean', 0, 2, 4, 2, 'Purple Teepee', '05-16', '', '09-28'],
+          ['fence', 'beetroot', 2, 1, 2, 1, '', '04-28', '', '10-02'],
+          ['fence', 'carrot', 0, 4, 2, 3, 'Nantaise', '03-24', '', '09-30'],
+          ['fence', 'onion', 2, 4, 2, 3, '', '03-20', '03-20', '08-15'],
+          ['fence', 'potato', 0, 7, 4, 3, 'Linda', '', '04-22', '09-06'],
+          ['raised', 'lettuce', 0, 0, 2, 2, de ? 'Maikönig' : 'May King', '03-02', '04-08', '06-20'],
+          ['raised', 'radish', 2, 0, 2, 1, '', '03-18', '', '05-10'],
+          ['raised', 'spinach', 2, 1, 2, 2, '', '03-15', '', '05-30'],
+          ['raised', 'strawberry', 4, 0, 2, 3, 'Mieze Schindler', '', '03-30', ''],
+          ['raised', 'chives', 6, 0, 1, 1, '', '', '04-02', ''],
+          ['raised', 'parsley', 6, 1, 1, 1, '', '03-10', '05-02', ''],
+          ['raised', 'garlic', 6, 2, 1, 1, '', '', '03-01', '07-10'],
+          ['glass', 'tomato', 0, 0, 2, 4, de ? 'Ochsenherz' : 'Oxheart', '03-08', '05-10', '10-18'],
+          ['glass', 'basil', 2, 0, 1, 2, '', '04-02', '05-20', '10-01'],
+          ['glass', 'pepper', 3, 0, 2, 2, '', '02-20', '05-14', '10-18'],
+          ['glass', 'marigold', 2, 2, 1, 1, '', '03-28', '05-14', '10-18'],
+          ['glass', 'chilli', 3, 3, 2, 2, 'Jalapeño', '02-12', '05-14', '10-18'],
+        ];
+        const plan = (year, turned) =>
+          rows.map(([bed, p, x, y0, w, h, sort, sown, set, off], i) => {
+            const b = beds.find((v) => v.id === bed);
+            const when = (md) => (md && `${year}-${md}` <= now ? `${year}-${md}` : undefined);
+            // The year before had the same plants upside down in their beds, so that most of them moved.
+            return {
+              id: `${year}-${i}`,
+              bed,
+              plant: p,
+              year,
+              x: turned ? b.w - x - w : x,
+              y: turned ? b.h - y0 - h : y0,
+              w,
+              h,
+              sort,
+              sown: when(sown),
+              planted: when(set),
+              cleared: when(off),
+            };
+          });
+        const crops = [
+          ['radish', '04-28', 24, 'pcs'],
+          ['spinach', '05-12', 0.8],
+          ['lettuce', '05-24', 5, 'pcs'],
+          ['strawberry', '06-14', 2.4],
+          ['strawberry', '06-28', 1.6],
+          ['courgette', '07-06', 1.9],
+          ['courgette', '07-22', 3.4],
+          ['bean', '07-28', 1.2],
+          ['potato', '08-30', 14.5],
+          ['tomato', '08-02', 2.2],
+          ['tomato', '08-19', 5.6],
+          ['tomato', '09-10', 4.1],
+          ['carrot', '09-04', 3.8],
+          ['onion', '08-14', 4.2],
+          ['pepper', '09-02', 1.7],
+          ['beetroot', '09-20', 2.6],
+          ['garlic', '07-10', 18, 'pcs'],
+          ['chilli', '09-14', 40, 'pcs'],
+        ];
+        const harvest = [y - 2, y - 1, y]
+          .flatMap((year, j) =>
+            crops.map(([p, md, n, unit = 'kg'], i) => ({
+              id: `c${year}-${i}`,
+              plant: p,
+              date: `${year}-${md}`,
+              amount: unit === 'pcs' ? Math.round(n * (0.8 + 0.1 * j)) : Math.round(n * [0.7, 1, 1.1][j] * (1 + ((i * 7) % 5) / 20) * 10) / 10,
+              unit,
+            })),
+          )
+          .filter((c) => c.date <= now);
+        return {
+          name: de ? 'Unser Garten' : 'Our garden',
+          frost: '05-15',
+          beds,
+          plantings: [...plan(y - 1, true), ...plan(y, false)],
+          harvest,
+          tasks: [
+            { id: 't1', text: de ? 'Obstbaumschnitt mit Opa' : 'Prune the apple tree with Grandpa', due: plus(now, 2) },
+            { id: 't2', text: de ? 'Saatgut bestellen' : 'Order seeds', due: now },
+            { id: 't3', text: de ? 'Kompost umsetzen' : 'Turn the compost', due: plus(now, 9), bed: 'fence' },
+            { id: 't4', text: de ? 'Regentonne prüfen' : 'Check the rain barrel', due: plus(now, -6), done: plus(now, -5) },
+          ],
+          seeds: [
+            { id: 's1', plant: 'tomato', sort: de ? 'Ochsenherz' : 'Oxheart', until: y + 1, left: 'some' },
+            { id: 's2', plant: 'carrot', sort: 'Nantaise', until: y, left: 'full' },
+            { id: 's3', plant: 'bean', sort: 'Purple Teepee', until: y + 2, left: 'some' },
+            { id: 's4', plant: 'parsley', until: y - 2, left: 'some' },
+            { id: 's5', plant: 'radish', until: y + 1, left: 'last' },
+            { id: 's6', plant: 'chilli', sort: 'Jalapeño', until: y + 2, left: 'full' },
+          ],
+          own: [
+            {
+              id: 'own-dahlia',
+              name: de ? 'Omas Dahlien' : 'Grandma’s dahlias',
+              sign: '🌸',
+              kind: 'flower',
+              family: 'daisy',
+              gap: 50,
+              in: null,
+              out: null,
+              set: [5, 5],
+              crop: [7, 10],
+            },
+          ],
+          notes: {
+            tomato: de
+              ? 'Ochsenherz war 2 Wochen später als die Cocktailtomaten, aber viel besser im Geschmack.'
+              : 'Oxheart was two weeks behind the cherry tomatoes, and tasted far better.',
+          },
+        };
+      }
+
+      start({ shape, sample, areas, view, find, cover, first: { area: 'home' } });
+    </script>
+  </body>
+</html>
