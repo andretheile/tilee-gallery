@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "title": "Music studio",
+  "description": "Beats and notes on a grid, sounds made by hand, a mixer, and songs put together from patterns.",
+  "de": {
+    "title": "Musikstudio",
+    "description": "Schläge und Noten auf einem Raster, Klänge von Hand gemacht, ein Mischpult und Songs aus Mustern."
+  },
+  "size": { "w": 4, "h": 3 },
+  "dataVersion": 1
+}

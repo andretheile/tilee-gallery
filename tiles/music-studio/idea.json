@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 3 },
+  "tags": ["music", "drums", "synthesizer", "songs", "creative", "family", "fun", "shared"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Music studio",
+    "description": "Make songs on your board: beats and notes on a grid that only offers notes that fit, chords from a menu, drums and synthesizers whose every sound you turn by hand, a mixer with echo and room, and parts put together to a song. Start with a style or with nothing. All sound is made in the browser, nothing is loaded. Shared with edit rights, you write a song together. On a phone too."
+  },
+  "de": {
+    "title": "Musikstudio",
+    "description": "Mach Songs auf deinem Board: Schläge und Noten auf einem Raster, das nur passende Töne anbietet, Akkorde aus einem Menü, Schlagzeug und Synthesizer, deren Klang du von Hand drehst, ein Mischpult mit Echo und Raum und Teile, die ein Song werden. Beginn mit einem Stil oder mit nichts. Aller Klang entsteht im Browser, nichts wird geladen. Mit Recht zum Ändern geteilt, schreibt ihr zusammen einen Song. Auch auf dem Handy."
+  }
+}
