@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "title": "Strength training",
+  "description": "Programmes, a workout that runs along with sets and rests, a library of exercises, and progress.",
+  "de": {
+    "title": "Krafttraining",
+    "description": "Programme, ein Training, das mitläuft und Sätze und Pausen zählt, eine Übungssammlung und der Fortschritt."
+  },
+  "size": { "w": 4, "h": 3 },
+  "dataVersion": 1
+}

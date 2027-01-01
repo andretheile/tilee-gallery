@@ -1,0 +1,5003 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      /* ---- the frame every page of this app stands in: a side menu, a head with tabs, and one page */
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      p,
+      h1,
+      h2,
+      h3,
+      ul,
+      ol,
+      dl,
+      dd,
+      figure {
+        margin: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+        padding: 0;
+      }
+      :root[data-view='cover'] body {
+        padding: var(--board-gap, 16px);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      :root[data-view='open'] body {
+        overflow: hidden;
+      }
+      .cover {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .cover ul {
+        min-height: 0;
+        overflow: hidden;
+      } /* cut, so that board.fitRows sees when a row no longer fits */
+      .cut {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .s {
+        font-size: var(--t-s);
+      }
+      .xs {
+        font-size: var(--t-xs);
+      }
+      .line {
+        display: none;
+        flex: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @media (max-height: 100px) {
+        :root[data-view='cover'] body {
+          justify-content: center;
+          padding-top: 0;
+          padding-bottom: 0;
+        }
+        .line {
+          display: block;
+        }
+        .cover {
+          display: none;
+        }
+      }
+
+      .app {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        grid-template: minmax(0, 1fr) / 184px minmax(0, 1fr);
+      }
+      .side {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 12px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        background: color-mix(in srgb, var(--board-muted) 7%, var(--board-surface));
+      }
+      .side button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 32px;
+        padding: 5px 9px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .side button:hover,
+      .drawer button:hover {
+        background: color-mix(in srgb, var(--board-muted) 14%, transparent);
+      }
+      .side .area {
+        font-weight: 600;
+      }
+      .side .sub {
+        min-height: 28px;
+        padding-left: 34px;
+        color: var(--board-muted);
+      }
+      .side [aria-current='page'] {
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+        color: var(--board-fg);
+        font-weight: 600;
+      }
+      .side .n {
+        margin-left: auto;
+        font-size: var(--t-xs);
+        font-weight: 500;
+        color: var(--board-muted);
+      }
+      .side .finder {
+        margin-bottom: 8px;
+        border: 1px solid var(--board-border);
+        background: var(--board-surface);
+        color: var(--board-muted);
+      }
+      .side .finder kbd {
+        margin-left: auto;
+        font: inherit;
+        font-size: var(--t-xs);
+      }
+      .side .last {
+        margin-top: auto;
+        padding-top: 8px;
+      }
+      .icon {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .side .area .icon {
+        color: var(--board-accent);
+      }
+
+      .pane {
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .top {
+        flex: none;
+        padding: 12px 18px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .headline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 34px;
+      }
+      .trying {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 6px 6px 6px 12px;
+        border-radius: var(--t-radius);
+        background: color-mix(in srgb, var(--board-accent) 12%, var(--board-surface));
+      }
+      .headline h1 {
+        font-size: 19px;
+        line-height: 1.2;
+        font-weight: 660;
+      }
+      .choose {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        max-width: 100%;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        text-align: left;
+      }
+      .choose .icon {
+        width: 16px;
+        height: 16px;
+        color: var(--board-muted);
+      }
+      .crumb {
+        border: 0;
+        padding: 4px 0;
+        background: none;
+        cursor: pointer;
+        color: var(--board-muted);
+        white-space: nowrap;
+        font-size: 15px;
+      }
+      .crumb:hover {
+        color: var(--board-fg);
+      }
+      .crumb + .sep {
+        color: var(--board-muted);
+      }
+      .round {
+        flex: none;
+        position: relative;
+        display: inline-grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--t-pill);
+        background: none;
+        cursor: pointer;
+      }
+      .round:hover {
+        background: color-mix(in srgb, var(--board-muted) 14%, transparent);
+      }
+      .round:disabled {
+        opacity: 0.35;
+        cursor: default;
+        background: none;
+      }
+      .narrow {
+        display: none;
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        border-bottom: 1px solid var(--board-border);
+        margin: 0 -18px;
+        padding: 0 18px;
+      }
+      .tabs button {
+        flex: none;
+        padding: 7px 11px 8px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        background: none;
+        cursor: pointer;
+        color: var(--board-muted);
+        white-space: nowrap;
+        font-weight: 600;
+      }
+      .tabs button:hover {
+        color: var(--board-fg);
+      }
+      .tabs [aria-selected='true'] {
+        color: var(--board-fg);
+        border-color: var(--board-accent);
+      }
+      .subtabs {
+        align-self: flex-start;
+        max-width: 100%;
+        display: flex;
+        gap: 2px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 3px;
+        border-radius: var(--t-pill);
+        background: color-mix(in srgb, var(--board-muted) 12%, var(--board-surface));
+      }
+      .subtabs button {
+        flex: none;
+        padding: 4px 12px;
+        border: 0;
+        border-radius: var(--t-pill);
+        background: none;
+        cursor: pointer;
+        white-space: nowrap;
+        font-weight: 600;
+        font-size: var(--t-s);
+      }
+      .subtabs [aria-selected='true'] {
+        background: var(--board-surface);
+        box-shadow: 0 1px 3px color-mix(in srgb, var(--board-fg) 22%, transparent);
+      }
+      .main {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        padding: 14px 18px 28px;
+        outline: none;
+      }
+      .page {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        max-width: 1080px;
+      }
+      .foot {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 18px;
+        border-top: 1px solid var(--board-border);
+      }
+      .main.whole {
+        padding: 0;
+        overflow: hidden;
+      }
+      .main.whole .page {
+        height: 100%;
+        max-width: none;
+        gap: 0;
+      }
+
+      /* ---- parts */
+      h2 {
+        font-size: 14px;
+        font-weight: 660;
+      }
+      .sect {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .sect > .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 28px;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .t-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .t-button .icon {
+        width: 16px;
+        height: 16px;
+        margin-left: -3px;
+      }
+      .link {
+        border: 0;
+        padding: 2px 0;
+        background: none;
+        cursor: pointer;
+        color: var(--board-accent);
+        font-weight: 600;
+        text-align: left;
+      }
+      .rows {
+        display: flex;
+        flex-direction: column;
+      }
+      .rows > li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 42px;
+      }
+      .rows > li + li {
+        border-top: 1px solid var(--board-border);
+      }
+      .rows .hit {
+        flex: 1;
+        min-width: 0;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+        border: 0;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .rows .hit:hover .name {
+        color: var(--board-accent);
+      }
+      .rows .two {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .name {
+        font-weight: 560;
+      }
+      .end {
+        flex: none;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        padding: 3px 10px;
+        border: 1px solid var(--board-border);
+        border-radius: var(--t-pill);
+        background: var(--board-surface);
+        cursor: pointer;
+        font-size: var(--t-s);
+        font-weight: 560;
+        white-space: nowrap;
+      }
+      .chip:hover {
+        border-color: var(--board-accent);
+      }
+      .chip[aria-pressed='true'] {
+        border-color: var(--board-accent);
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+      }
+      .figs {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+        gap: 12px 18px;
+      }
+      .figs div {
+        display: flex;
+        flex-direction: column;
+      }
+      .figs b {
+        font-size: 24px;
+        line-height: 1.15;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .figs span {
+        color: var(--board-muted);
+        font-size: var(--t-s);
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
+        gap: 7px 16px;
+      }
+      .facts dt {
+        color: var(--board-muted);
+      }
+      .none {
+        color: var(--board-muted);
+        padding: 4px 0;
+      }
+      .prose {
+        max-width: 62ch;
+        line-height: 1.55;
+        overflow-wrap: break-word;
+        white-space: pre-line;
+      }
+
+      /* ---- menus, with submenus */
+      .menu {
+        position: fixed;
+        z-index: 30;
+        min-width: 178px;
+        max-width: 290px;
+        max-height: calc(100vh - 16px);
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid var(--board-border);
+        border-radius: calc(var(--board-radius, 14px) * 0.7);
+        background: var(--board-surface);
+        box-shadow: var(--board-shadow);
+      }
+      .menu [role^='menuitem'] {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 32px;
+        padding: 5px 9px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .menu [role^='menuitem']:is(:focus, [aria-expanded='true']) {
+        outline: none;
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+      }
+      .menu [role^='menuitem']:focus-visible {
+        outline: 2px solid var(--board-accent);
+        outline-offset: -2px;
+      }
+      .menu .danger {
+        color: var(--board-danger);
+      }
+      .menu .hint {
+        margin-left: auto;
+        padding-left: 12px;
+        color: var(--board-muted);
+        font-size: var(--t-s);
+        white-space: nowrap;
+      }
+      .menu .into {
+        margin-left: auto;
+        color: var(--board-muted);
+      }
+      .menu .into .icon,
+      .menu .up .icon {
+        width: 14px;
+        height: 14px;
+        display: block;
+      }
+      .menu hr {
+        height: 1px;
+        margin: 5px 9px;
+        border: 0;
+        background: var(--board-border);
+      }
+      .menu .title {
+        padding: 5px 9px;
+        color: var(--board-muted);
+        font-size: var(--t-s);
+      }
+      .menu .tick {
+        flex: none;
+        width: 16px;
+        color: var(--board-accent);
+      }
+      .menu .tick .icon {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+      .menu .emoji {
+        flex: none;
+        width: 20px;
+        text-align: center;
+      }
+      .menu [aria-disabled='true'] {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .veil {
+        position: fixed;
+        inset: 0;
+        z-index: 29;
+      }
+
+      /* ---- windows */
+      dialog {
+        width: min(480px, calc(100vw - 24px));
+        max-width: none;
+        max-height: calc(100dvh - 24px);
+        padding: 0;
+        border: 1px solid var(--board-border);
+        border-radius: var(--board-radius, 14px);
+        background: var(--board-surface);
+        color: var(--board-fg);
+        box-shadow: var(--board-shadow);
+      }
+      dialog[open] {
+        display: flex;
+        flex-direction: column;
+      }
+      dialog.wide {
+        width: min(720px, calc(100vw - 24px));
+      }
+      dialog::backdrop {
+        background: color-mix(in srgb, var(--board-muted) 45%, transparent);
+      }
+      dialog > header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 10px 4px 18px;
+      }
+      dialog > header h2 {
+        font-size: 16px;
+      }
+      dialog > .body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 8px 18px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      dialog > footer {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 10px 18px 14px;
+      }
+      dialog > footer .left {
+        margin-right: auto;
+        color: var(--board-danger);
+      }
+      .form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px 12px;
+      }
+      .form label,
+      .form .field {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .form .half {
+        grid-column: span 1;
+      }
+      .form .lab {
+        font-size: var(--t-s);
+        color: var(--board-muted);
+        font-weight: 560;
+      }
+      .form textarea {
+        min-height: 78px;
+        resize: vertical;
+      }
+      .form .check {
+        flex-direction: row;
+        align-items: center;
+        gap: 9px;
+      }
+      .form input[type='checkbox'] {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: var(--board-accent);
+      }
+      .t-field[aria-invalid='true'] {
+        border-color: var(--board-danger);
+      }
+      .drawer {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .hits {
+        display: flex;
+        flex-direction: column;
+      }
+      .hits button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        padding: 5px 8px;
+        border: 0;
+        border-radius: var(--t-radius);
+        background: none;
+        text-align: left;
+        cursor: pointer;
+      }
+      .hits button:is(:hover, [aria-selected='true']) {
+        background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+      }
+
+      .toast {
+        position: fixed;
+        z-index: 40;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        max-width: calc(100vw - 24px);
+        padding: 9px 16px;
+        border-radius: var(--t-pill);
+        background: var(--board-fg);
+        color: var(--board-surface);
+        box-shadow: var(--board-shadow);
+      }
+      .toast button {
+        border: 0;
+        padding: 4px 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        white-space: nowrap;
+      }
+
+      /* ---- a narrow frame, such as a phone: the side menu becomes a row of areas and a row of what is in one */
+      @media (max-width: 599px) {
+        .app {
+          grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+        }
+        .side {
+          flex-direction: row;
+          overflow: hidden;
+          padding: 4px 6px;
+          gap: 2px;
+          border-bottom: 1px solid var(--board-border);
+        }
+        .side .sub,
+        .side .finder,
+        .side .last,
+        .side .n {
+          display: none;
+        }
+        .side .area {
+          flex: 1 1 0;
+          min-width: 0;
+          flex-direction: column;
+          justify-content: center;
+          gap: 2px;
+          min-height: 48px;
+          padding: 4px 2px;
+          font-size: var(--t-xs);
+          text-align: center;
+        }
+        .side .area span {
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .side .area[data-on='true'] {
+          background: color-mix(in srgb, var(--board-accent) 15%, var(--board-surface));
+        }
+        .top {
+          padding: 8px 14px 0;
+        }
+        .narrow {
+          display: inline-grid;
+        }
+        .tabs {
+          margin: 0 -14px;
+          padding: 0 14px;
+        }
+        .main {
+          padding: 12px 14px 24px;
+        }
+        .headline h1 {
+          font-size: 18px;
+        }
+        .menu.low {
+          left: 8px !important;
+          right: 8px;
+          bottom: 8px;
+          top: auto !important;
+          max-width: none;
+          max-height: 72vh;
+        }
+        .veil.dim {
+          background: color-mix(in srgb, var(--board-muted) 45%, transparent);
+        }
+        dialog {
+          margin-top: 12px;
+        }
+      }
+      @media (max-width: 599px) and (max-height: 430px) {
+        .side {
+          display: none;
+        }
+      }
+      @media (min-width: 1000px) {
+        .app {
+          grid-template-columns: 220px minmax(0, 1fr);
+        }
+        .top {
+          padding: 16px 28px 0;
+        }
+        .tabs {
+          margin: 0 -28px;
+          padding: 0 28px;
+        }
+        .main {
+          padding: 18px 28px 40px;
+        }
+      }
+      @media (pointer: coarse) {
+        .side button,
+        .menu [role^='menuitem'],
+        .side .sub,
+        .drawer button {
+          min-height: 44px;
+        }
+        .round {
+          width: 44px;
+          height: 44px;
+          margin: -4px;
+        }
+        .tabs button {
+          min-height: 44px;
+        }
+        .subtabs button {
+          min-height: 38px;
+          position: relative;
+        }
+        .subtabs button::after {
+          content: '';
+          position: absolute;
+          inset: -3px 0;
+        }
+        .chip,
+        .crumb,
+        .link,
+        .toast button {
+          min-height: 44px;
+        }
+        .chip {
+          padding: 3px 14px;
+        }
+        .rows > li,
+        .hits button {
+          min-height: 48px;
+        }
+        .form .check {
+          min-height: 44px;
+        }
+      }
+
+      /* ---- what only this app has */
+      .man {
+        display: block;
+        width: 100%;
+        max-width: 250px;
+        height: auto;
+      }
+      .man .skin {
+        fill: none;
+        stroke: color-mix(in srgb, var(--board-muted) 16%, var(--board-surface));
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .man .solid {
+        fill: color-mix(in srgb, var(--board-muted) 16%, var(--board-surface));
+      }
+      .man .m {
+        fill: color-mix(in srgb, var(--board-muted) 27%, var(--board-surface));
+      }
+      .man .m[style] {
+        fill: color-mix(in srgb, var(--board-danger) var(--heat), color-mix(in srgb, var(--board-muted) 22%, var(--board-surface)));
+      }
+      .man .m[data-on] {
+        cursor: pointer;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(150px, 230px);
+        gap: 22px;
+        align-items: start;
+      }
+      .days {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .days div {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 8px 2px;
+        border-radius: var(--t-radius);
+        background: color-mix(in srgb, var(--board-muted) 8%, var(--board-surface));
+        font-size: var(--t-s);
+      }
+      .days .done {
+        background: color-mix(in srgb, var(--board-success) 24%, var(--board-surface));
+        font-weight: 650;
+      }
+      .days .now {
+        box-shadow: inset 0 0 0 2px var(--board-accent);
+      }
+      .nextup {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px 16px;
+        border-radius: var(--board-radius, 14px);
+        background: color-mix(in srgb, var(--board-accent) 9%, var(--board-surface));
+      }
+      .nextup li {
+        display: flex;
+        gap: 10px;
+        padding: 3px 0;
+      }
+      .nextup .grow {
+        font-weight: 560;
+      }
+
+      .sets {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 46px;
+        gap: 8px;
+        align-items: center;
+        max-width: 520px;
+      }
+      .sets .label {
+        color: var(--board-muted);
+        font-size: var(--t-s);
+        text-align: center;
+      }
+      .sets .no {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border: 0;
+        border-radius: 99px;
+        background: color-mix(in srgb, var(--board-muted) 13%, var(--board-surface));
+        font-weight: 650;
+        cursor: pointer;
+      }
+      .sets .no.warm {
+        background: color-mix(in srgb, var(--board-warning) 22%, var(--board-surface));
+      }
+      .stepper {
+        display: flex;
+        border: 1px solid var(--board-border);
+        border-radius: var(--t-radius);
+        overflow: hidden;
+        background: var(--board-surface);
+      }
+      .stepper button {
+        flex: 0 0 38px;
+        min-height: 42px;
+        padding: 0;
+        border: 0;
+        background: color-mix(in srgb, var(--board-muted) 8%, var(--board-surface));
+        font-size: 18px;
+        cursor: pointer;
+      }
+      .stepper input {
+        flex: 1;
+        min-width: 0;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: 17px;
+        font-weight: 650;
+        text-align: center;
+      }
+      .stepper input:focus {
+        outline: none;
+      }
+      .stepper:focus-within {
+        border-color: var(--board-accent);
+        box-shadow: 0 0 0 1px var(--board-accent);
+      }
+      .ok {
+        width: 46px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border: 2px solid var(--board-border);
+        border-radius: var(--t-radius);
+        background: none;
+        cursor: pointer;
+      }
+      .ok .icon {
+        width: 22px;
+        height: 22px;
+        stroke-width: 2.4;
+        opacity: 0.35;
+      }
+      .ok[aria-checked='true'] {
+        border-color: var(--board-success);
+        background: var(--board-success);
+        color: var(--board-surface);
+      }
+      .ok[aria-checked='true'] .icon {
+        opacity: 1;
+      }
+      .isdone .stepper {
+        opacity: 0.62;
+      }
+      .barpic {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .barpic svg {
+        width: 170px;
+        height: 44px;
+        flex: none;
+      }
+      .barpic rect {
+        fill: color-mix(in srgb, var(--tint, var(--board-muted)) 62%, var(--board-surface));
+      }
+      .timer {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .timer b {
+        font-size: 20px;
+        min-width: 52px;
+        font-variant-numeric: tabular-nums;
+      }
+      .timer .t-meter {
+        flex: 1;
+      }
+      .over b {
+        color: var(--board-success);
+      }
+
+      .chart {
+        display: block;
+        width: 100%;
+        overflow: visible;
+      }
+      .chart text {
+        fill: var(--board-muted);
+        font-size: 11px;
+      }
+      .chart .rule {
+        stroke: var(--board-border);
+      }
+      .chart .goal {
+        stroke: var(--board-success);
+        stroke-dasharray: 5 4;
+      }
+      .chart .gtext {
+        fill: var(--board-success);
+        font-weight: 600;
+      }
+      .chart .run {
+        fill: none;
+        stroke: var(--board-accent);
+        stroke-width: 2.4;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      .chart .area {
+        fill: color-mix(in srgb, var(--board-accent) 11%, transparent);
+      }
+      .chart .soft {
+        fill: color-mix(in srgb, var(--board-accent) 45%, var(--board-surface));
+      }
+      .chart .dot {
+        fill: var(--board-accent);
+      }
+      .chart .col {
+        fill: color-mix(in srgb, var(--board-accent) 62%, var(--board-surface));
+      }
+      .heat {
+        display: grid;
+        grid-template-rows: repeat(7, 1fr);
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 2px;
+      }
+      .heat i {
+        aspect-ratio: 1;
+        border-radius: 2px;
+        background: color-mix(in srgb, var(--board-muted) 11%, var(--board-surface));
+      }
+      .heat .d {
+        background: color-mix(in srgb, var(--board-success) var(--heat), var(--board-surface));
+      }
+      .heat .off {
+        background: none;
+      }
+      .bars {
+        display: grid;
+        grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto;
+        gap: 7px 12px;
+        align-items: center;
+      }
+      .grid {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .grid th {
+        color: var(--board-muted);
+        font-weight: 560;
+        font-size: var(--t-s);
+      }
+      .grid :is(th, td) {
+        padding: 7px 6px;
+        text-align: right;
+        border-bottom: 1px solid var(--board-border);
+      }
+      .grid :is(th, td):first-child {
+        text-align: left;
+        padding-left: 0;
+      }
+      .cover .week {
+        flex: none;
+        display: flex;
+        gap: 5px;
+        margin-top: auto;
+      }
+      .cover .week i {
+        flex: 1;
+        height: 7px;
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--board-muted) 20%, var(--board-surface));
+      }
+      .cover .week .done {
+        background: var(--board-success);
+      }
+      .cover .week .now {
+        box-shadow:
+          0 0 0 2px var(--board-surface),
+          0 0 0 3px var(--board-accent);
+      }
+      @media (max-width: 599px) {
+        .split {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .split .man {
+          margin: 0 auto;
+        }
+        .foot {
+          padding: 6px 12px;
+        }
+        .sets {
+          gap: 7px;
+          grid-template-columns: 30px minmax(0, 1.25fr) minmax(0, 1fr) 44px;
+        }
+        .sets .no {
+          width: 30px;
+        }
+        .ok {
+          width: 44px;
+        }
+        .stepper input {
+          font-size: 16px;
+        }
+        .sideways {
+          overflow-x: auto;
+        }
+      }
+      @media (pointer: coarse) {
+        .stepper button {
+          flex-basis: 36px;
+          min-height: 46px;
+        }
+        .ok {
+          height: 46px;
+        }
+        .sets .no {
+          height: 44px;
+          border-radius: var(--t-radius);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <p class="line" id="line"></p>
+    <div class="cover t-cover" id="cover"></div>
+    <div class="app t-detail">
+      <nav class="side" id="side"></nav>
+      <div class="pane">
+        <header class="top" id="top"></header>
+        <main class="main" id="main" tabindex="-1"></main>
+        <footer class="foot" id="foot" hidden></footer>
+      </div>
+    </div>
+
+    <script>
+      // Strength training: programmes of weeks and days, a workout that runs along, a library of exercises, and what became of it all.
+      //
+      // Data (dataVersion 1):
+      // { "programmes": [ { "id", "name", "wave": "even" | "up" | "block" (how the weeks differ, WAVES below),
+      //                     "days": [ { "id", "name", "items": [ { "id", "ex": exercise id, "sets": number, "reps": number, "rest"?: seconds } ] } ] } ],
+      //   "active"?: programme id, "start"?: YYYY-MM-DD (the first day of its first week),
+      //   "sessions":   [ { "id", "date": YYYY-MM-DD, "min"?: minutes, "prog"?: programme id, "day"?: day id, "name": string, "note"?: string, "feel"?: 1 to 5,
+      //                     "items": [ { "ex", "sets": [ [weight, reps, effort 6 to 10 or 0, 1 for a warm-up] ] } ] } ],
+      //   "live"?:      { "at": ISO time it began, "restEnds"?: ISO time, "restAll"?: seconds, "prog"?, "day"?, "name", "items": [ { "ex", "reps", "rest", "sets": [ { "w", "r", "e"?, "warm"?, "done"? } ] } ] },
+      //   "body":       [ { "id", "date", "kg": number } ], "own": [ { "id", "name", "main": as in MUSCLES, "gear": as in GEAR, "kind": "weight" | "body" | "time", "note"?: string } ],
+      //   "goals":      { exercise id: weight to lift once }, "bar"?: weight of the bar, "beep"?: false for silence }
+      // Weights are in kilograms. For "time" the reps are seconds; for "body" the weight is what is added to one's own.
+      // { "example": true } alone shows made-up training, which the page makes itself.
+      //
+      // For the assistant: from "squats 3 times 5 at 100 today", add to "sessions" (find the exercise's id in EXERCISES below) or to the one of today.
+
+      // ================================================================ the frame: areas, pages, menus, windows
+      // Nothing below knows what this app is about; the app itself begins at "THE APP".
+      if (!document.documentElement.dataset.view) document.documentElement.dataset.view = innerHeight < 420 ? 'cover' : 'open';
+      const COVER = document.documentElement.dataset.view === 'cover';
+      const lang = /^de\b/i.test(board.lang || navigator.language || '') ? 'de' : 'en';
+      const LOCALE = board.locale || (/^(de|en)\b/i.test(navigator.language || '') ? navigator.language : lang);
+      document.documentElement.lang = lang;
+      const FRAME_WORDS = {
+        en: {
+          back: 'Back',
+          more: 'More',
+          find: 'Search',
+          findIn: 'Search in everything',
+          noHit: 'Nothing found',
+          undo: 'Undo',
+          save: 'Save',
+          cancel: 'Cancel',
+          close: 'Close',
+          remove: 'Delete',
+          add: 'Add',
+          menu: 'Menu',
+          needed: 'Please fill this in',
+          failed: 'Could not save: {reason}',
+          off: 'You can look here, but not change anything.',
+          today: 'today',
+          tomorrow: 'tomorrow',
+          yesterday: 'yesterday',
+          inDays: 'in {n} days',
+          daysAgo: '{n} days ago',
+          example: 'Made-up data',
+          trying: 'Made-up data to look around in. Nothing here is kept.',
+          begin: 'Begin your own',
+        },
+        de: {
+          back: 'Zurück',
+          more: 'Mehr',
+          find: 'Suchen',
+          findIn: 'Alles durchsuchen',
+          noHit: 'Nichts gefunden',
+          undo: 'Rückgängig',
+          save: 'Speichern',
+          cancel: 'Abbrechen',
+          close: 'Schließen',
+          remove: 'Löschen',
+          add: 'Hinzufügen',
+          menu: 'Menü',
+          needed: 'Bitte ausfüllen',
+          failed: 'Nicht gespeichert: {reason}',
+          off: 'Hier kannst du schauen, aber nichts ändern.',
+          today: 'heute',
+          tomorrow: 'morgen',
+          yesterday: 'gestern',
+          inDays: 'in {n} Tagen',
+          daysAgo: 'vor {n} Tagen',
+          example: 'Erfundene Daten',
+          trying: 'Erfundene Daten zum Umsehen. Nichts davon wird gespeichert.',
+          begin: 'Eigenes beginnen',
+        },
+      };
+      const F = FRAME_WORDS[lang];
+      const $ = (id) => document.getElementById(id);
+      const fill = (text, values = {}) => String(text).replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+      const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const asList = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
+      const num = (v, or = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
+      const str = (v) => (typeof v === 'string' ? v : '');
+      const low = (v) => str(v).toLocaleLowerCase(LOCALE).normalize('NFD').replace(/\p{M}/gu, '');
+      const sum = (list, of) => list.reduce((all, x) => all + of(x), 0);
+      const byKey = (list, of) => list.reduce((map, x) => map.set(of(x), [...(map.get(of(x)) ?? []), x]), new Map());
+
+      /** An element with its properties and children; text always as text, never as HTML. */
+      function el(tag, props, ...kids) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(props || {})) {
+          if (v === undefined || v === null) continue;
+          if (/^on[a-z]+$/.test(k)) node.addEventListener(k.slice(2), v);
+          else if (k === 'style') node.style.cssText = v;
+          else if (k in node && k !== 'list') node[k] = v;
+          else node.setAttribute(k, v);
+        }
+        node.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false && x !== ''));
+        return node;
+      }
+      function svg(tag, props, ...kids) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(props || {})) {
+          if (v === undefined || v === null) continue;
+          if (/^on[a-z]+$/.test(k)) node.addEventListener(k.slice(2), v);
+          else node.setAttribute(k, v);
+        }
+        node.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false));
+        return node;
+      }
+      const ICONS = {
+        back: 'M15 5l-7 7 7 7',
+        down: 'M6 9l6 6 6-6',
+        into: 'M9 5l7 7-7 7',
+        more: 'M5 12h.01M12 12h.01M19 12h.01',
+        plus: 'M12 5v14M5 12h14',
+        find: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5',
+        check: 'M5 12.5l4.5 4.5L19 7',
+        x: 'M6 6l12 12M18 6L6 18',
+        trash: 'M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13',
+        edit: 'M4 20l1-4L16 5l3 3L8 19z',
+        undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+        redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+        gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+        home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+        cal: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4',
+        list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+        chart: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
+      };
+      const icon = (name) =>
+        svg(
+          'svg',
+          { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+          svg('path', { d: ICONS[name] || '', ...(name === 'more' ? { 'stroke-width': 3 } : {}) }),
+        );
+      const button = (text, onclick, { ico, primary, key, ...more } = {}) =>
+        el('button', { type: 'button', className: `t-button${primary ? ' t-primary' : ''}`, 'data-k': key ?? `b:${text}`, onclick, ...more }, ico && icon(ico), text);
+      const round = (ico, label, onclick, more = {}) =>
+        el('button', { type: 'button', className: 'round', title: label, 'aria-label': label, 'data-k': `r:${label}`, onclick, ...more }, icon(ico));
+      const link = (text, onclick, more = {}) => el('button', { type: 'button', className: 'link', 'data-k': `l:${text}`, onclick, ...more }, text);
+      const chip = (text, on, onclick, more = {}) =>
+        el('button', { type: 'button', className: 'chip', 'aria-pressed': String(Boolean(on)), 'data-k': `c:${text}`, onclick, ...more }, text);
+      const sect = (title, kids, ...tools) =>
+        el(
+          'section',
+          { className: 'sect' },
+          (title || tools.length > 0) && el('div', { className: 'head' }, title && el('h2', { className: 'grow' }, title), tools),
+          kids,
+        );
+      const none = (text, ...more) => el('div', { className: 'none' }, el('p', {}, text), more);
+      const figs = (list) =>
+        el(
+          'div',
+          { className: 'figs' },
+          list.filter(Boolean).map(([value, words]) => el('div', {}, el('b', {}, value), el('span', {}, words))),
+        );
+      const facts = (list) =>
+        el(
+          'dl',
+          { className: 'facts' },
+          list.filter((f) => f && f[1]).map(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]),
+        );
+      /** A row that opens something: a sign, a name with a second line, and what stands at its end. */
+      const row = ({ sign, name, sub, end, on, key, before, after }) =>
+        el(
+          'li',
+          {},
+          before,
+          el(
+            'button',
+            { type: 'button', className: 'hit', onclick: on, 'data-k': `row:${key ?? name}`, disabled: !on },
+            sign,
+            el('span', { className: 'two' }, el('span', { className: 'name cut' }, name), sub && el('span', { className: 's t-muted cut' }, sub)),
+            end && el('span', { className: 'end' }, end),
+          ),
+          after,
+        );
+      const tick = (on, label, onclick) =>
+        el('button', {
+          type: 'button',
+          className: 't-check',
+          role: 'checkbox',
+          'aria-checked': String(Boolean(on)),
+          'aria-label': label,
+          'data-k': `t:${label}`,
+          disabled: board.readOnly,
+          onclick,
+        });
+
+      // ---- days: YYYY-MM-DD of the person looking
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = () => iso(new Date());
+      const dateOf = (day) => {
+        const [y, m, d] = day.split('-').map(Number);
+        return new Date(y, m - 1, d || 1);
+      };
+      const plus = (day, n) => {
+        const d = dateOf(day);
+        d.setDate(d.getDate() + n);
+        return iso(d);
+      };
+      const between = (a, b) => Math.round((dateOf(b) - dateOf(a)) / 864e5);
+      const monthOf = (day) => Number(day.slice(5, 7));
+      const isDay = (v) => /^\d{4}-\d\d-\d\d$/.test(str(v)) && iso(dateOf(v)) === v;
+      const fmtDay = (day, form = { day: 'numeric', month: 'short' }) => new Intl.DateTimeFormat(LOCALE, form).format(dateOf(day));
+      const fmtFull = (day) => fmtDay(day, { day: 'numeric', month: 'long', year: 'numeric' });
+      const fmtNum = (n, digits = 1) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: digits }).format(n);
+      const monthName = (m, form = 'long') => new Intl.DateTimeFormat(LOCALE, { month: form }).format(new Date(2026, m - 1, 1));
+      function near(day) {
+        const n = between(today(), day);
+        return n === 0
+          ? F.today
+          : n === 1
+            ? F.tomorrow
+            : n === -1
+              ? F.yesterday
+              : n > 0 && n < 15
+                ? fill(F.inDays, { n })
+                : n < 0 && n > -15
+                  ? fill(F.daysAgo, { n: -n })
+                  : fmtDay(day, dateOf(day).getFullYear() === new Date().getFullYear() ? undefined : { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+
+      // ---- where the person is. The board's address knows only the tile, so the way back is kept here.
+      let at = { area: '' };
+      const trail = [];
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      function go(to, { replace } = {}) {
+        closeMenus();
+        if (same(to, at)) return render();
+        if (!replace) trail.push({ at, y: $('main').scrollTop });
+        if (trail.length > 60) trail.shift();
+        at = to;
+        render();
+        $('main').scrollTop = 0;
+      }
+      function back() {
+        const last = trail.pop();
+        if (!last) return;
+        at = last.at;
+        render();
+        $('main').scrollTop = last.y;
+      }
+      /** Another tab of the same page: no step of its own on the way back. */
+      const turn = (more) => {
+        closeMenus();
+        at = { ...at, ...more };
+        render();
+      };
+
+      // ---- drawing: the page is made anew, and the keyboard and the place in the page stay where they were
+      let AREAS = () => [];
+      let VIEW = () => ({ title: '', body: [] });
+      function tabList(list, on, pick, className, label) {
+        const box = el('div', { className, role: 'tablist', 'aria-label': label });
+        list.forEach((t, i) =>
+          box.append(
+            el(
+              'button',
+              {
+                type: 'button',
+                role: 'tab',
+                'aria-selected': String(t.id === on),
+                tabIndex: t.id === on ? 0 : -1,
+                'data-k': `${className}:${t.id}`,
+                onclick: () => pick(t.id),
+                onkeydown: (e) => {
+                  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+                  if (!step) return;
+                  e.preventDefault();
+                  const next = list[(i + step + list.length) % list.length];
+                  pick(next.id);
+                  document.querySelector(`[data-k="${CSS.escape(`${className}:${next.id}`)}"]`)?.focus();
+                },
+              },
+              t.label,
+              t.n ? el('span', { className: 't-muted xs' }, ` ${t.n}`) : null,
+            ),
+          ),
+        );
+        return box;
+      }
+      function drawSide() {
+        const side = $('side');
+        const y = side.scrollTop;
+        side.replaceChildren(
+          el('button', { type: 'button', className: 'finder', 'data-k': 'find', onclick: openFinder }, icon('find'), F.find, el('kbd', {}, '/')),
+          ...AREAS().flatMap((a) => {
+            const on = at.area === a.id;
+            const subs = on ? (a.subs?.() ?? []) : [];
+            const here = on && !subs.some((s) => s.id === at.sub);
+            return [
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'area',
+                  'data-k': `a:${a.id}`,
+                  'data-on': String(on),
+                  'aria-current': here ? 'page' : null,
+                  'aria-expanded': a.subs ? String(on) : null,
+                  onclick: () => go({ area: a.id, ...(a.first?.() ?? {}) }),
+                },
+                icon(a.icon),
+                el('span', {}, a.label),
+                a.n ? el('span', { className: 'n' }, String(a.n)) : null,
+              ),
+              ...subs.map((s) =>
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'sub',
+                    'data-k': `s:${a.id}:${s.id}`,
+                    'aria-current': s.id === at.sub ? 'page' : null,
+                    onclick: () => (s.on ? s.on() : go({ area: a.id, sub: s.id })),
+                  },
+                  el('span', { className: 'cut' }, s.label),
+                  s.n ? el('span', { className: 'n' }, String(s.n)) : null,
+                ),
+              ),
+            ];
+          }),
+          ...(shared.example ? [el('p', { className: 'last xs t-muted' }, F.example)] : []),
+        );
+        side.scrollTop = y;
+      }
+      function render() {
+        if (COVER) return;
+        const kept = document.activeElement?.closest?.('.app') ? document.activeElement : null;
+        const keptKey = kept?.dataset.k;
+        const typed =
+          kept && /^(INPUT|TEXTAREA)$/.test(kept.tagName) && kept.type !== 'checkbox' && kept.type !== 'range'
+            ? { v: kept.value, a: kept.selectionStart, b: kept.selectionEnd }
+            : null;
+        const y = $('main').scrollTop;
+        const view = VIEW(at) ?? { title: '', body: [] };
+        drawSide();
+        const area = AREAS().find((a) => a.id === at.area);
+        const subs = area?.subs?.() ?? [];
+        const narrow = innerWidth < 600;
+        // On a narrow frame the second level is a row of tabs, unless the page is deeper than that.
+        // A page with tabs of its own has its title for that: pressed, it lists what stands beside it.
+        const beside = narrow && subs.length > 1 && subs.some((s) => s.id === at.sub) && !view.deep;
+        const toSub = (s) => (s.on ? s.on() : go({ area: area.id, sub: s.id }, { replace: true }));
+        const subRow = beside && !view.tabs ? tabList(subs, at.sub, (id) => toSub(subs.find((x) => x.id === id)), 'tabs', area.label) : null;
+        const title =
+          beside && view.tabs
+            ? el(
+                'h1',
+                { className: 'grow' },
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'choose',
+                    'aria-haspopup': 'menu',
+                    'data-k': 'choose',
+                    onclick: (e) =>
+                      openMenu(
+                        e.currentTarget,
+                        subs.map((s) => ({ label: s.label, checked: s.id === at.sub, on: () => toSub(s) })),
+                      ),
+                  },
+                  el('span', { className: 'cut' }, view.title),
+                  icon('down'),
+                ),
+              )
+            : el('h1', { className: 'grow cut' }, view.title);
+        $('top').replaceChildren(
+          ...[
+            trying && el('div', { className: 'trying' }, el('span', { className: 'grow s' }, F.trying), button(F.begin, beginOwn)),
+            el(
+              'div',
+              { className: 'headline' },
+              trail.length > 0 && (view.deep || view.crumbs) ? round('back', F.back, back) : null,
+              !narrow &&
+                view.crumbs?.map((c) => [
+                  el('button', { type: 'button', className: 'crumb', 'data-k': `cr:${c.label}`, onclick: () => go(c.to) }, c.label),
+                  el('span', { className: 'sep', 'aria-hidden': 'true' }, '/'),
+                ]),
+              title,
+              view.actions,
+              view.menu && !board.readOnly && round('more', F.more, (e) => openMenu(e.currentTarget, view.menu())),
+              el('button', { type: 'button', className: 'round narrow', title: F.find, 'aria-label': F.find, 'data-k': 'find2', onclick: openFinder }, icon('find')),
+            ),
+            subRow,
+            view.tabs && tabList(view.tabs, view.tab, (id) => turn({ tab: id, part: undefined }), 'tabs', view.title),
+            view.parts && tabList(view.parts, view.part, (id) => turn({ part: id }), 'subtabs', view.tabs?.find((t) => t.id === view.tab)?.label ?? view.title),
+          ].filter(Boolean),
+        );
+        $('main').classList.toggle('whole', Boolean(view.whole));
+        $('main').replaceChildren(el('div', { className: 'page' }, view.body));
+        $('foot').hidden = !view.foot;
+        $('foot').replaceChildren(...[view.foot].flat(9).filter(Boolean));
+        $('main').scrollTop = y;
+        view.drawn?.();
+        for (const on of document.querySelectorAll('.top [aria-selected="true"]')) {
+          const box = on.parentElement;
+          if (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = on.offsetLeft - 24;
+        }
+        if (keptKey && document.activeElement === document.body) {
+          const again = document.querySelector(`.app [data-k="${CSS.escape(keptKey)}"]`);
+          if (again) {
+            if (typed && 'value' in again) {
+              again.value = typed.v;
+              try {
+                again.setSelectionRange(typed.a, typed.b);
+              } catch {
+                /* a number field has no place in its text */
+              }
+            }
+            again.focus({ preventScroll: true });
+          }
+        }
+      }
+      let drawnWidth = innerWidth;
+      addEventListener('resize', () => {
+        if (innerWidth !== drawnWidth) {
+          drawnWidth = innerWidth;
+          requestAnimationFrame(render);
+        }
+      });
+
+      // ---- menus. An item: { label, on, ico | emoji, hint, checked, danger, off, items: a submenu (or a function that makes it) }, '-' a line, { title } a heading.
+      const host = () => document.querySelector('dialog[open]') ?? document.body;
+      let menus = [];
+      let menuFrom = null;
+      function closeMenus(from = 0) {
+        for (const m of menus.splice(from)) {
+          m.parent?.setAttribute('aria-expanded', 'false');
+          m.node.remove();
+        }
+        if (menus.length === 0) {
+          document.querySelector('.veil')?.remove();
+          const f = menuFrom;
+          menuFrom = null;
+          if (f?.isConnected) {
+            f.setAttribute('aria-expanded', 'false');
+            return f;
+          }
+        }
+        return null;
+      }
+      function openMenu(anchor, items, { x, y } = {}) {
+        closeMenus();
+        menuFrom = anchor;
+        anchor?.setAttribute?.('aria-expanded', 'true');
+        const narrow = innerWidth < 600;
+        host().append(
+          el('div', {
+            className: `veil${narrow ? ' dim' : ''}`,
+            onpointerdown: (e) => {
+              e.preventDefault();
+              closeMenus()?.focus();
+            },
+          }),
+        );
+        const box = x === undefined ? anchor.getBoundingClientRect() : { left: x, right: x, top: y, bottom: y };
+        addMenu(items, { box, narrow });
+      }
+      function addMenu(items, { box, parent, narrow, title }) {
+        const depth = menus.length;
+        const node = el('div', { className: `menu${narrow ? ' low' : ''}`, role: 'menu', 'aria-label': title ?? F.menu });
+        let hover;
+        const openSub = (button, item, focus) => {
+          closeMenus(depth + 1);
+          button.setAttribute('aria-expanded', 'true');
+          const list = typeof item.items === 'function' ? item.items() : item.items;
+          addMenu(list, { box: button.getBoundingClientRect(), parent: button, narrow, title: item.label });
+          if (focus) focusItem(menus.at(-1).node, 0);
+        };
+        if (narrow && depth > 0)
+          node.append(
+            el(
+              'button',
+              {
+                type: 'button',
+                role: 'menuitem',
+                className: 'up',
+                onclick: () => {
+                  const p = menus[depth].parent;
+                  closeMenus(depth);
+                  menus[depth - 1].node.hidden = false;
+                  p?.focus();
+                },
+              },
+              icon('back'),
+              el('b', {}, title),
+            ),
+            el('hr'),
+          );
+        for (const item of items.filter(Boolean)) {
+          if (item === '-') {
+            node.append(el('hr'));
+            continue;
+          }
+          if (item.title) {
+            node.append(el('p', { className: 'title' }, item.title));
+            continue;
+          }
+          const b = el(
+            'button',
+            {
+              type: 'button',
+              role: item.checked === undefined ? 'menuitem' : 'menuitemcheckbox',
+              'aria-checked': item.checked === undefined ? null : String(item.checked),
+              'aria-disabled': item.off ? 'true' : null,
+              'aria-haspopup': item.items ? 'menu' : null,
+              'aria-expanded': item.items ? 'false' : null,
+              tabIndex: -1,
+              className: item.danger ? 'danger' : '',
+              onclick: () => {
+                if (item.off) return;
+                if (item.items) {
+                  openSub(b, item, true);
+                  if (narrow) node.hidden = true;
+                  return;
+                }
+                closeMenus()?.focus();
+                item.on?.();
+              },
+              onpointerenter: (e) => {
+                if (e.pointerType !== 'mouse' || narrow) return;
+                clearTimeout(hover);
+                b.focus({ preventScroll: true });
+                hover = setTimeout(() => {
+                  if (!node.isConnected) return;
+                  if (item.items && !item.off) openSub(b, item);
+                  else closeMenus(depth + 1);
+                }, 130);
+              },
+            },
+            item.checked !== undefined && el('span', { className: 'tick' }, item.checked && icon('check')),
+            item.emoji && el('span', { className: 'emoji', 'aria-hidden': 'true' }, item.emoji),
+            item.ico && icon(item.ico),
+            el('span', { className: 'cut' }, item.label),
+            item.hint && el('span', { className: 'hint' }, item.hint),
+            item.items && el('span', { className: 'into' }, icon('into')),
+          );
+          if (item.items) b.openIt = () => openSub(b, item, true);
+          node.append(b);
+        }
+        host().append(node);
+        menus.push({ node, parent });
+        if (!narrow) {
+          const { offsetWidth: w, offsetHeight: h } = node;
+          const left = parent ? (box.right + w - 4 > innerWidth - 8 ? box.left - w + 4 : box.right - 4) : Math.min(box.left, innerWidth - w - 8);
+          const top = parent ? box.top - 6 : box.bottom + 4 + h > innerHeight - 8 && box.top - h - 4 > 8 ? box.top - h - 4 : box.bottom + 4;
+          node.style.left = `${Math.max(8, left)}px`;
+          node.style.top = `${Math.max(8, Math.min(top, innerHeight - h - 8))}px`;
+        }
+        if (!parent) focusItem(node, 0);
+      }
+      const itemsOf = (node) => [...node.querySelectorAll('[role^="menuitem"]')];
+      const focusItem = (node, i) => {
+        const list = itemsOf(node);
+        list.at(i % list.length)?.focus();
+      };
+      document.addEventListener('keydown', (e) => {
+        const menu = document.activeElement?.closest?.('.menu');
+        if (menu) {
+          const depth = menus.findIndex((m) => m.node === menu);
+          const list = itemsOf(menu);
+          const i = list.indexOf(document.activeElement);
+          const step = { ArrowDown: i + 1, ArrowUp: i - 1 + list.length, Home: 0, End: list.length - 1 }[e.key];
+          if (step !== undefined) {
+            e.preventDefault();
+            list[step % list.length].focus();
+          } else if (e.key === 'ArrowRight' && list[i]?.openIt) {
+            e.preventDefault();
+            list[i].openIt();
+          } else if ((e.key === 'ArrowLeft' || e.key === 'Escape') && depth > 0) {
+            e.preventDefault();
+            const p = menus[depth].parent;
+            closeMenus(depth);
+            menus[depth - 1].node.hidden = false;
+            p?.focus();
+          } else if (e.key === 'Escape' || e.key === 'Tab') {
+            e.preventDefault();
+            closeMenus()?.focus();
+          } else if (e.key.length === 1 && /\p{L}|\d/u.test(e.key)) {
+            const after = [...list.slice(i + 1), ...list.slice(0, i + 1)];
+            after.find((b) => low(b.querySelector('.cut')?.textContent).startsWith(low(e.key)))?.focus();
+          }
+          return;
+        }
+        if (e.key === 'Escape' && menus.length > 0) {
+          e.preventDefault();
+          closeMenus()?.focus();
+          return;
+        }
+        const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+        if (COVER || inField || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === '/') {
+          e.preventDefault();
+          openFinder();
+        } else if (e.key === 'Escape' && trail.length > 0 && VIEW(at)?.deep) {
+          e.preventDefault();
+          back();
+        }
+      });
+
+      // ---- windows
+      function openWindow({ title, body, foot = [], wide, onclose }) {
+        closeMenus();
+        const from = document.activeElement;
+        const fromKey = from?.dataset?.k;
+        const node = el('dialog', { className: wide ? 'wide' : '', 'aria-label': title });
+        const close = () => {
+          closeMenus();
+          if (!node.isConnected) return;
+          const said = node.querySelector('.toast');
+          if (said) document.body.append(said);
+          node.close();
+          node.remove();
+          onclose?.();
+          (from?.isConnected ? from : fromKey && document.querySelector(`[data-k="${CSS.escape(fromKey)}"]`))?.focus?.();
+        };
+        node.append(
+          el('header', {}, el('h2', { className: 'grow cut' }, title), round('x', F.close, close)),
+          el('div', { className: 'body' }, body),
+          ...(foot.length > 0 ? [el('footer', {}, foot)] : []),
+        );
+        node.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && menus.length === 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+          }
+        });
+        node.addEventListener('cancel', (e) => {
+          e.preventDefault();
+          if (menus.length === 0) close();
+        });
+        node.addEventListener('pointerdown', (e) => {
+          if (e.target === node) {
+            const r = node.getBoundingClientRect();
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) node.dataset.out = '1';
+          }
+        });
+        node.addEventListener('click', (e) => {
+          if (e.target === node && node.dataset.out) close();
+          delete node.dataset.out;
+        });
+        document.body.append(node);
+        node.showModal();
+        return { node, close };
+      }
+      /**
+       * A form in a window. fields: { k, label, type: text | number | date | month | area | select | check, options: [[value, label]], needed, half, step, min, max, hint, list }.
+       * onsave gets the values (numbers as numbers or null) and may return a sentence that says what is wrong.
+       */
+      function openForm({ title, fields, value = {}, onsave, ondelete, saveLabel = F.save, extra }) {
+        const inputs = {};
+        const draw = (f) => {
+          const v = value[f.k];
+          const common = { className: 't-field', name: f.k, id: `f-${f.k}`, 'data-k': `f:${f.k}` };
+          if (f.type === 'check') {
+            inputs[f.k] = el('input', { type: 'checkbox', name: f.k, checked: Boolean(v) });
+            return el('label', { className: 'check' }, inputs[f.k], f.label);
+          }
+          const input =
+            f.type === 'select'
+              ? el(
+                  'select',
+                  common,
+                  f.options.map(([o, words]) => el('option', { value: o, selected: String(o) === String(v ?? f.options[0]?.[0]) }, words)),
+                )
+              : f.type === 'area'
+                ? el('textarea', { ...common, value: v ?? '', maxLength: f.max ?? 4000, placeholder: f.hint })
+                : el('input', {
+                    ...common,
+                    type: f.type === 'number' ? 'text' : (f.type ?? 'text'),
+                    inputMode: f.type === 'number' ? 'decimal' : null,
+                    value: f.type === 'number' && typeof v === 'number' ? fmtNum(v, 3).replace(/[\s.’'](?=\d{3}(\D|$))/g, lang === 'de' ? '' : '$&') : (v ?? ''),
+                    maxLength: f.type === 'date' || f.type === 'month' ? null : (f.max ?? 120),
+                    placeholder: f.hint,
+                    autocomplete: 'off',
+                  });
+          inputs[f.k] = input;
+          if (f.list) {
+            const id = `list-${f.k}`;
+            input.setAttribute('list', id);
+            return el(
+              'label',
+              { className: f.half ? 'half' : '' },
+              el('span', { className: 'lab' }, f.label),
+              input,
+              el(
+                'datalist',
+                { id },
+                f.list.map((o) => el('option', { value: o })),
+              ),
+            );
+          }
+          return el('label', { className: f.half ? 'half' : '' }, el('span', { className: 'lab' }, f.label), input);
+        };
+        const wrong = el('p', { className: 's', style: 'color: var(--board-danger)', role: 'alert', hidden: true });
+        const form = el(
+          'form',
+          {
+            className: 'form',
+            id: 'the-form',
+            onsubmit: (e) => {
+              e.preventDefault();
+              const out = {};
+              for (const f of fields) {
+                const i = inputs[f.k];
+                const text = f.type === 'check' ? '' : i.value.trim();
+                out[f.k] = f.type === 'check' ? i.checked : f.type === 'number' ? readNum(text) : text;
+                const bad = (f.needed && (text === '' || out[f.k] === null)) || (f.type === 'number' && text !== '' && out[f.k] === null);
+                i.setAttribute('aria-invalid', String(bad));
+                if (bad) {
+                  wrong.textContent = `${f.label}: ${F.needed}`;
+                  wrong.hidden = false;
+                  i.focus();
+                  return;
+                }
+              }
+              const says = onsave(out);
+              if (typeof says === 'string') {
+                wrong.textContent = says;
+                wrong.hidden = false;
+                return;
+              }
+              win.close();
+            },
+          },
+          fields.filter(Boolean).map(draw),
+        );
+        const win = openWindow({
+          title,
+          body: [form, extra, wrong],
+          foot: [
+            ondelete &&
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 't-button left',
+                  onclick: () => {
+                    win.close();
+                    ondelete();
+                  },
+                },
+                F.remove,
+              ),
+            button(F.cancel, () => win.close()),
+            el('button', { type: 'submit', className: 't-button t-primary', 'aria-label': saveLabel }, saveLabel),
+          ].filter(Boolean),
+        });
+        win.node.querySelector('footer [type="submit"]').setAttribute('form', 'the-form');
+        const first = fields.find((f) => f && f.type !== 'check' && f.type !== 'select');
+        if (first && matchMedia('(pointer: fine)').matches) {
+          inputs[first.k].focus();
+          inputs[first.k].select?.();
+        }
+        return win;
+      }
+      /** "1,5" and "1.5" are both one and a half. */
+      function readNum(text) {
+        const t = text.replace(/[\s’']/g, '');
+        if (!t) return null;
+        const n = Number(/,\d*$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''));
+        return Number.isFinite(n) ? n : null;
+      }
+      let FIND = () => [];
+      function openFinder() {
+        const hits = el('div', { className: 'hits', role: 'listbox', 'aria-label': F.find });
+        let on = 0;
+        let found = [];
+        const input = el('input', {
+          className: 't-field',
+          type: 'search',
+          placeholder: F.findIn,
+          'aria-label': F.findIn,
+          maxLength: 60,
+          autocomplete: 'off',
+          oninput: () => {
+            on = 0;
+            draw();
+          },
+          onkeydown: (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              on = (on + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % Math.max(1, found.length);
+              draw();
+            } else if (e.key === 'Enter' && found[on]) {
+              e.preventDefault();
+              pick(found[on]);
+            }
+          },
+        });
+        const win = openWindow({ title: F.find, body: [input, hits] });
+        const pick = (hit) => {
+          win.close();
+          hit.on ? hit.on() : go(hit.to);
+        };
+        const draw = () => {
+          const words = low(input.value).split(/\s+/).filter(Boolean);
+          const areas = AREAS().flatMap((a) => [
+            { name: a.label, sub: '', to: { area: a.id, ...(a.first?.() ?? {}) }, ico: a.icon },
+            ...(a.subs?.() ?? []).filter((s) => !s.on).map((s) => ({ name: s.label, sub: a.label, to: { area: a.id, sub: s.id }, ico: a.icon })),
+          ]);
+          found = [...areas, ...(words.length > 0 ? FIND() : [])]
+            .filter((h) => words.every((w) => low(`${h.name} ${h.sub} ${h.words ?? ''}`).includes(w)))
+            .sort((a, b) => Number(low(b.name).startsWith(words[0] ?? '')) - Number(low(a.name).startsWith(words[0] ?? '')))
+            .slice(0, 40);
+          hits.replaceChildren(
+            ...(found.length > 0
+              ? found.map((h, i) =>
+                  el(
+                    'button',
+                    { type: 'button', role: 'option', tabIndex: -1, 'aria-selected': String(i === on), onclick: () => pick(h) },
+                    h.emoji ? el('span', { 'aria-hidden': 'true' }, h.emoji) : icon(h.ico ?? 'into'),
+                    el('span', { className: 'grow cut' }, h.name),
+                    el('span', { className: 's t-muted cut' }, h.sub),
+                  ),
+                )
+              : [none(F.noHit)]),
+          );
+          hits.children[on]?.scrollIntoView?.({ block: 'nearest' });
+        };
+        draw();
+        input.focus();
+      }
+
+      // ---- a short word at the foot, with a way back from what was just done
+      let toastEnds;
+      function toast(text, undo) {
+        document.querySelector('.toast')?.remove();
+        clearTimeout(toastEnds);
+        const node = el(
+          'div',
+          { className: 'toast', role: 'status' },
+          el('span', { className: 'cut' }, text),
+          undo &&
+            el(
+              'button',
+              {
+                type: 'button',
+                onclick: () => {
+                  node.remove();
+                  undo();
+                },
+              },
+              F.undo,
+            ),
+        );
+        host().append(node);
+        toastEnds = setTimeout(() => node.remove(), undo ? 7000 : 3500);
+      }
+
+      // ---- the data. `shared` is what is stored, made whole; every change goes through change().
+      let shared = {};
+      let SHAPE = (raw) => raw;
+      let HOME = {};
+      const DRAWN = [];
+      let trying = false; // made-up data is looked around in: it can be changed like one's own, and nothing of it is stored
+      function lookAround() {
+        trying = true;
+        shared = SHAPE({ example: true });
+        drawAll();
+      }
+      function beginOwn() {
+        trying = false;
+        trail.length = 0;
+        at = HOME;
+        shared = SHAPE(board.data);
+        drawAll();
+        $('main').scrollTop = 0;
+        $('main').focus({ preventScroll: true });
+      }
+      /**
+       * Shows a change at once and stores it. fn(data) returns the changed data and may run again on somebody else's newer one.
+       * With words, a toast says them; with undo (a change of the same kind), it offers the way back.
+       */
+      function change(fn, { say, undo } = {}) {
+        if (board.readOnly) {
+          toast(F.off);
+          return;
+        }
+        const own = (data) => {
+          const { example: _, ...rest } = data;
+          return rest;
+        }; // from the first change on, it is the person's own data
+        shared = SHAPE(own(fn(shared)));
+        drawAll();
+        if (say) toast(say, undo && (() => change(undo)));
+        if (trying) return;
+        board
+          .update((raw) => {
+            return own(fn(SHAPE(raw)));
+          })
+          .catch((error) => {
+            shared = SHAPE(board.data);
+            drawAll();
+            toast(fill(F.failed, { reason: error.message }));
+          });
+      }
+      const put = (list, item) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? { ...x, ...item } : x)) : [...list, item]);
+      const without = (list, id) => list.filter((x) => x.id !== id);
+      /** Adds, changes or removes one item of a list of the data, each with its way back. */
+      const save = (key, item, say) => {
+        const old = shared[key].find((x) => x.id === item.id);
+        change((d) => ({ ...d, [key]: put(d[key], item) }), { say, undo: (d) => ({ ...d, [key]: old ? put(d[key], old) : without(d[key], item.id) }) });
+      };
+      const drop = (key, id, say) => {
+        const at = shared[key].findIndex((x) => x.id === id);
+        const old = shared[key][at];
+        if (!old) return;
+        change((d) => ({ ...d, [key]: without(d[key], id) }), {
+          say,
+          undo: (d) => ({ ...d, [key]: d[key].some((x) => x.id === id) ? d[key] : [...d[key].slice(0, at), old, ...d[key].slice(at)] }),
+        });
+      };
+      function drawAll() {
+        for (const draw of DRAWN) draw();
+        render();
+      }
+      /**
+       * shape(raw) makes any stored data whole; sample() makes the example in the language of the person looking, with
+       * days that fit today: the gallery's example is only { "example": true }, and a new tile offers it with lookAround().
+       */
+      function start({ shape, sample, areas, view, find, cover, first }) {
+        SHAPE = (raw) => shape(raw?.example ? sample() : raw);
+        AREAS = areas;
+        VIEW = view;
+        FIND = find;
+        at = HOME = first;
+        DRAWN.push(cover);
+        board.onData((raw) => {
+          if (trying) return;
+          shared = SHAPE(raw);
+          shared.example = raw?.example === true || undefined;
+          drawAll();
+        });
+        // At midnight the day changes, also on a board that nobody touches.
+        let day = today();
+        setInterval(() => {
+          if (day !== today()) {
+            day = today();
+            drawAll();
+          }
+        }, 60000);
+      }
+
+      // ================================================================ THE APP
+      const T = {
+        en: {
+          today: 'Today',
+          plan: 'Plan',
+          exercises: 'Exercises',
+          log: 'Log',
+          progress: 'Progress',
+          sessions: 'Workouts',
+          calendar: 'Year',
+          body: 'Body weight',
+          records: 'Records',
+          strength: 'Strength',
+          muscles: 'Muscles',
+          groups: { legs: 'Legs', back: 'Back', chest: 'Chest', shoulders: 'Shoulders', arms: 'Arms', core: 'Core' },
+          muscle: {
+            quads: 'Front of the thigh',
+            hams: 'Back of the thigh',
+            glutes: 'Glutes',
+            calves: 'Calves',
+            back: 'Lats',
+            upper: 'Upper back',
+            lower: 'Lower back',
+            chest: 'Chest',
+            front: 'Front shoulder',
+            side: 'Side and rear shoulder',
+            biceps: 'Biceps',
+            triceps: 'Triceps',
+            forearms: 'Forearms',
+            abs: 'Abs',
+          },
+          gear: { bar: 'Barbell', dumbbell: 'Dumbbells', machine: 'Machine', cable: 'Cable', none: 'No equipment' },
+          kinds: { weight: 'With a weight', body: 'With your own weight', time: 'For time' },
+          next: 'Next workout',
+          start: 'Start',
+          startOther: 'Another day',
+          freeOne: 'Without a plan',
+          week: 'Week {n}',
+          weekOf: 'Week {n} of {all}',
+          easy: 'easy week',
+          thisWeek: 'This week',
+          nWorkouts: 'workouts this week',
+          tonnes: 'tonnes in 7 days',
+          streak: 'weeks in a row',
+          bodyNow: 'kg body weight',
+          last: 'Lately',
+          lastTime: 'Last time {s}',
+          never: 'New',
+          noPlan: 'No programme is chosen.',
+          choosePlan: 'Choose a programme',
+          setsReps: '{s} × {r}',
+          secs: '{n} s',
+          set: 'Set {n}',
+          warm: 'Warm-up',
+          addSet: 'Add a set',
+          warmUps: 'Add warm-up sets',
+          effort: 'Effort',
+          efforts: { 6: 'Easy, 4 or more left', 7: '3 left', 8: '2 left', 9: '1 left', 10: 'Nothing left' },
+          noEffort: 'Not said',
+          removeSet: 'Delete this set',
+          weight: 'Weight',
+          reps: 'Repetitions',
+          seconds: 'Seconds',
+          rest: 'Rest',
+          restOver: 'Go on!',
+          more30: '+30 s',
+          skip: 'Skip',
+          finish: 'Finish',
+          stopIt: 'Discard the workout',
+          discarded: 'Workout discarded',
+          addExercise: 'Add an exercise',
+          swap: 'Swap',
+          takeOut: 'Take out',
+          nextOne: 'Next: {n}',
+          plates: 'Each side: {p}',
+          barOnly: 'Only the bar',
+          well: 'Well done',
+          newRecord: 'Record',
+          howWas: 'How was it?',
+          feels: { 1: 'Hard going', 2: 'Tired', 3: 'Fine', 4: 'Good', 5: 'Strong' },
+          note: 'Note',
+          running: 'Workout is running',
+          since: '{n} min',
+          liveNow: 'Now: {n}',
+          allDone: 'All sets are done.',
+          beep: 'Sound at the end of a rest',
+          programme: 'Programme',
+          newProgramme: 'New programme',
+          fromStyle: { full: 'Whole body, 3 days', split: 'Upper and lower, 4 days', ppl: 'Push, pull, legs', home: 'At home, no equipment', empty: 'Empty' },
+          activate: 'Train this one',
+          isActive: 'In use since {d}',
+          activated: '{n} starts today',
+          wave: 'Weeks',
+          waves: { even: 'Every week the same', up: 'Three heavier, one easy', block: 'Volume, middle, heavy, easy' },
+          day: 'Day',
+          newDay: 'New day',
+          rename: 'Rename',
+          name: 'Name',
+          duplicate: 'Duplicate',
+          gone: '{n} deleted',
+          sets: 'Sets',
+          move: 'Move',
+          earlier: 'Up',
+          later: 'Down',
+          toDay: 'To {n}',
+          copyOf: '{n} 2',
+          emptyDay: 'Nothing planned on this day.',
+          dayNames: ['Day A', 'Day B', 'Day C', 'Day D'],
+          upDays: ['Upper 1', 'Lower 1', 'Upper 2', 'Lower 2'],
+          pplDays: ['Push', 'Pull', 'Legs'],
+          homeDays: ['Day A', 'Day B'],
+          about: 'About {n} min',
+          how: 'How',
+          history: 'History',
+          numbers: 'Numbers',
+          oneRm: 'Strength',
+          volume: 'Volume',
+          best: 'Best sets',
+          works: 'Works mostly',
+          also: 'And also',
+          withGear: 'With',
+          noHistory: 'Not done yet.',
+          est: 'Estimated for one repetition',
+          estShort: 'for one repetition',
+          percent: 'Share of your best',
+          goal: 'Goal',
+          setGoal: 'Set a goal',
+          goalIs: 'Goal: {n} kg once',
+          toGo: '{n} kg to go',
+          reached: 'Reached',
+          own: 'Own',
+          newExercise: 'New exercise',
+          main: 'Trains mostly',
+          gearWord: 'Equipment',
+          kind: 'Kind',
+          kgWeek: 'kg moved each week',
+          atReps: '× {n}',
+          since0: 'since {d}',
+          compare: '{n} kg in {w} weeks',
+          noSessions: 'No workout yet.',
+          bodyAdd: 'Weigh in',
+          noBody: 'Step on the scales now and then, and a line grows here.',
+          kg: 'kg',
+          d7: '7 days',
+          d28: '4 weeks',
+          setsPer: 'sets',
+          workouts: 'Workouts',
+          inYear: '{n} workouts in 12 months',
+          lastDone: 'Last time',
+          duration: 'Minutes',
+          date: 'Date',
+          edit: 'Edit',
+          again: 'Do it again',
+          moved: '{n} t moved',
+          min: 'min',
+          repMax: 'Heaviest weight for this many repetitions',
+          settings: 'Settings',
+          barWeight: 'The bar weighs',
+          nextTarget: 'next {n} kg',
+          welcome: 'Get stronger, one workout at a time',
+          welcomeText: 'Choose a programme. The tile then says what is next, counts sets and rests, and remembers every weight.',
+          look: 'Look around in made-up training',
+          emptyTitle: 'Strength training',
+          emptyText: 'Open it and choose a programme.',
+          cleared: 'Cleared',
+        },
+        de: {
+          today: 'Heute',
+          plan: 'Plan',
+          exercises: 'Übungen',
+          log: 'Tagebuch',
+          progress: 'Fortschritt',
+          sessions: 'Trainings',
+          calendar: 'Jahr',
+          body: 'Körpergewicht',
+          records: 'Bestwerte',
+          strength: 'Kraft',
+          muscles: 'Muskeln',
+          groups: { legs: 'Beine', back: 'Rücken', chest: 'Brust', shoulders: 'Schultern', arms: 'Arme', core: 'Rumpf' },
+          muscle: {
+            quads: 'Vorderer Oberschenkel',
+            hams: 'Hinterer Oberschenkel',
+            glutes: 'Po',
+            calves: 'Waden',
+            back: 'Breiter Rücken',
+            upper: 'Oberer Rücken',
+            lower: 'Unterer Rücken',
+            chest: 'Brust',
+            front: 'Vordere Schulter',
+            side: 'Seitliche Schulter',
+            biceps: 'Bizeps',
+            triceps: 'Trizeps',
+            forearms: 'Unterarme',
+            abs: 'Bauch',
+          },
+          gear: { bar: 'Langhantel', dumbbell: 'Kurzhanteln', machine: 'Maschine', cable: 'Kabelzug', none: 'Ohne Gerät' },
+          kinds: { weight: 'Mit Gewicht', body: 'Mit dem eigenen Körper', time: 'Auf Zeit' },
+          next: 'Nächstes Training',
+          start: 'Beginnen',
+          startOther: 'Ein anderer Tag',
+          freeOne: 'Ohne Plan',
+          week: 'Woche {n}',
+          weekOf: 'Woche {n} von {all}',
+          easy: 'leichte Woche',
+          thisWeek: 'Diese Woche',
+          nWorkouts: 'Trainings diese Woche',
+          tonnes: 'Tonnen in 7 Tagen',
+          streak: 'Wochen in Folge',
+          bodyNow: 'kg Körpergewicht',
+          last: 'Zuletzt',
+          lastTime: 'Letztes Mal {s}',
+          never: 'Neu',
+          noPlan: 'Kein Programm ist gewählt.',
+          choosePlan: 'Programm wählen',
+          setsReps: '{s} × {r}',
+          secs: '{n} s',
+          set: 'Satz {n}',
+          warm: 'Aufwärmen',
+          addSet: 'Satz hinzufügen',
+          warmUps: 'Aufwärmsätze hinzufügen',
+          effort: 'Anstrengung',
+          efforts: { 6: 'Leicht, 4 oder mehr übrig', 7: 'Noch 3 übrig', 8: 'Noch 2 übrig', 9: 'Noch 1 übrig', 10: 'Nichts übrig' },
+          noEffort: 'Keine Angabe',
+          removeSet: 'Diesen Satz löschen',
+          weight: 'Gewicht',
+          reps: 'Wiederholungen',
+          seconds: 'Sekunden',
+          rest: 'Pause',
+          restOver: 'Weiter!',
+          more30: '+30 s',
+          skip: 'Überspringen',
+          finish: 'Fertig',
+          stopIt: 'Training verwerfen',
+          discarded: 'Training verworfen',
+          addExercise: 'Übung hinzufügen',
+          swap: 'Tauschen',
+          takeOut: 'Herausnehmen',
+          nextOne: 'Danach: {n}',
+          plates: 'Je Seite: {p}',
+          barOnly: 'Nur die Stange',
+          well: 'Gut gemacht',
+          newRecord: 'Bestwert',
+          howWas: 'Wie war es?',
+          feels: { 1: 'Zäh', 2: 'Müde', 3: 'In Ordnung', 4: 'Gut', 5: 'Stark' },
+          note: 'Notiz',
+          running: 'Training läuft',
+          since: '{n} min',
+          liveNow: 'Jetzt: {n}',
+          allDone: 'Alle Sätze sind gemacht.',
+          beep: 'Ton am Ende der Pause',
+          programme: 'Programm',
+          newProgramme: 'Neues Programm',
+          fromStyle: { full: 'Ganzkörper, 3 Tage', split: 'Oben und unten, 4 Tage', ppl: 'Drücken, Ziehen, Beine', home: 'Zu Hause, ohne Gerät', empty: 'Leer' },
+          activate: 'Danach trainieren',
+          isActive: 'In Gebrauch seit {d}',
+          activated: '{n} beginnt heute',
+          wave: 'Wochen',
+          waves: { even: 'Jede Woche gleich', up: 'Drei schwerer, eine leicht', block: 'Umfang, Mitte, schwer, leicht' },
+          day: 'Tag',
+          newDay: 'Neuer Tag',
+          rename: 'Umbenennen',
+          name: 'Name',
+          duplicate: 'Verdoppeln',
+          gone: '{n} gelöscht',
+          sets: 'Sätze',
+          move: 'Bewegen',
+          earlier: 'Nach oben',
+          later: 'Nach unten',
+          toDay: 'Zu {n}',
+          copyOf: '{n} 2',
+          emptyDay: 'An diesem Tag ist nichts geplant.',
+          dayNames: ['Tag A', 'Tag B', 'Tag C', 'Tag D'],
+          upDays: ['Oben 1', 'Unten 1', 'Oben 2', 'Unten 2'],
+          pplDays: ['Drücken', 'Ziehen', 'Beine'],
+          homeDays: ['Tag A', 'Tag B'],
+          about: 'Etwa {n} min',
+          how: 'Ausführung',
+          history: 'Verlauf',
+          numbers: 'Zahlen',
+          oneRm: 'Kraft',
+          volume: 'Umfang',
+          best: 'Beste Sätze',
+          works: 'Trainiert vor allem',
+          also: 'Und auch',
+          withGear: 'Mit',
+          noHistory: 'Noch nicht gemacht.',
+          est: 'Geschätzt für eine Wiederholung',
+          estShort: 'für eine Wiederholung',
+          percent: 'Anteil an deinem Besten',
+          goal: 'Ziel',
+          setGoal: 'Ziel setzen',
+          goalIs: 'Ziel: einmal {n} kg',
+          toGo: 'noch {n} kg',
+          reached: 'Erreicht',
+          own: 'Eigene',
+          newExercise: 'Neue Übung',
+          main: 'Trainiert vor allem',
+          gearWord: 'Gerät',
+          kind: 'Art',
+          kgWeek: 'kg bewegt je Woche',
+          atReps: '× {n}',
+          since0: 'seit {d}',
+          compare: '{n} kg in {w} Wochen',
+          noSessions: 'Noch kein Training.',
+          bodyAdd: 'Wiegen',
+          noBody: 'Stell dich ab und zu auf die Waage, dann wächst hier eine Linie.',
+          kg: 'kg',
+          d7: '7 Tage',
+          d28: '4 Wochen',
+          setsPer: 'Sätze',
+          workouts: 'Trainings',
+          inYear: '{n} Trainings in 12 Monaten',
+          lastDone: 'Zuletzt',
+          duration: 'Minuten',
+          date: 'Datum',
+          edit: 'Bearbeiten',
+          again: 'Noch einmal',
+          moved: '{n} t bewegt',
+          min: 'min',
+          repMax: 'Das schwerste Gewicht für so viele Wiederholungen',
+          settings: 'Einstellungen',
+          barWeight: 'Die Stange wiegt',
+          nextTarget: 'als Nächstes {n} kg',
+          welcome: 'Werde stärker, ein Training nach dem anderen',
+          welcomeText: 'Wähl ein Programm. Die Kachel sagt dann, was dran ist, zählt Sätze und Pausen und merkt sich jedes Gewicht.',
+          look: 'Dich in erfundenem Training umsehen',
+          emptyTitle: 'Krafttraining',
+          emptyText: 'Öffne es und wähl ein Programm.',
+          cleared: 'Geleert',
+        },
+      }[lang];
+      // ---------------------------------------------------------------- the library: id: [name, main muscle, others, gear, kind, how it is done], in both languages
+      const EXERCISES = {
+        squat: [
+          'Squat',
+          'Kniebeuge',
+          'quads',
+          'glutes lower',
+          'bar',
+          'weight',
+          'Break at hips and knees together, knees over the toes, and push the floor away.',
+          'Hüfte und Knie gleichzeitig beugen, Knie über den Zehen, dann den Boden wegdrücken.',
+        ],
+        frontsquat: [
+          'Front squat',
+          'Frontkniebeuge',
+          'quads',
+          'abs upper',
+          'bar',
+          'weight',
+          'Elbows high, chest up. If the elbows drop, the bar rolls.',
+          'Ellbogen hoch, Brust auf. Sinken die Ellbogen, rollt die Stange.',
+        ],
+        deadlift: [
+          'Deadlift',
+          'Kreuzheben',
+          'hams',
+          'glutes lower upper forearms',
+          'bar',
+          'weight',
+          'Bar over the middle of the foot, back firm, and the bar stays on the legs.',
+          'Stange über der Fußmitte, Rücken fest, die Stange bleibt an den Beinen.',
+        ],
+        rdl: [
+          'Romanian deadlift',
+          'Rumänisches Kreuzheben',
+          'hams',
+          'glutes lower',
+          'bar',
+          'weight',
+          'Push the hips back with nearly straight legs until the hamstrings pull.',
+          'Hüfte bei fast gestreckten Beinen nach hinten schieben, bis es hinten zieht.',
+        ],
+        legpress: [
+          'Leg press',
+          'Beinpresse',
+          'quads',
+          'glutes',
+          'machine',
+          'weight',
+          'As deep as the lower back stays on the pad.',
+          'So tief, wie der untere Rücken am Polster bleibt.',
+        ],
+        lunge: [
+          'Lunge',
+          'Ausfallschritt',
+          'quads',
+          'glutes hams',
+          'dumbbell',
+          'weight',
+          'Long step, straight down, and push off the front heel. Count each leg.',
+          'Langer Schritt, senkrecht hinab, von der vorderen Ferse abdrücken. Je Bein zählen.',
+        ],
+        splitsquat: [
+          'Bulgarian split squat',
+          'Bulgarische Kniebeuge',
+          'quads',
+          'glutes',
+          'dumbbell',
+          'weight',
+          'Back foot on the bench. Most of the weight is on the front leg.',
+          'Hinterer Fuß auf der Bank. Das Gewicht liegt vor allem auf dem vorderen Bein.',
+        ],
+        legcurl: [
+          'Leg curl',
+          'Beinbeuger',
+          'hams',
+          'calves',
+          'machine',
+          'weight',
+          'Slowly back. The way down counts twice.',
+          'Langsam zurück. Der Rückweg zählt doppelt.',
+        ],
+        legext: ['Leg extension', 'Beinstrecker', 'quads', '', 'machine', 'weight', 'Hold for a moment at the top.', 'Oben kurz halten.'],
+        hipthrust: [
+          'Hip thrust',
+          'Hüftheben',
+          'glutes',
+          'hams',
+          'bar',
+          'weight',
+          'Shoulders on the bench, chin on the chest, hips to the ceiling.',
+          'Schultern auf der Bank, Kinn zur Brust, Hüfte zur Decke.',
+        ],
+        calf: ['Calf raise', 'Wadenheben', 'calves', '', 'machine', 'weight', 'All the way down, all the way up, no bouncing.', 'Ganz hinab, ganz hinauf, ohne Wippen.'],
+        bench: [
+          'Bench press',
+          'Bankdrücken',
+          'chest',
+          'front triceps',
+          'bar',
+          'weight',
+          'Shoulder blades together, feet firm, bar to the lower chest.',
+          'Schulterblätter zusammen, Füße fest, Stange zur unteren Brust.',
+        ],
+        incline: [
+          'Incline dumbbell press',
+          'Schrägbankdrücken',
+          'chest',
+          'front triceps',
+          'dumbbell',
+          'weight',
+          'Bench at 30 degrees, wrists over the elbows.',
+          'Bank auf 30 Grad, Handgelenke über den Ellbogen.',
+        ],
+        pushup: [
+          'Push-up',
+          'Liegestütz',
+          'chest',
+          'front triceps abs',
+          'none',
+          'body',
+          'One straight line from head to heels. Too hard? Hands on a bench.',
+          'Eine gerade Linie von Kopf bis Ferse. Zu schwer? Hände auf eine Bank.',
+        ],
+        fly: [
+          'Cable fly',
+          'Kabelzug-Fliegende',
+          'chest',
+          'front',
+          'cable',
+          'weight',
+          'Slightly bent arms, as if around a barrel.',
+          'Leicht gebeugte Arme, wie um ein Fass.',
+        ],
+        dip: [
+          'Dip',
+          'Dip',
+          'triceps',
+          'chest front',
+          'none',
+          'body',
+          'Down until the upper arms are level, shoulders away from the ears.',
+          'Hinab, bis die Oberarme waagerecht sind, Schultern weg von den Ohren.',
+        ],
+        ohp: [
+          'Overhead press',
+          'Schulterdrücken',
+          'front',
+          'side triceps abs',
+          'bar',
+          'weight',
+          'Squeeze the glutes, bar close to the face, head through at the top.',
+          'Po anspannen, Stange nah am Gesicht, oben den Kopf durchschieben.',
+        ],
+        lateral: ['Lateral raise', 'Seitheben', 'side', '', 'dumbbell', 'weight', 'Light and clean. Lead with the elbows.', 'Leicht und sauber. Die Ellbogen führen.'],
+        rear: ['Reverse fly', 'Reverse Fly', 'side', 'upper', 'dumbbell', 'weight', 'Bent over, thumbs up, no swinging.', 'Vorgebeugt, Daumen nach oben, ohne Schwung.'],
+        facepull: [
+          'Face pull',
+          'Face Pull',
+          'upper',
+          'side',
+          'cable',
+          'weight',
+          'Pull to the eyes and turn the hands back.',
+          'Zu den Augen ziehen und die Hände nach hinten drehen.',
+        ],
+        pullup: [
+          'Pull-up',
+          'Klimmzug',
+          'back',
+          'biceps upper forearms',
+          'none',
+          'body',
+          'From hanging still, chest to the bar. A band helps at the start.',
+          'Aus dem ruhigen Hang, Brust zur Stange. Ein Band hilft am Anfang.',
+        ],
+        pulldown: [
+          'Lat pulldown',
+          'Latzug',
+          'back',
+          'biceps',
+          'cable',
+          'weight',
+          'Pull the elbows to the ribs, not the bar to the neck.',
+          'Die Ellbogen zu den Rippen ziehen, nicht die Stange in den Nacken.',
+        ],
+        row: [
+          'Barbell row',
+          'Langhantelrudern',
+          'back',
+          'upper biceps lower',
+          'bar',
+          'weight',
+          'Back at 45 degrees and still, bar to the navel.',
+          'Rücken auf 45 Grad und ruhig, Stange zum Nabel.',
+        ],
+        dbrow: [
+          'One-arm row',
+          'Einarmiges Rudern',
+          'back',
+          'upper biceps',
+          'dumbbell',
+          'weight',
+          'One knee on the bench, pull to the hip. Count each arm.',
+          'Ein Knie auf der Bank, zur Hüfte ziehen. Je Arm zählen.',
+        ],
+        cablerow: [
+          'Seated row',
+          'Rudern am Kabel',
+          'back',
+          'upper biceps',
+          'cable',
+          'weight',
+          'Chest out, shoulder blades together, then the arms.',
+          'Brust raus, Schulterblätter zusammen, dann die Arme.',
+        ],
+        shrug: [
+          'Shrug',
+          'Schulterheben',
+          'upper',
+          'forearms',
+          'dumbbell',
+          'weight',
+          'Straight up, a short stop, slowly down.',
+          'Gerade hinauf, kurz halten, langsam hinab.',
+        ],
+        backext: [
+          'Back extension',
+          'Rückenstrecker',
+          'lower',
+          'glutes hams',
+          'none',
+          'body',
+          'Up to a straight line, not beyond.',
+          'Bis zur geraden Linie, nicht darüber hinaus.',
+        ],
+        curl: ['Biceps curl', 'Bizepscurl', 'biceps', 'forearms', 'dumbbell', 'weight', 'Elbows stay at the body.', 'Die Ellbogen bleiben am Körper.'],
+        hammer: ['Hammer curl', 'Hammercurl', 'biceps', 'forearms', 'dumbbell', 'weight', 'Thumbs up all the way.', 'Daumen die ganze Zeit oben.'],
+        pushdown: ['Triceps pushdown', 'Trizepsdrücken', 'triceps', '', 'cable', 'weight', 'Only the forearms move.', 'Nur die Unterarme bewegen sich.'],
+        skull: [
+          'Lying triceps extension',
+          'Stirndrücken',
+          'triceps',
+          '',
+          'bar',
+          'weight',
+          'Upper arms still, bar behind the forehead.',
+          'Oberarme ruhig, Stange hinter die Stirn.',
+        ],
+        plank: ['Plank', 'Unterarmstütz', 'abs', 'glutes', 'none', 'time', 'Ribs down, glutes tight, keep breathing.', 'Rippen runter, Po fest, weiteratmen.'],
+        sideplank: ['Side plank', 'Seitstütz', 'abs', 'side', 'none', 'time', 'Hips up, one line. Each side.', 'Hüfte hoch, eine Linie. Jede Seite.'],
+        legraise: [
+          'Hanging leg raise',
+          'Beinheben im Hang',
+          'abs',
+          'forearms',
+          'none',
+          'body',
+          'Curl the pelvis up, do not swing.',
+          'Das Becken einrollen, nicht schwingen.',
+        ],
+        wheel: ['Ab wheel', 'Bauchrad', 'abs', 'back', 'none', 'body', 'Only as far as the back stays round and firm.', 'Nur so weit, wie der Rücken fest bleibt.'],
+        carry: ['Farmer’s walk', 'Koffertragen', 'forearms', 'upper abs', 'dumbbell', 'time', 'Tall and steady, short steps.', 'Aufrecht und ruhig, kurze Schritte.'],
+        swing: [
+          'Kettlebell swing',
+          'Kettlebell-Schwung',
+          'glutes',
+          'hams lower',
+          'dumbbell',
+          'weight',
+          'The hips throw it, the arms only hold.',
+          'Die Hüfte wirft, die Arme halten nur.',
+        ],
+      };
+      const MUSCLES = {
+        quads: 'legs',
+        hams: 'legs',
+        glutes: 'legs',
+        calves: 'legs',
+        back: 'back',
+        upper: 'back',
+        lower: 'back',
+        chest: 'chest',
+        front: 'shoulders',
+        side: 'shoulders',
+        biceps: 'arms',
+        triceps: 'arms',
+        forearms: 'arms',
+        abs: 'core',
+      };
+      const GROUPS = ['legs', 'back', 'chest', 'shoulders', 'arms', 'core'];
+      const GEAR = ['bar', 'dumbbell', 'machine', 'cable', 'none'];
+      /** How the weeks of a programme differ: times the working weight, and how many repetitions more or fewer. */
+      const WAVES = {
+        even: [{ load: 1, reps: 0 }],
+        up: [
+          { load: 1, reps: 0 },
+          { load: 1.025, reps: 0 },
+          { load: 1.05, reps: 0 },
+          { load: 0.85, reps: 0, easy: true },
+        ],
+        block: [
+          { load: 0.92, reps: 2 },
+          { load: 1, reps: 0 },
+          { load: 1.06, reps: -2 },
+          { load: 0.8, reps: 0, easy: true },
+        ],
+      };
+
+      // ---------------------------------------------------------------- the data made whole
+      const within = (v, a, b, or) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : or);
+      const shape = (raw) => {
+        const d = raw && typeof raw === 'object' ? raw : {};
+        const planItem = (i) => ({
+          ...i,
+          id: String(i.id ?? newId()),
+          ex: str(i.ex),
+          sets: Math.round(within(i.sets, 1, 12, 3)),
+          reps: Math.round(within(i.reps, 1, 600, 8)),
+          rest: i.rest === undefined ? undefined : within(i.rest, 0, 900, 120),
+        });
+        return {
+          ...d,
+          programmes: asList(d.programmes).map((p) => ({
+            ...p,
+            id: String(p.id),
+            name: str(p.name) || '?',
+            wave: WAVES[p.wave] ? p.wave : 'even',
+            days: asList(p.days).map((x) => ({
+              ...x,
+              id: String(x.id),
+              name: str(x.name) || '?',
+              items: asList(x.items)
+                .filter((i) => i.ex)
+                .map(planItem),
+            })),
+          })),
+          sessions: asList(d.sessions)
+            .filter((s) => isDay(s.date))
+            .map((s) => ({
+              ...s,
+              id: String(s.id),
+              name: str(s.name),
+              items: asList(s.items)
+                .filter((i) => i.ex)
+                .map((i) => ({ ...i, sets: (Array.isArray(i.sets) ? i.sets : []).filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1])) })),
+            }))
+            .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
+          live:
+            d.live && typeof d.live === 'object' && Array.isArray(d.live.items)
+              ? {
+                  ...d.live,
+                  items: asList(d.live.items).map((i) => ({ ...i, sets: asList(i.sets).map((s) => ({ ...s, w: within(s.w, 0, 1000, 0), r: within(s.r, 0, 3600, 0) })) })),
+                }
+              : undefined,
+          body: asList(d.body)
+            .filter((b) => isDay(b.date) && num(b.kg) > 0)
+            .sort((a, b) => (a.date < b.date ? -1 : 1)),
+          own: asList(d.own).map((x) => ({
+            ...x,
+            id: String(x.id),
+            name: str(x.name) || '?',
+            main: MUSCLES[x.main] ? x.main : 'abs',
+            gear: GEAR.includes(x.gear) ? x.gear : 'none',
+            kind: T.kinds[x.kind] ? x.kind : 'weight',
+          })),
+          goals: d.goals && typeof d.goals === 'object' ? d.goals : {},
+          bar: within(d.bar, 0, 50, 20),
+        };
+      };
+
+      // ---------------------------------------------------------------- exercises and what was lifted
+      function exercise(id) {
+        const e = EXERCISES[id];
+        if (e)
+          return {
+            id,
+            name: e[lang === 'de' ? 1 : 0],
+            other: e[lang === 'de' ? 0 : 1],
+            main: e[2],
+            also: e[3].split(' ').filter(Boolean),
+            gear: e[4],
+            kind: e[5],
+            how: e[lang === 'de' ? 7 : 6],
+          };
+        const o = shared.own.find((x) => x.id === id);
+        return o ? { ...o, also: [], how: str(o.note), isOwn: true } : { id, name: id, main: 'abs', also: [], gear: 'none', kind: 'weight', how: '' };
+      }
+      const everyExercise = () => [...Object.keys(EXERCISES), ...shared.own.map((o) => o.id)].map(exercise);
+      const kg = (n) => fmtNum(n, 2);
+      /** Epley's rule: what somebody could lift once, from a set of up to twelve. */
+      const once = (w, r) => (r < 1 ? 0 : r === 1 ? w : r > 12 ? w * 1.4 : w * (1 + r / 30));
+      const bodyOn = (date) => (shared.body.filter((b) => b.date <= date).at(-1) ?? shared.body[0])?.kg ?? 0;
+      /** What a set weighs, with one's own body where that is lifted. */
+      const load = (e, set, date) => (e.kind === 'body' ? set[0] + bodyOn(date) : set[0]);
+      const working = (sets) => sets.filter((s) => !s[3] && s[1] > 0);
+      let done = new Map(); // exercise id: [{ session, sets, best, volume }], old to new
+      function countAll() {
+        done = new Map();
+        for (const s of shared.sessions)
+          for (const i of s.items) {
+            const e = exercise(i.ex),
+              sets = working(i.sets);
+            if (sets.length === 0) continue;
+            const best = e.kind === 'time' ? Math.max(...sets.map((x) => x[1])) : Math.max(...sets.map((x) => once(load(e, x, s.date), x[1])));
+            done.set(i.ex, [...(done.get(i.ex) ?? []), { s, sets, best, volume: e.kind === 'time' ? 0 : sum(sets, (x) => load(e, x, s.date) * x[1]) }]);
+          }
+      }
+      const volumeOf = (s) =>
+        sum(s.items, (i) => {
+          const e = exercise(i.ex);
+          return e.kind === 'time' ? 0 : sum(working(i.sets), (x) => load(e, x, s.date) * x[1]);
+        });
+      const setText = (e, [w, r]) =>
+        e.kind === 'time' ? `${w > 0 ? `${kg(w)} kg, ` : ''}${fill(T.secs, { n: r })}` : e.kind === 'body' ? `${w > 0 ? `+${kg(w)} kg × ` : ''}${r}` : `${kg(w)} × ${r}`;
+      function setsText(e, sets) {
+        const l = working(sets);
+        return l.length === 0
+          ? ''
+          : l.every((s) => s[0] === l[0][0] && s[1] === l[0][1]) && l.length > 1
+            ? `${l.length} × ${setText(e, l[0]).replace(' × ', ' kg × ')}`.replace(/^(\d+) × (.*) kg × (\d+)$/, '$1 × $3, $2 kg')
+            : l.map((s) => setText(e, s)).join(', ');
+      }
+      const stepOf = (e) => (e.kind !== 'weight' ? 1 : e.gear === 'dumbbell' ? 2 : ['legs'].includes(MUSCLES[e.main]) && e.gear !== 'cable' ? 5 : 2.5);
+      const roundTo = (w, e) => {
+        const s = e.gear === 'dumbbell' ? 1 : 2.5;
+        return Math.max(e.gear === 'bar' ? shared.bar : 0, Math.round(w / s) * s);
+      };
+      /** What to lift next: a step more once every set of the last time was full, and as the week says. */
+      function target(ex, reps, wave = { load: 1, reps: 0 }) {
+        const e = exercise(ex);
+        const last = done.get(ex)?.at(-1);
+        if (!last)
+          return { w: e.kind === 'weight' ? (e.gear === 'bar' ? shared.bar : e.gear === 'dumbbell' ? 6 : 20) : 0, r: reps + (e.kind === 'time' ? 0 : wave.reps) };
+        const w = Math.max(...last.sets.map((s) => s[0]));
+        const mine = last.sets.filter((s) => s[0] === w);
+        if (e.kind !== 'weight') return { w, r: reps };
+        // The last time stood in a week of its own, lighter or heavier: that is taken out first.
+        const then = waveOn(last.s);
+        const fewest = Math.min(...mine.map((s) => s[1])),
+          wanted = Math.max(1, reps + then.reps);
+        const base = fewest > wanted + 3 ? (once(w, fewest) / (1 + wanted / 30)) * 0.96 : w / then.load + (fewest >= wanted && !then.easy ? stepOf(e) : 0);
+        return { w: roundTo(base * wave.load, e), r: Math.max(1, reps + wave.reps) };
+      }
+
+      function waveOn(s) {
+        const p = shared.programmes.find((x) => x.id === s.prog);
+        if (!p || s.prog !== shared.active || !isDay(shared.start) || s.date < monday(shared.start)) return { load: 1, reps: 0 };
+        const w = WAVES[p.wave];
+        return w[Math.floor(between(monday(shared.start), s.date) / 7) % w.length];
+      }
+
+      // ---- weeks and days of the programme in use
+      const monday = (day) => plus(day, -((dateOf(day).getDay() + 6) % 7));
+      const inUse = () => shared.programmes.find((p) => p.id === shared.active);
+      const weekNow = (p) => {
+        if (p.id !== shared.active || !isDay(shared.start)) return 0;
+        return Math.max(0, Math.floor(between(monday(shared.start), today()) / 7)) % WAVES[p.wave].length;
+      };
+      function nextDay(p) {
+        const days = p.days.filter((d) => d.items.length > 0);
+        if (days.length === 0) return null;
+        const last = shared.sessions.filter((s) => s.prog === p.id).at(-1);
+        const i = days.findIndex((d) => d.id === last?.day);
+        return days[(i + 1) % days.length];
+      }
+      const minutes = (d) => Math.round(sum(d.items, (i) => i.sets * ((i.rest ?? restOf(i.ex)) + 45)) / 60);
+      const restOf = (ex) => {
+        const e = exercise(ex);
+        return e.gear === 'bar' ? 150 : e.kind === 'time' ? 60 : 90;
+      };
+      const cutTo = (text, n) => {
+        const c = [...text];
+        return c.length > n ? `${c.slice(0, n - 1).join('')}…` : text;
+      };
+
+      // ---------------------------------------------------------------- pictures: a body, plates, lines
+      const BODY = {
+        // front and back; mirrored where a muscle has two sides
+        front: {
+          front: [['e', 31, 42, 7, 8]],
+          side: [['e', 25.5, 44, 4, 8]],
+          chest: [['e', 41.5, 50, 9, 7.5]],
+          biceps: [['e', 24.5, 63, 4.5, 10]],
+          forearms: [['e', 19.5, 86, 4, 12]],
+          abs: [
+            ['r', 43, 60, 6.3, 9],
+            ['r', 43, 70, 6.3, 9],
+            ['r', 43, 80, 6.3, 11],
+          ],
+          quads: [['e', 41, 119, 7.5, 20]],
+          calves: [['e', 40, 165, 4, 14]],
+        },
+        back: {
+          upper: [['e', 42.5, 41, 7.5, 9]],
+          side: [['e', 30, 43, 7, 7]],
+          triceps: [['e', 24.5, 62, 4.5, 11]],
+          forearms: [['e', 19.5, 86, 4, 12]],
+          back: [['e', 40, 61, 8, 13]],
+          lower: [['r', 44.5, 73, 5, 17]],
+          glutes: [['e', 42, 101, 8, 9]],
+          hams: [['e', 41, 129, 7, 17]],
+          calves: [['e', 40.5, 162, 5.5, 13]],
+        },
+      };
+      /** Two figures with their muscles; heat(muscle) from 0 to 1, onpick(muscle) when one is pressed. */
+      function man(heat, onpick) {
+        const figure = (side, dx) =>
+          svg(
+            'g',
+            { transform: `translate(${dx} 0)` },
+            svg('circle', { class: 'solid', cx: 50, cy: 15, r: 9.5 }),
+            svg('path', { class: 'skin', 'stroke-width': 13, d: 'M33 41C27 52 25 60 24 68L19 97M67 41C73 52 75 60 76 68L81 97' }),
+            svg('path', { class: 'skin', 'stroke-width': 17, d: 'M41 104L40 178M59 104L60 178' }),
+            svg('path', { class: 'solid', d: 'M45 22h10v9l16 6v18l-5 28 2 26H32l2-26-5-28V37l16-6z' }),
+            Object.entries(BODY[side]).flatMap(([m, list]) =>
+              list.flatMap(([kind, x, y, w, h]) =>
+                [0, 1].map((flip) => {
+                  const h1 = heat(m);
+                  return svg(
+                    kind === 'e' ? 'ellipse' : 'rect',
+                    {
+                      class: 'm',
+                      style: h1 > 0 ? `--heat:${Math.round(18 + h1 * 77)}%` : null,
+                      'data-on': onpick ? m : null,
+                      onclick: onpick ? () => onpick(m) : null,
+                      ...(kind === 'e' ? { cx: flip ? 100 - x : x, cy: y, rx: w, ry: h } : { x: flip ? 100 - x - w : x, y, width: w, height: h, rx: 2 }),
+                    },
+                    svg('title', {}, T.muscle[m]),
+                  );
+                }),
+              ),
+            ),
+          );
+        return svg('svg', { class: 'man', viewBox: '8 0 184 192', role: 'img', 'aria-label': T.muscles }, figure('front', 0), figure('back', 100));
+      }
+      /** Plates on each side for this weight, heavy ones first. */
+      function platesFor(w) {
+        let left = (w - shared.bar) / 2;
+        const out = [];
+        for (const p of [25, 20, 15, 10, 5, 2.5, 1.25])
+          while (left >= p - 1e-6) {
+            out.push(p);
+            left -= p;
+          }
+        return out;
+      }
+      function barPicture(w) {
+        const list = platesFor(w);
+        const looks = {
+          25: ['danger', 40, 9],
+          20: ['accent', 40, 8],
+          15: ['warning', 36, 7],
+          10: ['success', 30, 7],
+          5: ['muted', 22, 6],
+          2.5: ['muted', 16, 5],
+          1.25: ['muted', 12, 4],
+        };
+        let x = 28;
+        return el(
+          'div',
+          { className: 'barpic' },
+          svg(
+            'svg',
+            { viewBox: '0 0 170 44', 'aria-hidden': 'true' },
+            svg('rect', { x: 0, y: 20, width: 170, height: 4, rx: 2 }),
+            svg('rect', { x: 20, y: 15, width: 6, height: 14, rx: 2 }),
+            list.slice(0, 10).map((p) => {
+              const [tint, h, wide] = looks[p];
+              const r = svg('rect', { x, y: 22 - h / 2, width: wide, height: h, rx: 2, style: `--tint: var(--board-${tint})` });
+              x += wide + 2;
+              return r;
+            }),
+          ),
+          el(
+            'span',
+            { className: 's t-muted' },
+            list.length === 0
+              ? T.barOnly
+              : fill(T.plates, { p: [...byKey(list, (p) => p)].map(([p, l]) => `${l.length > 1 ? `${l.length} × ` : ''}${kg(p)}`).join(' + ') }),
+          ),
+        );
+      }
+      const pageWidth = () => {
+        const m = $('main');
+        const s = getComputedStyle(m);
+        return Math.min(1080, Math.max(260, m.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)));
+      };
+      const nice = (lo, hi, n = 4) => {
+        const raw = (hi - lo || 1) / n,
+          p = 10 ** Math.floor(Math.log10(raw));
+        const step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw);
+        const out = [];
+        for (let v = Math.floor(lo / step) * step; v < hi + step; v += step) out.push(Math.round(v * 1000) / 1000);
+        return out;
+      };
+      /** A line over days, or columns. points: [day, value, words]. */
+      function chart(points, { columns, goal, h = 190, unit = 'kg', smooth, w = pageWidth() } = {}) {
+        const values = [...points.map((p) => p[1]), ...(goal ? [goal] : [])];
+        const ticks = nice(columns ? 0 : Math.min(...values), Math.max(...values));
+        const [lo, hi] = [ticks[0], ticks.at(-1)];
+        const L = 40,
+          R = 8,
+          Top = 12,
+          B = 22;
+        const first = points[0][0],
+          span = Math.max(1, between(first, points.at(-1)[0]));
+        const x = (day, i) => (columns ? L + ((i + 0.5) / points.length) * (w - L - R) : L + (between(first, day) / span) * (w - L - R));
+        const y = (v) => Top + (1 - (v - lo) / (hi - lo)) * (h - Top - B);
+        const line = (list) => list.map(([d, v], i) => `${i ? 'L' : 'M'}${x(d, i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+        const wide = columns ? ((w - L - R) / points.length) * 0.7 : 0;
+        const flow = smooth
+          ? points.map(([d], i) => {
+              const near7 = points.slice(Math.max(0, i - 3), i + 4);
+              return [d, sum(near7, (p) => p[1]) / near7.length];
+            })
+          : points;
+        const every = Math.max(1, Math.ceil(points.length / Math.floor((w - L) / 62)));
+        const labels = columns
+          ? points.map((p, i) => [x(p[0], i), i % every === 0 && fmtDay(p[0], { day: 'numeric', month: 'numeric' })])
+          : Array(Math.min(6, Math.max(2, Math.floor(w / 110))))
+              .fill(0)
+              .map((_, i, all) => {
+                const day = plus(first, Math.round((i / (all.length - 1)) * span));
+                return [x(day), fmtDay(day, span > 300 ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' })];
+              });
+        return svg(
+          'svg',
+          {
+            class: 'chart',
+            viewBox: `0 0 ${w} ${h}`,
+            height: h,
+            role: 'img',
+            'aria-label': points.length > 1 ? `${fmtDay(first)}: ${kg(points[0][1])} ${unit}, ${fmtDay(points.at(-1)[0])}: ${kg(points.at(-1)[1])} ${unit}` : null,
+          },
+          ticks.map((t) => [
+            svg('line', { class: 'rule', x1: L, x2: w - R, y1: y(t), y2: y(t) }),
+            svg('text', { x: L - 7, y: y(t) + 4, 'text-anchor': 'end' }, t >= 10000 ? `${fmtNum(t / 1000)}k` : fmtNum(t)),
+          ]),
+          labels.map(
+            ([lx, text], i) =>
+              text && svg('text', { x: lx, y: h - 4, 'text-anchor': columns ? 'middle' : i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle' }, text),
+          ),
+          goal && [
+            svg('line', { class: 'goal', x1: L, x2: w - R, y1: y(goal), y2: y(goal) }),
+            svg('text', { class: 'gtext', x: L + 6, y: y(goal) - 5 }, fill(T.goalIs, { n: kg(goal) })),
+          ],
+          columns
+            ? points.map(([d, v, words], i) =>
+                svg(
+                  'rect',
+                  { class: 'col', x: x(d, i) - wide / 2, y: y(v), width: wide, height: Math.max(0, y(0) - y(v)), rx: 2 },
+                  svg('title', {}, words ?? `${fmtDay(d)}: ${kg(Math.round(v))} ${unit}`),
+                ),
+              )
+            : [
+                points.length > 1 && !smooth && svg('path', { class: 'area', d: `${line(points)}L${x(points.at(-1)[0])} ${h - B}L${x(first)} ${h - B}Z` }),
+                svg('path', { class: 'run', d: line(flow) }),
+                points.map(([d, v, words]) =>
+                  svg(
+                    'circle',
+                    { class: smooth ? 'soft' : 'dot', cx: x(d), cy: y(v), r: smooth ? 2.4 : 3.2 },
+                    svg('title', {}, words ?? `${fmtDay(d)}: ${kg(v)} ${unit}`),
+                  ),
+                ),
+              ],
+        );
+      }
+
+      // ---------------------------------------------------------------- a workout that runs
+      const liveItem = (i, wave) => {
+        const t = target(i.ex, i.reps, wave);
+        return {
+          ex: i.ex,
+          reps: t.r,
+          rest: i.rest ?? restOf(i.ex),
+          sets: Array.from({ length: Math.max(1, wave?.easy ? i.sets - 1 : i.sets) }, () => ({ w: t.w, r: t.r })),
+        };
+      };
+      function begin(day, prog) {
+        const wave = prog ? WAVES[prog.wave][weekNow(prog)] : undefined;
+        change((d) => ({
+          ...d,
+          live: {
+            at: new Date().toISOString(),
+            name: day?.name ?? T.freeOne,
+            ...(prog ? { prog: prog.id, day: day.id } : {}),
+            items: (day?.items ?? []).map((i) => liveItem(i, wave)),
+          },
+        }));
+        go({ area: 'today' }, { replace: at.area === 'today' });
+        render();
+      }
+      const changeLive = (fn, options) => change((d) => (d.live ? { ...d, live: fn(d.live) } : d), options);
+      const changeItem = (i, fn, options) => changeLive((l) => ({ ...l, items: l.items.map((x, j) => (j === i ? fn(x) : x)) }), options);
+      // Pressing + five times is one change: what is typed is kept here for a moment, and stored once the hand rests.
+      let typed = new Map();
+      let typedEnds;
+      const flush = () => {
+        clearTimeout(typedEnds);
+        if (!shared.live) typed.clear();
+        if (typed.size === 0) return;
+        const now = typed;
+        typed = new Map();
+        changeLive((l) => ({ ...l, items: l.items.map((x, i) => ({ ...x, sets: x.sets.map((s, k) => ({ ...s, ...(now.get(`${i}:${k}`) ?? {}) })) })) }));
+      };
+      function type(i, k, more) {
+        typed.set(`${i}:${k}`, { ...typed.get(`${i}:${k}`), ...more });
+        clearTimeout(typedEnds);
+        typedEnds = setTimeout(flush, 900);
+      }
+      addEventListener('pagehide', flush);
+      function check(i, k) {
+        flush();
+        const s = shared.live.items[i].sets[k];
+        const on = !s.done;
+        wakeSound();
+        changeLive((l) => {
+          const item = l.items[i];
+          const items = l.items.map((x, j) =>
+            j === i
+              ? {
+                  ...x,
+                  sets: x.sets.map((y, n) =>
+                    n === k ? { ...y, done: on || undefined } : n > k && on && !y.done && !y.warm && !s.warm && y.w !== s.w ? { ...y, w: s.w } : y,
+                  ),
+                }
+              : x,
+          );
+          const rest = s.warm ? 45 : item.rest;
+          const left = items.some((x) => x.sets.some((y) => !y.done));
+          return { ...l, items, restEnds: on && left && rest > 0 ? new Date(Date.now() + rest * 1000).toISOString() : undefined, restAll: rest };
+        });
+        if (on) {
+          const now = shared.live.items[i];
+          if (now.sets.every((x) => x.done)) {
+            const j = shared.live.items.findIndex((x, n) => n > i && x.sets.some((y) => !y.done));
+            if (j > 0) turn({ tab: String(j) });
+          }
+        }
+      }
+      let ears = null;
+      function wakeSound() {
+        if (shared.beep === false) return;
+        try {
+          ears ??= new AudioContext();
+          ears.resume();
+        } catch {
+          ears = null;
+        }
+      }
+      function beep() {
+        if (!ears || shared.beep === false) return;
+        for (const [t, f] of [
+          [0, 660],
+          [0.18, 660],
+          [0.36, 990],
+        ]) {
+          const o = ears.createOscillator(),
+            g = ears.createGain();
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0, ears.currentTime + t);
+          g.gain.linearRampToValueAtTime(0.25, ears.currentTime + t + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.001, ears.currentTime + t + 0.16);
+          o.connect(g).connect(ears.destination);
+          o.start(ears.currentTime + t);
+          o.stop(ears.currentTime + t + 0.2);
+        }
+      }
+      let ticking = 0;
+      let rang = null;
+      /** The clock at the foot goes on by itself, without drawing the page anew. */
+      function tock() {
+        const box = document.querySelector('.timer');
+        const l = shared.live;
+        if (!box || !l) {
+          clearInterval(ticking);
+          ticking = 0;
+          return;
+        }
+        const left = l.restEnds ? Math.ceil((new Date(l.restEnds) - Date.now()) / 1000) : null;
+        const mins = Math.max(0, Math.floor((Date.now() - new Date(l.at)) / 60000));
+        box.classList.toggle('over', left !== null && left <= 0);
+        box.querySelector('b').textContent =
+          left === null ? fill(T.since, { n: mins }) : left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : T.restOver;
+        box.querySelector('.t-meter').hidden = left === null || left <= 0;
+        box.querySelector('.t-meter i').style.width = `${left > 0 ? (left / Math.max(1, l.restAll ?? 120)) * 100 : 0}%`;
+        if (left !== null && left <= 0 && left > -3 && rang !== l.restEnds) {
+          rang = l.restEnds;
+          beep();
+        }
+      }
+      function stepper(label, value, by, show, onset) {
+        const input = el('input', {
+          type: 'text',
+          inputMode: 'decimal',
+          value: show(value),
+          'aria-label': label,
+          'data-k': `in:${label}`,
+          disabled: board.readOnly,
+          onfocus: (e) => e.currentTarget.select(),
+          oninput: () => {
+            const n = readNum(input.value);
+            if (n !== null && n >= 0) {
+              value = n;
+              onset(n);
+            }
+          },
+          onkeydown: (e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+          },
+        });
+        const move = (n) => {
+          value = Math.max(0, Math.round((value + n) * 100) / 100);
+          input.value = show(value);
+          onset(value);
+        };
+        return el(
+          'div',
+          { className: 'stepper' },
+          el('button', { type: 'button', tabIndex: -1, 'aria-label': `${label} −`, disabled: board.readOnly, onclick: () => move(-by) }, '−'),
+          input,
+          el('button', { type: 'button', tabIndex: -1, 'aria-label': `${label} +`, disabled: board.readOnly, onclick: () => move(by) }, '+'),
+        );
+      }
+      const exerciseMenu = (on, now) =>
+        GROUPS.map((g) => ({
+          label: T.groups[g],
+          items: () => {
+            const list = everyExercise().filter((e) => MUSCLES[e.main] === g);
+            return list.map((e) => ({ label: e.name, hint: T.gear[e.gear], ...(now ? { checked: e.id === now } : {}), on: () => on(e.id) }));
+          },
+        }));
+      function livePage() {
+        const l = shared.live;
+        const n = l.items.length;
+        const i = Math.min(n - 1, Math.max(0, Number(at.tab ?? l.items.findIndex((x) => x.sets.some((s) => !s.done))) || 0));
+        const item = l.items[i];
+        const page = {
+          title: l.name,
+          tab: String(i),
+          tabs: l.items.map((x, j) => ({ id: String(j), label: `${x.sets.length > 0 && x.sets.every((s) => s.done) ? '✓ ' : ''}${exercise(x.ex).name}` })),
+          menu: () => [
+            {
+              label: T.addExercise,
+              ico: 'plus',
+              items: exerciseMenu((ex) => {
+                changeLive((v) => ({ ...v, items: [...v.items, liveItem({ ex, sets: 3, reps: exercise(ex).kind === 'time' ? 40 : 10 })] }));
+                turn({ tab: String(n) });
+              }),
+            },
+            item && {
+              label: T.swap,
+              items: exerciseMenu(
+                (ex) => changeItem(i, (x) => ({ ...liveItem({ ex, sets: x.sets.length, reps: exercise(ex).kind === 'time' ? 40 : x.reps }) })),
+                item.ex,
+              ),
+            },
+            item && {
+              label: T.takeOut,
+              on: () => {
+                const old = l.items;
+                changeLive((v) => ({ ...v, items: v.items.filter((_, j) => j !== i) }), {
+                  say: fill(T.gone, { n: exercise(item.ex).name }),
+                  undo: (d) => ({ ...d, live: d.live && { ...d.live, items: old } }),
+                });
+              },
+            },
+            '-',
+            { label: T.beep, checked: shared.beep !== false, on: () => change((d) => ({ ...d, beep: d.beep === false ? undefined : false })) },
+            { label: T.stopIt, ico: 'trash', danger: true, on: () => change((d) => ({ ...d, live: undefined }), { say: T.discarded, undo: (d) => ({ ...d, live: l }) }) },
+          ],
+        };
+        const left = sum(l.items, (x) => x.sets.filter((s) => !s.done).length);
+        page.foot = [
+          el('div', { className: 'timer', role: 'timer' }, el('b', {}, ''), el('div', { className: 't-meter' }, el('i', {}))),
+          l.restEnds &&
+            !board.readOnly && [
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 'chip',
+                  'data-k': 'more30',
+                  onclick: () => changeLive((v) => ({ ...v, restEnds: new Date(Math.max(Date.now(), new Date(v.restEnds)) + 30000).toISOString() })),
+                },
+                T.more30,
+              ),
+              innerWidth >= 600 &&
+                el('button', { type: 'button', className: 'chip', 'data-k': 'skip', onclick: () => changeLive((v) => ({ ...v, restEnds: undefined })) }, T.skip),
+            ],
+          !board.readOnly && button(T.finish, finish, { primary: left === 0, key: 'finish' }),
+        ];
+        page.drawn = () => {
+          tock();
+          if (!ticking) ticking = setInterval(tock, 500);
+        };
+        if (!item) {
+          page.body = none(
+            '',
+            !board.readOnly &&
+              el(
+                'button',
+                {
+                  type: 'button',
+                  className: 't-button t-primary',
+                  'aria-haspopup': 'menu',
+                  'data-k': 'addex',
+                  onclick: (e) => openMenu(e.currentTarget, page.menu()[0].items),
+                },
+                icon('plus'),
+                T.addExercise,
+              ),
+          );
+          return page;
+        }
+        const e = exercise(item.ex);
+        const last = done.get(item.ex)?.at(-1);
+        const set = (k, more) => changeItem(i, (x) => ({ ...x, sets: x.sets.map((s, j) => (j === k ? { ...s, ...more } : s)) }));
+        const setMenu = (s, k) => [
+          {
+            label: T.effort,
+            hint: s.e ? String(s.e) : '',
+            items: [
+              ...[6, 7, 8, 9, 10].map((v) => ({ label: `${v}`, hint: T.efforts[v], checked: s.e === v, on: () => set(k, { e: v }) })),
+              { label: T.noEffort, checked: !s.e, on: () => set(k, { e: undefined }) },
+            ],
+          },
+          { label: T.warm, checked: Boolean(s.warm), on: () => set(k, { warm: s.warm ? undefined : true }) },
+          '-',
+          { label: T.removeSet, ico: 'trash', danger: true, on: () => changeItem(i, (x) => ({ ...x, sets: x.sets.filter((_, j) => j !== k) })) },
+        ];
+        let no = 0;
+        const heavy = item.sets.find((s) => !s.done) ?? item.sets.at(-1);
+        page.body = [
+          el(
+            'div',
+            { className: 'bar' },
+            el(
+              'button',
+              { type: 'button', className: 'link', 'data-k': 'how', onclick: () => go({ area: 'exercises', sub: MUSCLES[e.main], ex: e.id, tab: 'how' }) },
+              T.how,
+            ),
+            el('span', { className: 't-muted' }, last ? fill(T.lastTime, { s: setsText(e, last.sets) }) : T.never),
+          ),
+          el(
+            'div',
+            { className: 'sets' },
+            el('span', {}),
+            el('span', { className: 'label' }, e.kind === 'body' ? '+ kg' : 'kg'),
+            el('span', { className: 'label' }, e.kind === 'time' ? T.seconds : T.reps),
+            el('span', {}),
+            item.sets.map((s0, k) => {
+              const s = { ...s0, ...(typed.get(`${i}:${k}`) ?? {}) };
+              const label = s.warm ? T.warm : fill(T.set, { n: ++no });
+              return [
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: `no${s.warm ? ' warm' : ''}`,
+                    'aria-label': label,
+                    title: label,
+                    'aria-haspopup': 'menu',
+                    'data-k': `no:${k}`,
+                    disabled: board.readOnly,
+                    onclick: (ev) => {
+                      flush();
+                      openMenu(ev.currentTarget, setMenu(shared.live.items[i].sets[k], k));
+                    },
+                  },
+                  s.warm ? T.warm[0] : String(no),
+                ),
+                el(
+                  'div',
+                  { className: s.done ? 'isdone' : '' },
+                  stepper(`${label}: ${T.weight}`, s.w, stepOf(e) === 1 ? 2.5 : e.gear === 'dumbbell' ? 1 : 2.5, kg, (w) => type(i, k, { w })),
+                ),
+                el(
+                  'div',
+                  { className: s.done ? 'isdone' : '' },
+                  stepper(`${label}: ${T.reps}`, s.r, e.kind === 'time' ? 5 : 1, String, (r) => type(i, k, { r: Math.round(r) })),
+                ),
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'ok',
+                    role: 'checkbox',
+                    'aria-checked': String(Boolean(s.done)),
+                    'aria-label': label,
+                    'data-k': `ok:${k}`,
+                    disabled: board.readOnly,
+                    onclick: () => check(i, k),
+                  },
+                  icon('check'),
+                ),
+              ];
+            }),
+          ),
+          e.gear === 'bar' && heavy && barPicture(heavy.w),
+          !board.readOnly &&
+            el(
+              'div',
+              { className: 'chips' },
+              chip(
+                T.addSet,
+                undefined,
+                () => {
+                  flush();
+                  changeItem(i, (x) => ({ ...x, sets: [...x.sets, { w: x.sets.at(-1)?.w ?? 0, r: x.sets.at(-1)?.r ?? x.reps }] }));
+                },
+                { 'aria-pressed': null },
+              ),
+              e.kind === 'weight' &&
+                !item.sets.some((s) => s.warm) &&
+                chip(
+                  T.warmUps,
+                  undefined,
+                  () => {
+                    flush();
+                    changeItem(i, (x) => {
+                      const top = Math.max(...x.sets.map((s) => s.w));
+                      return {
+                        ...x,
+                        sets: [
+                          [0.4, 8],
+                          [0.6, 5],
+                          [0.8, 3],
+                        ]
+                          .map(([p, r]) => ({ w: roundTo(top * p, e), r, warm: true }))
+                          .concat(x.sets),
+                      };
+                    });
+                  },
+                  { 'aria-pressed': null },
+                ),
+            ),
+          left === 0
+            ? el('p', { className: 't-lead' }, T.allDone)
+            : l.items[i + 1] && el('p', { className: 's t-muted' }, fill(T.nextOne, { n: exercise(l.items[i + 1].ex).name })),
+        ];
+        return page;
+      }
+      function finish() {
+        flush();
+        const l = shared.live;
+        const items = l.items
+          .map((x) => ({ ex: x.ex, sets: x.sets.filter((s) => s.done && s.r > 0).map((s) => (s.warm ? [s.w, s.r, s.e ?? 0, 1] : s.e ? [s.w, s.r, s.e] : [s.w, s.r])) }))
+          .filter((x) => x.sets.length > 0);
+        if (items.length === 0) {
+          change((d) => ({ ...d, live: undefined }), { say: T.discarded, undo: (d) => ({ ...d, live: l }) });
+          return;
+        }
+        const one = {
+          id: newId(),
+          date: iso(new Date(l.at)),
+          min: Math.max(1, Math.round((Date.now() - new Date(l.at)) / 60000)),
+          prog: l.prog,
+          day: l.day,
+          name: l.name,
+          items,
+        };
+        const before = new Map(items.map((i) => [i.ex, Math.max(0, ...(done.get(i.ex) ?? []).map((x) => x.best))]));
+        change((d) => ({ ...d, live: undefined, sessions: [...d.sessions, one] }));
+        go({ area: 'log', sub: 'sessions', session: one.id });
+        const best = items.filter((i) => (done.get(i.ex)?.at(-1)?.best ?? 0) > before.get(i.ex) + 0.01 && before.get(i.ex) > 0);
+        let feel = 0;
+        const faces = el(
+          'div',
+          { className: 'chips' },
+          [1, 2, 3, 4, 5].map((n) =>
+            chip(T.feels[n], false, (e) => {
+              feel = n;
+              for (const c of faces.children) c.setAttribute('aria-pressed', String(c === e.currentTarget));
+            }),
+          ),
+        );
+        const note = el('textarea', { className: 't-field', rows: 3, 'aria-label': T.note, placeholder: T.note });
+        const win = openWindow({
+          title: T.well,
+          body: [
+            figs([
+              [one.min, T.min],
+              [sum(items, (i) => working(i.sets).length), T.sets],
+              [fmtNum(volumeOf(one) / 1000), 't'],
+            ]),
+            best.length > 0 &&
+              el(
+                'ul',
+                { className: 'rows' },
+                best.map((i) => row({ sign: '🏆', name: exercise(i.ex).name, sub: T.newRecord })),
+              ),
+            el('p', { className: 's t-muted' }, T.howWas),
+            faces,
+            note,
+          ],
+          foot: [
+            button(
+              F.save,
+              () => {
+                if (feel || note.value.trim()) save('sessions', { ...one, feel: feel || undefined, note: note.value.trim() || undefined });
+                win.close();
+              },
+              { primary: true },
+            ),
+          ],
+        });
+      }
+
+      // ---------------------------------------------------------------- today
+      const weekDays = () => {
+        const m = monday(today());
+        return Array.from({ length: 7 }, (_, i) => plus(m, i));
+      };
+      const setsIn = (from, to = today()) => {
+        const map = new Map();
+        for (const s of shared.sessions)
+          if (s.date > from && s.date <= to)
+            for (const i of s.items) {
+              const e = exercise(i.ex),
+                n = working(i.sets).length;
+              map.set(e.main, (map.get(e.main) ?? 0) + n);
+              for (const m of e.also) map.set(m, (map.get(m) ?? 0) + n / 2);
+            }
+        return map;
+      };
+      function streak() {
+        const weeks = new Set(shared.sessions.map((s) => monday(s.date)));
+        let w = monday(today()),
+          n = 0;
+        if (!weeks.has(w)) w = plus(w, -7);
+        while (weeks.has(w)) {
+          n++;
+          w = plus(w, -7);
+        }
+        return n;
+      }
+      const planLines = (day, wave) =>
+        day.items.map((i) => {
+          const e = exercise(i.ex),
+            t = target(i.ex, i.reps, wave);
+          return el(
+            'li',
+            {},
+            el('span', { className: 'grow cut' }, e.name),
+            el(
+              'span',
+              { className: 't-muted' },
+              `${fill(T.setsReps, { s: wave?.easy ? Math.max(1, i.sets - 1) : i.sets, r: e.kind === 'time' ? fill(T.secs, { n: t.r }) : t.r })}${t.w > 0 ? `, ${e.kind === 'body' ? '+' : ''}${kg(t.w)} kg` : ''}`,
+            ),
+          );
+        });
+      function todayPage() {
+        if (shared.live) return livePage();
+        const p = inUse(),
+          day = p && nextDay(p),
+          week = p ? weekNow(p) : 0;
+        const wave = p && WAVES[p.wave][week];
+        const from7 = plus(today(), -7);
+        const heat = setsIn(from7),
+          top = Math.max(1, ...heat.values());
+        const did = new Set(shared.sessions.map((s) => s.date));
+        const others = () => [
+          ...(p?.days ?? []).filter((d) => d.items.length > 0).map((d) => ({ label: d.name, hint: fill(T.about, { n: minutes(d) }), on: () => begin(d, p) })),
+          '-',
+          { label: T.freeOne, on: () => begin(null, null) },
+        ];
+        return {
+          title: T.today,
+          menu: () => settingsMenu(),
+          body: [
+            day
+              ? el(
+                  'div',
+                  { className: 'nextup' },
+                  el(
+                    'div',
+                    {},
+                    el(
+                      'p',
+                      { className: 's t-muted' },
+                      [T.next, WAVES[p.wave].length > 1 && fill(T.weekOf, { n: week + 1, all: WAVES[p.wave].length }), wave.easy && T.easy].filter(Boolean).join(' · '),
+                    ),
+                    el('p', { className: 't-lead' }, day.name),
+                  ),
+                  el('ul', {}, planLines(day, wave)),
+                  !board.readOnly &&
+                    el(
+                      'div',
+                      { className: 'bar' },
+                      button(T.start, () => begin(day, p), { ico: 'go', primary: true }),
+                      el(
+                        'button',
+                        { type: 'button', className: 't-button', 'aria-haspopup': 'menu', 'data-k': 'other', onclick: (e) => openMenu(e.currentTarget, others()) },
+                        T.startOther,
+                      ),
+                      el('span', { className: 's t-muted' }, fill(T.about, { n: minutes(day) })),
+                    ),
+                )
+              : none(
+                  T.noPlan,
+                  button(T.choosePlan, () => go({ area: 'plan', sub: shared.programmes[0]?.id }), { primary: true }),
+                ),
+            sect(
+              T.thisWeek,
+              el(
+                'div',
+                { className: 'days' },
+                weekDays().map((d) =>
+                  el(
+                    'div',
+                    { className: `${did.has(d) ? 'done' : ''}${d === today() ? ' now' : ''}` },
+                    el('span', { className: 'xs' }, fmtDay(d, { weekday: 'short' })),
+                    did.has(d) ? icon('check') : el('span', {}, String(dateOf(d).getDate())),
+                  ),
+                ),
+              ),
+            ),
+            figs([
+              [weekDays().filter((d) => did.has(d)).length, T.nWorkouts],
+              [
+                fmtNum(
+                  sum(
+                    shared.sessions.filter((s) => s.date > from7),
+                    volumeOf,
+                  ) / 1000,
+                ),
+                T.tonnes,
+              ],
+              [streak(), T.streak],
+              shared.body.length > 0 && [kg(shared.body.at(-1).kg), T.bodyNow],
+            ]),
+            el(
+              'div',
+              { className: 'split' },
+              sect(T.last, shared.sessions.length > 0 ? el('ul', { className: 'rows' }, shared.sessions.slice(-5).reverse().map(sessionRow)) : none(T.noSessions)),
+              sect(
+                T.d7,
+                man(
+                  (m) => (heat.get(m) ?? 0) / top,
+                  (m) => go({ area: 'exercises', sub: MUSCLES[m] }),
+                ),
+              ),
+            ),
+          ],
+        };
+      }
+      function settingsMenu() {
+        return [
+          {
+            label: T.settings,
+            items: [
+              {
+                label: T.barWeight,
+                hint: `${kg(shared.bar)} kg`,
+                items: [20, 15, 10, 7.5].map((n) => ({ label: `${kg(n)} kg`, checked: shared.bar === n, on: () => change((d) => ({ ...d, bar: n })) })),
+              },
+              { label: T.beep, checked: shared.beep !== false, on: () => change((d) => ({ ...d, beep: d.beep === false ? undefined : false })) },
+            ],
+          },
+          { label: T.bodyAdd, ico: 'plus', on: () => bodyForm() },
+        ];
+      }
+
+      // ---------------------------------------------------------------- plan
+      const saveDay = (p, day, fn, options) => {
+        const old = p;
+        change(
+          (d) => ({ ...d, programmes: d.programmes.map((x) => (x.id === p.id ? { ...x, days: x.days.map((y) => (y.id === day.id ? fn(y) : y)) } : x)) }),
+          options && { ...options, undo: (d) => ({ ...d, programmes: put(d.programmes, old) }) },
+        );
+      };
+      const nameForm = (value, on) =>
+        openForm({ title: T.rename, value: { name: value }, fields: [{ k: 'name', label: T.name, needed: true, max: 60 }], onsave: (v) => on(v.name) });
+      const startMenu = () => ['full', 'split', 'ppl', 'home', 'empty'].map((k) => ({ label: T.fromStyle[k], on: () => addProgramme(k) }));
+      function addProgramme(k) {
+        const p = { ...programme(k), id: newId() };
+        const first = !inUse();
+        change((d) => ({ ...d, programmes: [...d.programmes, p], ...(first ? { active: p.id, start: today() } : {}) }));
+        go({ area: 'plan', sub: p.id });
+      }
+      const activate = (p) => {
+        const old = [shared.active, shared.start];
+        change((d) => ({ ...d, active: p.id, start: today() }), { say: fill(T.activated, { n: p.name }), undo: (d) => ({ ...d, active: old[0], start: old[1] }) });
+      };
+      function planPage() {
+        const p = shared.programmes.find((x) => x.id === at.sub) ?? shared.programmes[0];
+        if (!p)
+          return {
+            title: T.plan,
+            body: [
+              none(T.noPlan),
+              el(
+                'div',
+                { className: 'chips' },
+                startMenu().map((m) => chip(m.label, undefined, m.on, { 'aria-pressed': null })),
+              ),
+            ],
+          };
+        const day = p.days.find((d) => d.id === at.tab) ?? p.days[0];
+        const waves = WAVES[p.wave];
+        const week = at.part === undefined ? weekNow(p) : Math.min(waves.length - 1, Number(at.part) || 0);
+        const addDay = () => {
+          const d1 = { id: newId(), name: `${T.day} ${String.fromCharCode(65 + p.days.length)}`, items: [] };
+          save('programmes', { ...p, days: [...p.days, d1] });
+          turn({ tab: d1.id });
+        };
+        const page = {
+          title: p.name,
+          tabs: p.days.map((d) => ({ id: d.id, label: d.name })),
+          tab: day?.id,
+          parts: waves.length > 1 ? waves.map((w, i) => ({ id: String(i), label: fill(T.week, { n: i + 1 }) })) : null,
+          part: String(week),
+          actions: p.id !== shared.active && !board.readOnly && button(T.activate, () => activate(p), { primary: true }),
+          menu: () => [
+            day && {
+              label: T.addExercise,
+              ico: 'plus',
+              items: exerciseMenu((ex) =>
+                saveDay(p, day, (y) => ({ ...y, items: [...y.items, { id: newId(), ex, sets: 3, reps: exercise(ex).kind === 'time' ? 40 : 8 }] })),
+              ),
+            },
+            day && {
+              label: day.name,
+              items: [
+                { label: T.rename, on: () => nameForm(day.name, (name) => saveDay(p, day, (y) => ({ ...y, name }))) },
+                {
+                  label: T.duplicate,
+                  on: () => {
+                    const c = { ...structuredClone(day), id: newId(), name: fill(T.copyOf, { n: day.name }) };
+                    save('programmes', { ...p, days: [...p.days, c] });
+                    turn({ tab: c.id });
+                  },
+                },
+                {
+                  label: F.remove,
+                  danger: true,
+                  ico: 'trash',
+                  off: p.days.length < 2,
+                  on: () => {
+                    turn({ tab: undefined });
+                    save('programmes', { ...p, days: without(p.days, day.id) }, fill(T.gone, { n: day.name }));
+                  },
+                },
+              ],
+            },
+            { label: T.newDay, on: addDay },
+            '-',
+            {
+              label: T.wave,
+              items: Object.keys(WAVES).map((k) => ({
+                label: T.waves[k],
+                checked: p.wave === k,
+                on: () => {
+                  turn({ part: undefined });
+                  save('programmes', { ...p, wave: k });
+                },
+              })),
+            },
+            {
+              label: T.programme,
+              items: [
+                { label: T.rename, on: () => nameForm(p.name, (name) => save('programmes', { ...p, name })) },
+                { label: T.activate, off: p.id === shared.active, on: () => activate(p) },
+                {
+                  label: T.duplicate,
+                  on: () => {
+                    const c = { ...structuredClone(p), id: newId(), name: fill(T.copyOf, { n: p.name }) };
+                    save('programmes', c);
+                    go({ area: 'plan', sub: c.id });
+                  },
+                },
+                '-',
+                {
+                  label: F.remove,
+                  danger: true,
+                  ico: 'trash',
+                  on: () => {
+                    go({ area: 'plan', sub: shared.programmes.find((x) => x.id !== p.id)?.id }, { replace: true });
+                    drop('programmes', p.id, fill(T.gone, { n: p.name }));
+                  },
+                },
+              ],
+            },
+            { label: T.newProgramme, ico: 'plus', items: startMenu() },
+          ],
+        };
+        if (!day) {
+          page.body = none(T.emptyDay, button(T.newDay, addDay, { ico: 'plus' }));
+          return page;
+        }
+        const wave = waves[week];
+        const itemMenu = (i, n) => {
+          const e = exercise(i.ex);
+          const set = (more) => saveDay(p, day, (y) => ({ ...y, items: put(y.items, { id: i.id, ...more }) }));
+          const shift = (by) =>
+            saveDay(p, day, (y) => {
+              const l = [...y.items];
+              const k = l.findIndex((x) => x.id === i.id);
+              [l[k], l[k + by]] = [l[k + by], l[k]];
+              return { ...y, items: l };
+            });
+          return [
+            { label: T.sets, hint: String(i.sets), items: [1, 2, 3, 4, 5, 6, 8].map((v) => ({ label: String(v), checked: i.sets === v, on: () => set({ sets: v }) })) },
+            {
+              label: e.kind === 'time' ? T.seconds : T.reps,
+              hint: String(i.reps),
+              items: (e.kind === 'time' ? [20, 30, 40, 45, 60, 90, 120] : [1, 3, 5, 6, 8, 10, 12, 15, 20]).map((v) => ({
+                label: String(v),
+                checked: i.reps === v,
+                on: () => set({ reps: v }),
+              })),
+            },
+            {
+              label: T.rest,
+              hint: fill(T.secs, { n: i.rest ?? restOf(i.ex) }),
+              items: [0, 45, 60, 90, 120, 150, 180, 240, 300].map((v) => ({
+                label: v < 120 ? fill(T.secs, { n: v }) : `${fmtNum(v / 60)} ${T.min}`,
+                checked: (i.rest ?? restOf(i.ex)) === v,
+                on: () => set({ rest: v }),
+              })),
+            },
+            '-',
+            { label: T.swap, items: exerciseMenu((ex) => set({ ex, ...(exercise(ex).kind !== e.kind ? { reps: exercise(ex).kind === 'time' ? 40 : 8 } : {}) }), i.ex) },
+            {
+              label: T.move,
+              items: [
+                { label: T.earlier, off: n === 0, on: () => shift(-1) },
+                { label: T.later, off: n === day.items.length - 1, on: () => shift(1) },
+                '-',
+                ...p.days
+                  .filter((x) => x.id !== day.id)
+                  .map((x) => ({
+                    label: fill(T.toDay, { n: x.name }),
+                    on: () =>
+                      save('programmes', {
+                        ...p,
+                        days: p.days.map((y) => (y.id === day.id ? { ...y, items: without(y.items, i.id) } : y.id === x.id ? { ...y, items: [...y.items, i] } : y)),
+                      }),
+                  })),
+              ],
+            },
+            '-',
+            {
+              label: T.takeOut,
+              ico: 'trash',
+              danger: true,
+              on: () => saveDay(p, day, (y) => ({ ...y, items: without(y.items, i.id) }), { say: fill(T.gone, { n: e.name }) }),
+            },
+          ];
+        };
+        page.body = [
+          el(
+            'p',
+            { className: 's t-muted' },
+            [
+              p.id === shared.active && isDay(shared.start) && fill(T.isActive, { d: fmtDay(shared.start) }),
+              day.items.length > 0 && fill(T.about, { n: minutes(day) }),
+              wave.easy && T.easy,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          ),
+          day.items.length === 0
+            ? none(T.emptyDay)
+            : el(
+                'ul',
+                { className: 'rows' },
+                day.items.map((i, n) => {
+                  const e = exercise(i.ex),
+                    t = target(i.ex, i.reps, wave);
+                  return row({
+                    sign: el('b', { className: 't-muted', style: 'min-width:16px' }, String(n + 1)),
+                    name: e.name,
+                    sub: `${T.muscle[e.main]}, ${T.gear[e.gear]}`,
+                    key: i.id,
+                    on: () => go({ area: 'exercises', sub: MUSCLES[e.main], ex: e.id }),
+                    end: el(
+                      'div',
+                      { className: 'end' },
+                      el('b', {}, fill(T.setsReps, { s: wave.easy ? Math.max(1, i.sets - 1) : i.sets, r: e.kind === 'time' ? fill(T.secs, { n: t.r }) : t.r })),
+                      el(
+                        'p',
+                        { className: 's t-muted' },
+                        t.w > 0 ? `${e.kind === 'body' ? '+' : ''}${kg(t.w)} kg` : done.has(i.ex) || e.kind !== 'weight' ? '' : T.never,
+                      ),
+                    ),
+                    after: !board.readOnly && round('more', F.more, (ev) => openMenu(ev.currentTarget, itemMenu(i, n)), { 'data-k': `it:${i.id}` }),
+                  });
+                }),
+              ),
+          !board.readOnly &&
+            el(
+              'div',
+              { className: 'bar' },
+              el(
+                'button',
+                { type: 'button', className: 't-button', 'aria-haspopup': 'menu', 'data-k': 'addex', onclick: (e) => openMenu(e.currentTarget, page.menu()[0].items) },
+                icon('plus'),
+                T.addExercise,
+              ),
+              day.items.length > 0 && !shared.live && p.id === shared.active && button(T.start, () => begin(day, p), { ico: 'go' }),
+            ),
+        ];
+        return page;
+      }
+
+      // ---------------------------------------------------------------- exercises
+      function exercisesPage() {
+        if (at.ex) return exercisePage();
+        const list = everyExercise().filter((e) => (at.sub === 'own' ? e.isOwn : MUSCLES[e.main] === (at.sub ?? 'legs')));
+        const muscles = Object.keys(MUSCLES).filter((m) => MUSCLES[m] === at.sub);
+        return {
+          title: at.sub === 'own' ? T.own : (T.groups[at.sub] ?? T.groups.legs),
+          actions: !board.readOnly && button(T.newExercise, () => ownForm({ main: muscles[0] ?? 'abs' }), { ico: 'plus' }),
+          body: el(
+            'div',
+            { className: at.sub === 'own' ? '' : 'split' },
+            list.length === 0
+              ? none(T.noHistory)
+              : el(
+                  'div',
+                  { style: 'display:flex; flex-direction:column; gap:16px' },
+                  [...byKey(list, (e) => e.main)].map(([m, l]) =>
+                    sect(
+                      T.muscle[m],
+                      el(
+                        'ul',
+                        { className: 'rows' },
+                        l.map((e) => {
+                          const h = done.get(e.id);
+                          return row({
+                            name: e.name,
+                            sub: T.gear[e.gear],
+                            key: e.id,
+                            on: () => go({ area: 'exercises', sub: at.sub, ex: e.id, tab: h ? 'history' : 'how' }),
+                            end: el(
+                              'span',
+                              { className: 's t-muted end' },
+                              h
+                                ? e.kind === 'time'
+                                  ? fill(T.secs, { n: Math.max(...h.map((x) => x.best)) })
+                                  : e.kind === 'weight'
+                                    ? `${kg(Math.round(Math.max(...h.map((x) => x.best))))} kg`
+                                    : setText(e, h.at(-1).sets[0])
+                                : '',
+                            ),
+                          });
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
+            at.sub !== 'own' &&
+              man(
+                (m) => (muscles.includes(m) ? 1 : 0),
+                (m) => go({ area: 'exercises', sub: MUSCLES[m] }),
+              ),
+          ),
+        };
+      }
+      function ownForm(o) {
+        openForm({
+          title: o.id ? T.edit : T.newExercise,
+          value: o,
+          fields: [
+            { k: 'name', label: T.name, needed: true, max: 60 },
+            { k: 'main', label: T.main, type: 'select', half: true, options: Object.keys(MUSCLES).map((m) => [m, T.muscle[m]]) },
+            { k: 'gear', label: T.gearWord, type: 'select', half: true, options: GEAR.map((g) => [g, T.gear[g]]) },
+            { k: 'kind', label: T.kind, type: 'select', options: Object.entries(T.kinds) },
+            { k: 'note', label: T.how, type: 'area' },
+          ],
+          ondelete:
+            o.id &&
+            (() => {
+              go({ area: 'exercises', sub: 'own' }, { replace: true });
+              drop('own', o.id, fill(T.gone, { n: o.name }));
+            }),
+          onsave: (v) => {
+            const one = { ...o, ...v, note: v.note || undefined, id: o.id ?? newId() };
+            save('own', one);
+            if (!o.id) go({ area: 'exercises', sub: 'own', ex: one.id, tab: 'how' });
+          },
+        });
+      }
+      function goalForm(e) {
+        openForm({
+          title: `${T.goal}: ${e.name}`,
+          value: { kg: shared.goals[e.id] },
+          fields: [{ k: 'kg', label: 'kg', type: 'number' }],
+          onsave: (v) => change((d) => ({ ...d, goals: { ...d.goals, [e.id]: v.kg || undefined } })),
+        });
+      }
+      function exercisePage() {
+        const e = exercise(at.ex);
+        const h = done.get(e.id) ?? [];
+        const tab = ['how', 'history', 'progress', 'numbers'].includes(at.tab) ? at.tab : 'how';
+        const page = {
+          title: e.name,
+          deep: true,
+          crumbs: [{ label: at.sub === 'own' ? T.own : T.groups[MUSCLES[e.main]], to: { area: 'exercises', sub: at.sub ?? MUSCLES[e.main] } }],
+          tab,
+          tabs: [
+            { id: 'how', label: T.how },
+            { id: 'history', label: T.history, n: h.length || null },
+            { id: 'progress', label: T.progress },
+            ...(e.kind === 'weight' ? [{ id: 'numbers', label: T.numbers }] : []),
+          ],
+          menu: () => [
+            {
+              label: T.plan,
+              ico: 'plus',
+              items: shared.programmes.map((p) => ({
+                label: p.name,
+                items: p.days.map((d) => ({
+                  label: d.name,
+                  checked: d.items.some((i) => i.ex === e.id),
+                  on: () =>
+                    saveDay(p, d, (y) => ({
+                      ...y,
+                      items: y.items.some((i) => i.ex === e.id)
+                        ? y.items.filter((i) => i.ex !== e.id)
+                        : [...y.items, { id: newId(), ex: e.id, sets: 3, reps: e.kind === 'time' ? 40 : 8 }],
+                    })),
+                })),
+              })),
+            },
+            e.kind === 'weight' && { label: T.setGoal, on: () => goalForm(e) },
+            e.isOwn && { label: T.edit, ico: 'edit', on: () => ownForm(shared.own.find((o) => o.id === e.id)) },
+          ],
+        };
+        if (tab === 'how')
+          page.body = el(
+            'div',
+            { className: 'split' },
+            el(
+              'div',
+              { style: 'display:flex; flex-direction:column; gap:14px' },
+              e.how && el('p', { className: 'prose', style: 'font-size:15px' }, e.how),
+              facts([
+                [T.works, T.muscle[e.main]],
+                [T.also, e.also.map((m) => T.muscle[m]).join(', ')],
+                [T.withGear, T.gear[e.gear]],
+                [T.kind, T.kinds[e.kind]],
+                h.length > 0 && [T.lastDone, `${fmtDay(h.at(-1).s.date)}: ${setsText(e, h.at(-1).sets)}`],
+              ]),
+            ),
+            man((m) => (m === e.main ? 1 : e.also.includes(m) ? 0.35 : 0)),
+          );
+        else if (h.length === 0) page.body = none(T.noHistory);
+        else if (tab === 'history') {
+          let top = 0;
+          const seen = h.map((x) => {
+            const isBest = x.best > top + 0.01 && top > 0;
+            top = Math.max(top, x.best);
+            return { ...x, isBest };
+          });
+          page.body = [...byKey(seen.reverse(), (x) => x.s.date.slice(0, 7))].map(([m, l]) =>
+            sect(
+              fmtDay(`${m}-01`, { month: 'long', year: 'numeric' }),
+              el(
+                'ul',
+                { className: 'rows' },
+                l.map((x) =>
+                  row({
+                    name: setsText(e, x.sets),
+                    sub: `${fmtDay(x.s.date, { weekday: 'short', day: 'numeric', month: 'short' })}, ${x.s.name}`,
+                    key: x.s.id,
+                    on: () => go({ area: 'log', sub: 'sessions', session: x.s.id }),
+                    end: x.isBest && el('span', { className: 't-chip' }, `🏆 ${T.newRecord}`),
+                  }),
+                ),
+              ),
+            ),
+          );
+        } else if (tab === 'progress') {
+          const part = ['volume', 'best'].includes(at.part) ? at.part : 'rm';
+          page.parts = [
+            { id: 'rm', label: e.kind === 'time' ? T.seconds : T.oneRm },
+            ...(e.kind === 'time' ? [] : [{ id: 'volume', label: T.volume }]),
+            { id: 'best', label: T.best },
+          ];
+          page.part = part;
+          if (part === 'rm') {
+            const goal = e.kind === 'weight' ? shared.goals[e.id] : null;
+            const now = h.at(-1).best,
+              gain = now - h[0].best,
+              weeks = Math.round(between(h[0].s.date, h.at(-1).s.date) / 7);
+            page.body = [
+              figs([
+                [e.kind === 'time' ? fill(T.secs, { n: now }) : `${kg(Math.round(now))} kg`, e.kind === 'time' ? T.lastDone : T.estShort],
+                h.length > 2 && [`${gain >= 0 ? '+' : '−'}${kg(Math.abs(Math.round(gain)))}`, fill(e.kind === 'time' ? '{w}' : T.compare, { n: '', w: weeks }).trim()],
+                goal && [Math.max(0, Math.round(goal - now)) || '✓', goal > now ? fill(T.toGo, { n: '' }).trim() : T.reached],
+              ]),
+              chart(
+                h.map((x) => [x.s.date, Math.round(x.best * 10) / 10, `${fmtDay(x.s.date)}: ${setsText(e, x.sets)}`]),
+                { goal, unit: e.kind === 'time' ? 's' : 'kg' },
+              ),
+              e.kind !== 'time' && el('p', { className: 's t-muted' }, T.est),
+              e.kind === 'weight' &&
+                !board.readOnly &&
+                el(
+                  'div',
+                  { className: 'bar' },
+                  button(goal ? fill(T.goalIs, { n: kg(goal) }) : T.setGoal, () => goalForm(e), { key: 'goal' }),
+                ),
+            ];
+          } else if (part === 'volume') page.body = [chart(weekly(h.map((x) => [x.s.date, x.volume])), { columns: true }), el('p', { className: 's t-muted' }, T.kgWeek)];
+          else {
+            const best = h
+              .flatMap((x) => x.sets.map((s) => ({ s, x, v: e.kind === 'time' ? s[1] : once(load(e, s, x.s.date), s[1]) })))
+              .sort((a, b) => b.v - a.v)
+              .slice(0, 10);
+            page.body = el(
+              'ul',
+              { className: 'rows' },
+              best.map((b, i) =>
+                row({
+                  sign: el('b', { className: 't-muted', style: 'min-width:20px' }, String(i + 1)),
+                  name: e.kind === 'weight' ? `${kg(b.s[0])} kg × ${b.s[1]}` : setText(e, b.s),
+                  sub: fmtFull(b.x.s.date),
+                  key: `b${i}`,
+                  on: () => go({ area: 'log', sub: 'sessions', session: b.x.s.id }),
+                  end: e.kind !== 'time' && el('span', { className: 's t-muted' }, `≈ ${kg(Math.round(b.v))} kg`),
+                }),
+              ),
+            );
+          }
+        } else {
+          const top = Math.max(...h.slice(-6).map((x) => x.best));
+          page.body = [
+            el('p', { className: 't-muted' }, `${T.percent}: ${kg(Math.round(top))} kg`),
+            el(
+              'table',
+              { className: 'grid' },
+              el('thead', {}, el('tr', {}, el('th', {}, '%'), el('th', {}, 'kg'), el('th', {}, T.reps), innerWidth >= 600 && e.gear === 'bar' && el('th', {}, ''))),
+              el(
+                'tbody',
+                {},
+                [100, 95, 90, 85, 80, 75, 70, 65, 60, 50].map((p) => {
+                  const w = roundTo((top * p) / 100, e);
+                  return el(
+                    'tr',
+                    {},
+                    el('td', {}, `${p} %`),
+                    el('td', {}, el('b', {}, kg(w))),
+                    el('td', {}, `${Math.max(1, Math.round((100 / p - 1) * 30))}`),
+                    innerWidth >= 600 && e.gear === 'bar' && el('td', { className: 's t-muted' }, platesFor(w).map(kg).join(' + ') || T.barOnly),
+                  );
+                }),
+              ),
+            ),
+          ];
+        }
+        return page;
+      }
+      /** Sums by week, with the empty weeks between them, at most the last 26. */
+      function weekly(list) {
+        const by = byKey(list, ([d]) => monday(d));
+        const first = monday(list[0][0]);
+        const all = Math.floor(between(first, monday(today())) / 7) + 1;
+        return Array.from({ length: Math.min(26, all) }, (_, i) => plus(first, (Math.max(0, all - 26) + i) * 7)).map((d) => [d, sum(by.get(d) ?? [], (x) => x[1])]);
+      }
+
+      // ---------------------------------------------------------------- log
+      const sessionRow = (s) =>
+        row({
+          sign: el(
+            'span',
+            { style: 'min-width:34px; text-align:center' },
+            el('b', { style: 'display:block; line-height:1.1' }, String(dateOf(s.date).getDate())),
+            el('span', { className: 'xs t-muted' }, fmtDay(s.date, { month: 'short' })),
+          ),
+          name: s.name,
+          sub: s.items
+            .slice(0, 4)
+            .map((i) => exercise(i.ex).name)
+            .join(', '),
+          key: s.id,
+          on: () => go({ area: 'log', sub: 'sessions', session: s.id }),
+          end: el('span', { className: 's t-muted end' }, `${fmtNum(volumeOf(s) / 1000)} t`),
+        });
+      function bodyForm(b = {}) {
+        openForm({
+          title: T.bodyAdd,
+          value: { date: today(), kg: shared.body.at(-1)?.kg, ...b },
+          fields: [
+            { k: 'kg', label: 'kg', type: 'number', needed: true, half: true },
+            { k: 'date', label: T.date, type: 'date', needed: true, half: true },
+          ],
+          ondelete: b.id && (() => drop('body', b.id, T.cleared)),
+          onsave: (v) => save('body', { id: b.id ?? newId(), date: v.date, kg: v.kg }),
+        });
+      }
+      function logPage() {
+        const s = shared.sessions.find((x) => x.id === at.session);
+        if (s) return sessionPage(s);
+        if (at.sub === 'year') {
+          const end = plus(monday(today()), 6),
+            start = plus(end, -52 * 7 - 6);
+          const by = new Map(shared.sessions.map((x) => [x.date, volumeOf(x)]));
+          const top = Math.max(1, ...by.values());
+          const months = [
+            ...byKey(
+              shared.sessions.filter((x) => x.date >= start),
+              (x) => x.date.slice(0, 7),
+            ),
+          ].reverse();
+          return {
+            title: T.calendar,
+            drawn: () => {
+              const box = document.querySelector('.sideways');
+              box.scrollLeft = box.scrollWidth;
+            },
+            body: [
+              el('p', { className: 't-lead' }, fill(T.inYear, { n: shared.sessions.filter((x) => x.date > plus(today(), -365)).length })),
+              el(
+                'div',
+                { className: 'sideways' },
+                el(
+                  'div',
+                  { className: 'heat', style: 'min-width:500px' },
+                  Array.from({ length: 53 * 7 }, (_, i) => plus(start, i)).map((d) =>
+                    el('i', {
+                      className: d > today() ? 'off' : by.has(d) ? 'd' : '',
+                      style: by.has(d) ? `--heat:${Math.round(35 + (by.get(d) / top) * 65)}%` : '',
+                      title: fmtDay(d),
+                    }),
+                  ),
+                ),
+              ),
+              el(
+                'div',
+                { className: 'bars' },
+                months.map(([m, l]) => [
+                  el('span', {}, fmtDay(`${m}-01`, { month: 'long' })),
+                  el('div', { className: 't-meter' }, el('i', { style: `width:${(l.length / Math.max(...months.map(([, x]) => x.length))) * 100}%` })),
+                  el('b', {}, String(l.length)),
+                ]),
+              ),
+            ],
+          };
+        }
+        if (at.sub === 'body') {
+          const b = shared.body;
+          return {
+            title: T.body,
+            actions: !board.readOnly && button(T.bodyAdd, () => bodyForm(), { ico: 'plus', primary: true }),
+            body:
+              b.length === 0
+                ? none(T.noBody)
+                : [
+                    b.length > 1 &&
+                      chart(
+                        b.map((x) => [x.date, x.kg]),
+                        { smooth: true },
+                      ),
+                    el(
+                      'ul',
+                      { className: 'rows' },
+                      [...b]
+                        .reverse()
+                        .slice(0, 30)
+                        .map((x, i, l) =>
+                          row({
+                            name: `${kg(x.kg)} kg`,
+                            sub: fmtDay(x.date, { weekday: 'short', day: 'numeric', month: 'long' }),
+                            key: x.id,
+                            on: board.readOnly ? null : () => bodyForm(x),
+                            end: l[i + 1] && el('span', { className: 's t-muted' }, `${x.kg - l[i + 1].kg >= 0 ? '+' : '−'}${kg(Math.abs(x.kg - l[i + 1].kg))}`),
+                          }),
+                        ),
+                    ),
+                  ],
+          };
+        }
+        return {
+          title: T.sessions,
+          body:
+            shared.sessions.length === 0
+              ? none(T.noSessions)
+              : [...byKey([...shared.sessions].reverse().slice(0, 120), (x) => x.date.slice(0, 7))].map(([m, l]) =>
+                  sect(
+                    fmtDay(`${m}-01`, { month: 'long', year: 'numeric' }),
+                    el('ul', { className: 'rows' }, l.map(sessionRow)),
+                    el('span', { className: 's t-muted' }, `${fmtNum(sum(l, volumeOf) / 1000)} t`),
+                  ),
+                ),
+        };
+      }
+      function sessionPage(s) {
+        return {
+          title: s.name,
+          deep: true,
+          crumbs: [{ label: T.sessions, to: { area: 'log', sub: 'sessions' } }],
+          menu: () => [
+            {
+              label: T.edit,
+              ico: 'edit',
+              on: () =>
+                openForm({
+                  title: T.edit,
+                  value: s,
+                  fields: [
+                    { k: 'name', label: T.name, needed: true, max: 60 },
+                    { k: 'date', label: T.date, type: 'date', needed: true, half: true },
+                    { k: 'min', label: T.duration, type: 'number', half: true },
+                    { k: 'feel', label: T.howWas, type: 'select', options: [['', '–'], ...Object.entries(T.feels)] },
+                    { k: 'note', label: T.note, type: 'area' },
+                  ],
+                  onsave: (v) =>
+                    save('sessions', { ...s, name: v.name, date: v.date, min: v.min ?? undefined, feel: Number(v.feel) || undefined, note: v.note || undefined }),
+                }),
+            },
+            {
+              label: T.again,
+              ico: 'go',
+              off: Boolean(shared.live),
+              on: () =>
+                begin(
+                  { id: s.day, name: s.name, items: s.items.map((i) => ({ ex: i.ex, sets: Math.max(1, working(i.sets).length), reps: working(i.sets)[0]?.[1] ?? 8 })) },
+                  shared.programmes.find((p) => p.id === s.prog),
+                ),
+            },
+            '-',
+            {
+              label: F.remove,
+              ico: 'trash',
+              danger: true,
+              on: () => {
+                go({ area: 'log', sub: 'sessions' }, { replace: true });
+                drop('sessions', s.id, fill(T.gone, { n: s.name }));
+              },
+            },
+          ],
+          body: [
+            el(
+              'p',
+              { className: 't-muted' },
+              [
+                fmtDay(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+                s.min && `${s.min} ${T.min}`,
+                fill(T.moved, { n: fmtNum(volumeOf(s) / 1000) }),
+                s.feel && T.feels[s.feel],
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            ),
+            s.note && el('p', { className: 'prose' }, s.note),
+            el(
+              'ul',
+              { className: 'rows' },
+              s.items.map((i) => {
+                const e = exercise(i.ex);
+                const h = done.get(i.ex) ?? [];
+                const mine = h.find((x) => x.s.id === s.id);
+                const isBest = mine && h.some((x) => x.s.date < s.date) && h.every((x) => x.s.date >= s.date || x.best < mine.best - 0.01);
+                return row({
+                  name: e.name,
+                  sub: setsText(e, i.sets),
+                  key: i.ex,
+                  on: () => go({ area: 'exercises', sub: MUSCLES[e.main], ex: e.id, tab: 'progress' }),
+                  end: isBest && el('span', { className: 't-chip' }, `🏆 ${T.newRecord}`),
+                });
+              }),
+            ),
+          ],
+        };
+      }
+
+      // ---------------------------------------------------------------- progress
+      const mainLifts = () =>
+        [...done]
+          .filter(([id, h]) => exercise(id).kind === 'weight' && h.length > 2)
+          .sort((a, b) => (exercise(b[0]).gear === 'bar') - (exercise(a[0]).gear === 'bar') || b[1].length - a[1].length)
+          .slice(0, 6)
+          .map(([id]) => id);
+      function progressPage() {
+        if (shared.sessions.length === 0) return { title: T.progress, body: none(T.noSessions) };
+        if (at.sub === 'muscles') {
+          const long = at.part === 'd28';
+          const span = long ? 28 : 7;
+          const now = setsIn(plus(today(), -span)),
+            before = setsIn(plus(today(), -2 * span), plus(today(), -span));
+          const top = Math.max(1, ...now.values());
+          return {
+            title: T.muscles,
+            parts: [
+              { id: 'd7', label: T.d7 },
+              { id: 'd28', label: T.d28 },
+            ],
+            part: long ? 'd28' : 'd7',
+            body: el(
+              'div',
+              { className: 'split' },
+              el(
+                'div',
+                { className: 'bars' },
+                Object.keys(MUSCLES).map((m) => {
+                  const n = now.get(m) ?? 0,
+                    b = before.get(m) ?? 0;
+                  return [
+                    link(T.muscle[m], () => go({ area: 'exercises', sub: MUSCLES[m] }), { style: 'color:inherit; font-weight:500' }),
+                    el('div', { className: 't-meter' }, el('i', { style: `width:${(n / top) * 100}%` })),
+                    el('span', {}, el('b', {}, fmtNum(n)), el('span', { className: 's t-muted' }, n > b ? ' ↑' : n < b ? ' ↓' : ' =')),
+                  ];
+                }),
+              ),
+              man(
+                (m) => (now.get(m) ?? 0) / top,
+                (m) => go({ area: 'exercises', sub: MUSCLES[m] }),
+              ),
+            ),
+          };
+        }
+        if (at.sub === 'records') {
+          const counts = [1, 3, 5, 8, 10, 12];
+          const lifts = mainLifts();
+          return {
+            title: T.records,
+            body: [
+              el('p', { className: 's t-muted' }, T.repMax),
+              el(
+                'div',
+                { className: 'sideways' },
+                el(
+                  'table',
+                  { className: 'grid' },
+                  el(
+                    'thead',
+                    {},
+                    el(
+                      'tr',
+                      {},
+                      el('th', {}, ''),
+                      counts.map((n) => el('th', {}, fill(T.atReps, { n }))),
+                    ),
+                  ),
+                  el(
+                    'tbody',
+                    {},
+                    lifts.map((id) =>
+                      el(
+                        'tr',
+                        {},
+                        el(
+                          'td',
+                          {},
+                          link(exercise(id).name, () => go({ area: 'exercises', sub: MUSCLES[exercise(id).main], ex: id, tab: 'progress', part: 'best' }), {
+                            style: 'color:inherit',
+                          }),
+                        ),
+                        counts.map((n) => {
+                          const w = Math.max(0, ...done.get(id).flatMap((x) => x.sets.filter((s) => s[1] >= n).map((s) => s[0])));
+                          return el('td', {}, w ? kg(w) : '–');
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              sect(
+                T.newRecord,
+                el(
+                  'ul',
+                  { className: 'rows' },
+                  [...done]
+                    .flatMap(([id, h]) => {
+                      const e = exercise(id);
+                      if (e.kind !== 'weight') return [];
+                      let top = 0;
+                      return h
+                        .filter((x) => {
+                          const y = x.best > top + 0.01 && top > 0;
+                          top = Math.max(top, x.best);
+                          return y;
+                        })
+                        .map((x) => ({ e, x }));
+                    })
+                    .sort((a, b) => (a.x.s.date < b.x.s.date ? 1 : -1))
+                    .slice(0, 8)
+                    .map(({ e, x }, i) =>
+                      row({
+                        sign: '🏆',
+                        name: e.name,
+                        sub: setsText(e, x.sets),
+                        key: `r${i}`,
+                        on: () => go({ area: 'exercises', sub: MUSCLES[e.main], ex: e.id, tab: 'progress' }),
+                        end: el('span', { className: 's t-muted' }, near(x.s.date)),
+                      }),
+                    ),
+                ),
+              ),
+            ],
+          };
+        }
+        if (at.sub === 'volume')
+          return {
+            title: T.volume,
+            body: [chart(weekly(shared.sessions.map((s) => [s.date, volumeOf(s)])), { columns: true, h: 230 }), el('p', { className: 's t-muted' }, T.kgWeek)],
+          };
+        const lifts = mainLifts();
+        const id = lifts.includes(at.tab) ? at.tab : lifts[0];
+        if (!id) return { title: T.strength, body: none(T.noHistory) };
+        const e = exercise(id),
+          h = done.get(id),
+          goal = shared.goals[id];
+        const beside = Math.max(1, Math.floor((pageWidth() + 20) / 185)),
+          small = (pageWidth() - (beside - 1) * 20) / beside;
+        return {
+          title: T.strength,
+          tabs: lifts.map((x) => ({ id: x, label: exercise(x).name })),
+          tab: id,
+          body: [
+            figs([
+              [`${kg(Math.round(h.at(-1).best))} kg`, T.estShort],
+              [`${h.at(-1).best >= h[0].best ? '+' : '−'}${kg(Math.abs(Math.round(h.at(-1).best - h[0].best)))} kg`, fill(T.since0, { d: fmtDay(h[0].s.date) })],
+              goal && [Math.max(0, Math.round(goal - h.at(-1).best)) || '✓', goal > h.at(-1).best ? fill(T.toGo, { n: '' }).trim() : T.reached],
+            ]),
+            chart(
+              h.map((x) => [x.s.date, Math.round(x.best * 10) / 10, `${fmtDay(x.s.date)}: ${setsText(e, x.sets)}`]),
+              { goal, h: 230 },
+            ),
+            el(
+              'div',
+              { style: `display:grid; grid-template-columns:repeat(${beside}, minmax(0, 1fr)); gap:16px 20px` },
+              lifts
+                .filter((x) => x !== id)
+                .map((x) =>
+                  el(
+                    'button',
+                    {
+                      type: 'button',
+                      style: 'border:0; padding:0; background:none; text-align:left; cursor:pointer',
+                      'data-k': `lift:${x}`,
+                      onclick: () => turn({ tab: x }),
+                    },
+                    el('span', { className: 'name' }, exercise(x).name),
+                    chart(
+                      done.get(x).map((y) => [y.s.date, Math.round(y.best)]),
+                      { h: 96, w: small },
+                    ),
+                  ),
+                ),
+            ),
+          ],
+        };
+      }
+
+      // ---------------------------------------------------------------- put together
+      Object.assign(ICONS, {
+        go: 'M8 5v14l11-7z',
+        plan: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
+        lift: 'M3 12h18M6 7v10M4 9v6M18 7v10M20 9v6',
+        book: 'M5 4h13v16H5zM5 8h13M9 4v16',
+        up: 'M4 18l6-7 4 4 6-9M15 6h5v5',
+      });
+      const areas = () =>
+        shared.programmes.length === 0 && shared.sessions.length === 0 && !shared.live
+          ? [{ id: 'today', label: T.today, icon: 'home' }]
+          : [
+              { id: 'today', label: shared.live ? T.running.split(' ')[0] : T.today, icon: shared.live ? 'go' : 'home' },
+              {
+                id: 'plan',
+                label: T.plan,
+                icon: 'plan',
+                first: () => ({ sub: shared.active ?? shared.programmes[0]?.id }),
+                subs: () => shared.programmes.map((p) => ({ id: p.id, label: p.name, n: p.id === shared.active ? '●' : undefined })),
+              },
+              {
+                id: 'exercises',
+                label: T.exercises,
+                icon: 'lift',
+                first: () => ({ sub: 'legs' }),
+                subs: () => [...GROUPS.map((g) => ({ id: g, label: T.groups[g] })), ...(shared.own.length > 0 ? [{ id: 'own', label: T.own }] : [])],
+              },
+              {
+                id: 'log',
+                label: T.log,
+                icon: 'book',
+                first: () => ({ sub: 'sessions' }),
+                subs: () => [
+                  { id: 'sessions', label: T.sessions },
+                  { id: 'year', label: T.calendar },
+                  { id: 'body', label: T.body },
+                ],
+              },
+              {
+                id: 'progress',
+                label: T.progress,
+                icon: 'up',
+                first: () => ({ sub: 'strength' }),
+                subs: () => ['strength', 'volume', 'muscles', 'records'].map((id) => ({ id, label: T[id] })),
+              },
+            ];
+      const emptyPage = () => ({
+        title: T.today,
+        body: el(
+          'div',
+          { className: 't-empty' },
+          svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: ICONS.lift })),
+          el('strong', {}, T.welcome),
+          el('span', {}, T.welcomeText),
+          !board.readOnly &&
+            el(
+              'div',
+              { className: 'chips', style: 'justify-content:center; margin-top:8px' },
+              startMenu().map((m) => chip(m.label, undefined, m.on, { 'aria-pressed': null })),
+            ),
+          !board.readOnly && link(T.look, lookAround),
+        ),
+      });
+      const view = () =>
+        areas().length === 1
+          ? emptyPage()
+          : ({ today: todayPage, plan: planPage, exercises: exercisesPage, log: logPage, progress: progressPage }[at.area] ?? todayPage)();
+      const find = () => [
+        ...everyExercise().map((e) => ({
+          name: e.name,
+          sub: T.groups[MUSCLES[e.main]],
+          words: `${e.other ?? ''} ${T.gear[e.gear]} ${T.muscle[e.main]}`,
+          ico: 'lift',
+          to: { area: 'exercises', sub: MUSCLES[e.main], ex: e.id, tab: 'how' },
+        })),
+        ...shared.programmes.flatMap((p) => p.days.map((d) => ({ name: d.name, sub: p.name, ico: 'plan', to: { area: 'plan', sub: p.id, tab: d.id } }))),
+        ...[...shared.sessions]
+          .reverse()
+          .slice(0, 100)
+          .map((s) => ({ name: `${s.name}, ${fmtDay(s.date)}`, sub: T.sessions, words: s.note, ico: 'book', to: { area: 'log', sub: 'sessions', session: s.id } })),
+      ];
+      DRAWN.push(countAll);
+
+      /** At rest: what is next, and the week. */
+      function cover() {
+        if (!COVER) return;
+        const box = $('cover');
+        const p = inUse(),
+          day = p && nextDay(p);
+        if (!day && !shared.live && shared.sessions.length === 0) {
+          box.replaceChildren(el('div', { className: 't-empty' }, el('strong', {}, T.emptyTitle), el('span', {}, T.emptyText)));
+          $('line').textContent = T.emptyTitle;
+          board.setNow([]).catch(() => {});
+          return;
+        }
+        const did = new Set(shared.sessions.map((s) => s.date));
+        const list = el('ul', {});
+        const l = shared.live;
+        const title = l ? `${T.running}: ${l.name}` : day ? day.name : T.strength;
+        box.replaceChildren(
+          el(
+            'div',
+            {},
+            el(
+              'p',
+              { className: 's t-muted' },
+              l ? fill(T.since, { n: Math.round((Date.now() - new Date(l.at)) / 60000) }) : day ? `${T.next}, ${low(fill(T.about, { n: minutes(day) }))}` : '',
+            ),
+            el('p', { className: 't-lead cut' }, title),
+          ),
+          list,
+          el(
+            'div',
+            { className: 'week' },
+            weekDays().map((d) => el('i', { className: `${did.has(d) ? 'done' : ''}${d === today() ? ' now' : ''}`, title: fmtDay(d) })),
+          ),
+        );
+        $('line').textContent = l ? title : day ? `${T.next}: ${day.name}` : T.strength;
+        const wave = p && WAVES[p.wave][weekNow(p)];
+        const lines = l
+          ? l.items.map((i) => [exercise(i.ex).name, `${i.sets.filter((s) => s.done).length} / ${i.sets.length}`])
+          : (day?.items ?? []).map((i) => {
+              const t = target(i.ex, i.reps, wave);
+              return [exercise(i.ex).name, t.w > 0 ? `${kg(t.w)} kg` : exercise(i.ex).kind === 'time' ? fill(T.secs, { n: t.r }) : `${i.sets} × ${t.r}`];
+            });
+        board.fitRows(
+          list,
+          lines,
+          ([a, b]) => el('li', { className: 't-row' }, el('span', { className: 'grow cut' }, a), el('span', { className: 't-muted' }, b)),
+          () => {},
+        );
+        board.setNow(l ? [{ text: cutTo(title, 78), until: dateOf(plus(today(), 1)) }] : []).catch((error) => console.error(error.message));
+      }
+
+      // ---- programmes to begin with
+      function programme(style) {
+        const day = (id, name, list) => ({ id, name, items: list.map(([ex, sets, reps, rest], i) => ({ id: `${id}${i}`, ex, sets, reps, ...(rest ? { rest } : {}) })) });
+        const [A, B, C] = T.dayNames;
+        const days = {
+          full: () => [
+            day('a', A, [
+              ['squat', 4, 5, 180],
+              ['bench', 4, 6],
+              ['row', 3, 8],
+              ['lateral', 3, 12, 60],
+              ['plank', 3, 45],
+            ]),
+            day('b', B, [
+              ['deadlift', 3, 5, 180],
+              ['ohp', 4, 6],
+              ['pullup', 3, 6],
+              ['splitsquat', 3, 10],
+              ['curl', 3, 10, 60],
+            ]),
+            day('c', C, [
+              ['frontsquat', 3, 6, 150],
+              ['incline', 3, 8],
+              ['cablerow', 3, 10],
+              ['hipthrust', 3, 8],
+              ['legraise', 3, 10],
+            ]),
+          ],
+          split: () =>
+            T.upDays.map((n, i) =>
+              day(
+                'abcd'[i],
+                n,
+                [
+                  [
+                    ['bench', 4, 6],
+                    ['row', 4, 8],
+                    ['ohp', 3, 8],
+                    ['pulldown', 3, 10],
+                    ['curl', 3, 12],
+                    ['pushdown', 3, 12],
+                  ],
+                  [
+                    ['squat', 4, 5],
+                    ['rdl', 3, 8],
+                    ['legpress', 3, 10],
+                    ['calf', 4, 12],
+                    ['plank', 3, 45],
+                  ],
+                  [
+                    ['incline', 4, 8],
+                    ['pullup', 4, 6],
+                    ['lateral', 4, 15],
+                    ['cablerow', 3, 10],
+                    ['hammer', 3, 10],
+                    ['skull', 3, 10],
+                  ],
+                  [
+                    ['deadlift', 3, 5],
+                    ['splitsquat', 3, 10],
+                    ['legcurl', 3, 12],
+                    ['hipthrust', 3, 10],
+                    ['legraise', 3, 10],
+                  ],
+                ][i],
+              ),
+            ),
+          ppl: () =>
+            T.pplDays.map((n, i) =>
+              day(
+                'abc'[i],
+                n,
+                [
+                  [
+                    ['bench', 4, 6],
+                    ['ohp', 3, 8],
+                    ['incline', 3, 10],
+                    ['lateral', 4, 12],
+                    ['pushdown', 3, 12],
+                  ],
+                  [
+                    ['deadlift', 3, 5],
+                    ['pullup', 3, 8],
+                    ['cablerow', 3, 10],
+                    ['facepull', 3, 15],
+                    ['curl', 3, 10],
+                  ],
+                  [
+                    ['squat', 4, 6],
+                    ['rdl', 3, 8],
+                    ['lunge', 3, 10],
+                    ['legcurl', 3, 12],
+                    ['calf', 4, 12],
+                  ],
+                ][i],
+              ),
+            ),
+          home: () =>
+            T.homeDays.map((n, i) =>
+              day(
+                'ab'[i],
+                n,
+                [
+                  [
+                    ['pushup', 4, 12, 75],
+                    ['backext', 3, 12, 60],
+                    ['plank', 3, 45],
+                    ['sideplank', 2, 30],
+                  ],
+                  [
+                    ['dip', 3, 8, 90],
+                    ['pullup', 3, 5, 90],
+                    ['wheel', 3, 8, 60],
+                    ['plank', 3, 60],
+                  ],
+                ][i],
+              ),
+            ),
+          empty: () => [day('a', A, [])],
+        }[style]();
+        return { name: T.fromStyle[style === 'empty' ? 'empty' : style], wave: style === 'full' || style === 'split' ? 'up' : 'even', days };
+      }
+
+      // ---- made-up training of the last nineteen weeks
+      function sample() {
+        const p = { ...programme('full'), id: 'full' };
+        const now = today();
+        const begins = {
+          squat: 77.5,
+          bench: 57.5,
+          row: 50,
+          lateral: 7,
+          deadlift: 95,
+          ohp: 35,
+          splitsquat: 12,
+          curl: 9,
+          frontsquat: 55,
+          incline: 18,
+          cablerow: 45,
+          hipthrust: 70,
+        };
+        const gains = {
+          squat: 1.55,
+          bench: 0.85,
+          row: 0.8,
+          lateral: 0.12,
+          deadlift: 2.0,
+          ohp: 0.45,
+          splitsquat: 0.35,
+          curl: 0.18,
+          frontsquat: 1.2,
+          incline: 0.3,
+          cablerow: 0.75,
+          hipthrust: 1.8,
+        };
+        let seed = 7;
+        const dice = () => {
+          seed = (seed * 16807) % 2147483647;
+          return seed / 2147483647;
+        };
+        const sessions = [];
+        const first = plus(monday(now), -18 * 7);
+        let turnNo = 0;
+        for (let w = 0; w <= 18; w++)
+          for (const off of [0, 2, 4]) {
+            const date = plus(first, w * 7 + off + (dice() < 0.18 ? 1 : 0));
+            if (date >= now || w === 9 || dice() < 0.07) continue; // a week of holidays, and now and then a day missed
+            const d = p.days[turnNo++ % 3];
+            const wave = WAVES.up[w % 4];
+            const items = d.items.map((i) => {
+              const e = EXERCISES[i.ex],
+                n = wave.easy ? Math.max(1, i.sets - 1) : i.sets;
+              const step = e[4] === 'dumbbell' ? 1 : 2.5;
+              const top = begins[i.ex]
+                ? Math.round(((begins[i.ex] + gains[i.ex] * w) * wave.load) / step) * step
+                : i.ex === 'pullup'
+                  ? w > 11
+                    ? 5
+                    : w > 6
+                      ? 2.5
+                      : 0
+                  : 0;
+              return {
+                ex: i.ex,
+                sets: Array.from({ length: n }, (_, k) => [
+                  top,
+                  e[5] === 'time'
+                    ? Math.min(90, i.reps + Math.floor(w / 3) * 5)
+                    : e[5] === 'body'
+                      ? Math.max(3, i.reps + Math.floor((w % 7) / 3) - (k > 1 ? 1 : 0))
+                      : k === n - 1 && dice() < 0.32
+                        ? i.reps - 1
+                        : i.reps,
+                  ...(k === n - 1 && !wave.easy ? [dice() < 0.5 ? 9 : 8] : []),
+                ]),
+              };
+            });
+            sessions.push({
+              id: `s${w}-${off}`,
+              date,
+              min: 52 + Math.round(dice() * 22),
+              prog: 'full',
+              day: d.id,
+              name: d.name,
+              items,
+              ...(dice() < 0.4 ? { feel: 3 + Math.floor(dice() * 3) } : {}),
+            });
+          }
+        const last = sessions.at(-1);
+        if (last)
+          last.note =
+            lang === 'de'
+              ? 'Schlecht geschlafen, trotzdem alles geschafft. Beim nächsten Mal enger greifen.'
+              : 'Slept badly and still got everything done. Grip a little closer next time.';
+        const body = Array.from({ length: 38 }, (_, i) => ({
+          id: `b${i}`,
+          date: plus(first, Math.round(i * 3.45)),
+          kg: Math.round((78.2 + i * 0.055 + Math.sin(i / 3) * 0.4 + (dice() - 0.5) * 0.9) * 10) / 10,
+        })).filter((b) => b.date <= now);
+        return {
+          programmes: [p, { ...programme('home'), id: 'home' }],
+          active: 'full',
+          start: first,
+          sessions,
+          body,
+          goals: { squat: 130, bench: 90, deadlift: 160 },
+          own: [
+            {
+              id: 'own-sled',
+              name: lang === 'de' ? 'Schlitten schieben' : 'Sled push',
+              main: 'quads',
+              gear: 'machine',
+              kind: 'weight',
+              note: lang === 'de' ? 'Zwanzig Meter, Arme gestreckt.' : 'Twenty metres, arms straight.',
+            },
+          ],
+        };
+      }
+
+      start({ shape, sample, areas, view, find, cover, first: { area: 'today' } });
+    </script>
+  </body>
+</html>

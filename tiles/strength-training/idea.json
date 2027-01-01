@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "size": { "w": 4, "h": 3 },
+  "tags": ["fitness", "strength", "workout", "gym", "health", "training", "progress", "timer"],
+  "licence": "Apache-2.0",
+  "en": {
+    "title": "Strength training",
+    "description": "Programmes of weeks and days, and a workout that runs along: it says what is next and how heavy, counts sets, times the rests and shows which plates to load. 37 exercises with the muscles they work, your own can be added. Every exercise has a history, records and a line towards your goal, and a figure shows which muscles had their share. Choose a programme for the gym or for home, or look around in made-up training first."
+  },
+  "de": {
+    "title": "Krafttraining",
+    "description": "Programme aus Wochen und Tagen und ein Training, das mitläuft: Es sagt, was dran ist und wie schwer, zählt Sätze, stoppt die Pausen und zeigt, welche Scheiben auf die Stange gehören. 37 Übungen mit den Muskeln, die sie trainieren, eigene kommen dazu. Jede Übung hat Verlauf, Bestwerte und eine Linie zu deinem Ziel, und eine Figur zeigt, welche Muskeln dran waren. Wähl ein Programm für Studio oder Zuhause oder sieh dich zuerst in erfundenem Training um."
+  }
+}
