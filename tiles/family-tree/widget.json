@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "title": "Family tree",
+  "description": "The people of a family and how they belong together, with lives, stories, places and birthdays.",
+  "de": {
+    "title": "Stammbaum",
+    "description": "Die Menschen einer Familie und wie sie zusammengehören, mit Leben, Geschichten, Orten und Geburtstagen."
+  },
+  "size": { "w": 4, "h": 3 },
+  "dataVersion": 1
+}
