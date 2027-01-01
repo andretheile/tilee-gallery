@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "title": "Club office",
+  "description": "Members, dates with minutes, the cash book with fees, and the things of a small club.",
+  "de": {
+    "title": "Vereinsbüro",
+    "description": "Mitglieder, Termine mit Protokollen, das Kassenbuch mit Beiträgen und die Sachen eines kleinen Vereins."
+  },
+  "size": { "w": 4, "h": 3 },
+  "dataVersion": 1
+}
